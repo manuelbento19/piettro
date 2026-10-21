@@ -43,25 +43,25 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="offcanvas" variant="floating">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <span className="flex aspect-square size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Hexagon className="size-4 fill-current" />
-              </span>
-              <span className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Piettro</span>
-                <span className="truncate text-xs text-muted-foreground">Personal</span>
-              </span>
-              <div className="ml-auto">
-                <ModeToggle />
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="flex items-center gap-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                size="lg"
+                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              >
+                <span className="flex aspect-square size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <Hexagon className="size-4 fill-current" />
+                </span>
+                <span className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">Piettro</span>
+                  <span className="truncate text-xs text-muted-foreground">Personal</span>
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          <ModeToggle />
+        </div>
 
         <SidebarMenu>
           <SidebarMenuItem>
@@ -152,10 +152,8 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <Separator className="group-data-[collapsible=icon]:hidden" />
-        <span className="px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-          Piettro · v0.1.0
-        </span>
+        <Separator />
+        <span className="px-2 text-[11px] text-muted-foreground">Piettro · v0.1.0</span>
       </SidebarFooter>
     </Sidebar>
   );
