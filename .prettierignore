@@ -1,0 +1,8 @@
+*.md
+docs
+LICENSE
+.github
+dist
+node_modules
+pnpm-lock.yaml
+src-tauri
