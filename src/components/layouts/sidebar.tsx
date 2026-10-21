@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { ModeToggle } from "@/components/theme/mode-toggle";
+import { CommandPalette } from "@/components/command-palette";
 
 const NAV_ITEMS = [
   { icon: Workflow, label: "Canvas", active: true, disabled: false },
@@ -65,11 +66,13 @@ export function AppSidebar() {
 
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Search">
-              <Search />
-              <span>Search…</span>
-              <Kbd className="ml-auto">⌘K</Kbd>
-            </SidebarMenuButton>
+            <CommandPalette>
+              <SidebarMenuButton tooltip="Search">
+                <Search />
+                <span>Search…</span>
+                <Kbd className="ml-auto">⌘K</Kbd>
+              </SidebarMenuButton>
+            </CommandPalette>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

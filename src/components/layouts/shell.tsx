@@ -1,9 +1,9 @@
+import { Hexagon, Plus } from "lucide-react";
 import { AppSidebar } from "@/components/layouts/sidebar";
+import { ShellHeader } from "@/components/layouts/header";
+import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useWorkspacesStore } from "@/stores/workspaces";
-import { ShellHeader } from "@/components/layouts/header";
-import { Hexagon, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export function AppShell() {
   const { workspaces, activeId } = useWorkspacesStore((state) => state);
