@@ -1,10 +1,12 @@
-import { Button } from "@/components/ui/button";
+import { ModeToggle } from "@/components/theme/mode-toggle";
 
 function App() {
   return (
-    <main className="p-8 flex bg-red-50 h-screen">
-      <h1 className="text-2xl text-red-500 m-auto">Welcome to Piettro</h1>
-      <Button>Shadcn Button</Button>
+    <main className="flex h-screen flex-col gap-4 p-8">
+      <div className="flex justify-end">
+        <ModeToggle />
+      </div>
+      <h1 className="m-auto text-2xl font-medium">Welcome to Piettro</h1>
     </main>
   );
 }
