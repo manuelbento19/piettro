@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/dialog";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
 import { useWorkspacesStore } from "@/stores/workspaces";
-import { FolderTree } from "lucide-react";
 import type { Command } from "@/types/command";
+import { getWorkspaceIcon } from "@/lib/workspace";
 
 interface CommandPaletteProps {
   children: ReactNode;
@@ -38,7 +38,7 @@ export function CommandPalette({ children }: CommandPaletteProps) {
       id: `shell:open-workspace:${workspace.id}`,
       group: "Workspaces",
       label: `Open ${workspace.name}`,
-      icon: FolderTree,
+      icon: getWorkspaceIcon(workspace),
       keywords: [workspace.projectPath],
       run: () => setWorkspaces((prev) => ({ ...prev!, activeId: workspace.id })),
     }));

@@ -4,6 +4,7 @@ import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useWorkspacesStore } from "@/stores/workspaces";
+import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 
 export function AppShell() {
   const { workspaces, activeId } = useWorkspacesStore((state) => state);
@@ -40,9 +41,11 @@ function EmptyState() {
           Terminals and agents run in the workspace directory.
         </p>
       </div>
-      <Button>
-        <Plus /> New workspace
-      </Button>
+      <CreateWorkspaceDialog>
+        <Button>
+          <Plus /> New workspace
+        </Button>
+      </CreateWorkspaceDialog>
     </div>
   );
 }

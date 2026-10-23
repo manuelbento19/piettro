@@ -27,6 +27,9 @@ import {
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { ModeToggle } from "@/components/theme/mode-toggle";
 import { CommandPalette } from "@/components/command-palette";
+import { selectWorkspace } from "@/actions/workspace";
+import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
+import { getWorkspaceColorHex, getWorkspaceIcon } from "@/lib/workspace";
 
 const NAV_ITEMS = [
   { icon: Workflow, label: "Canvas", active: true, disabled: false },
@@ -38,8 +41,6 @@ const NAV_ITEMS = [
 export function AppSidebar() {
   const { state, setState } = useWorkspacesStore();
   const { workspaces, activeId } = state;
-
-  const selectWorkspace = (id: string) => setState((prev) => ({ ...prev!, activeId: id }));
 
   return (
     <Sidebar collapsible="offcanvas" variant="floating">
@@ -100,31 +101,46 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel>Workspaces</SidebarGroupLabel>
-          <SidebarGroupAction title="New workspace">
-            <Plus />
-            <span className="sr-only">New workspace</span>
-          </SidebarGroupAction>
+          <CreateWorkspaceDialog>
+            <SidebarGroupAction title="New workspace">
+              <Plus />
+              <span className="sr-only">New workspace</span>
+            </SidebarGroupAction>
+          </CreateWorkspaceDialog>
           <SidebarGroupContent>
             <SidebarMenu>
-              {workspaces.map((workspace) => (
-                <SidebarMenuItem key={workspace.id}>
-                  <SidebarMenuButton
-                    isActive={workspace.id === activeId}
-                    tooltip={workspace.name}
-                    onClick={() => selectWorkspace(workspace.id)}
-                  >
-                    <FolderTree />
-                    <span>{workspace.name}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {workspaces.map((workspace) => {
+                const Icon = getWorkspaceIcon(workspace);
+                const hex = getWorkspaceColorHex(workspace);
+                return (
+                  <SidebarMenuItem key={workspace.id}>
+                    <SidebarMenuButton
+                      isActive={workspace.id === activeId}
+                      tooltip={workspace.projectPath}
+                      onClick={() => selectWorkspace(setState, workspace.id)}
+                    >
+                      <span
+                        className="flex size-5 shrink-0 items-center justify-center rounded-md"
+                        style={{ backgroundColor: `${hex}22`, color: hex }}
+                      >
+                        <Icon className="size-3" />
+                      </span>
+                      <span>{workspace.name}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 
         <SidebarGroup>
           <SidebarGroupLabel>Providers</SidebarGroupLabel>
-          <SidebarGroupAction title="Refresh providers">
+          <SidebarGroupAction
+            title="Refresh providers (coming soon)"
+            disabled
+            className="disabled:pointer-events-none disabled:opacity-50"
+          >
             <RefreshCw />
             <span className="sr-only">Refresh providers</span>
           </SidebarGroupAction>
@@ -149,7 +165,11 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Docs">
+            <SidebarMenuButton
+              tooltip="Docs (coming soon)"
+              disabled
+              className="disabled:pointer-events-none disabled:opacity-50"
+            >
               <Globe />
               <span>Documentation</span>
             </SidebarMenuButton>
