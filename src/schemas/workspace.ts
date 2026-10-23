@@ -10,3 +10,7 @@ export const createWorkspaceSchema = z.object({
 });
 
 export type CreateWorkspaceValues = z.infer<typeof createWorkspaceSchema>;
+
+export const updateWorkspaceSchema = createWorkspaceSchema.omit({ projectPath: true });
+
+export type UpdateWorkspaceValues = z.infer<typeof updateWorkspaceSchema>;

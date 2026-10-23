@@ -27,9 +27,8 @@ import {
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { ModeToggle } from "@/components/theme/mode-toggle";
 import { CommandPalette } from "@/components/command-palette";
-import { selectWorkspace } from "@/actions/workspace";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
-import { getWorkspaceColorHex, getWorkspaceIcon } from "@/lib/workspace";
+import { WorkspaceRow } from "@/components/layouts/workspace-row";
 
 const NAV_ITEMS = [
   { icon: Workflow, label: "Canvas", active: true, disabled: false },
@@ -39,7 +38,7 @@ const NAV_ITEMS = [
 ] as const;
 
 export function AppSidebar() {
-  const { state, setState } = useWorkspacesStore();
+  const { state } = useWorkspacesStore();
   const { workspaces, activeId } = state;
 
   return (
@@ -109,27 +108,13 @@ export function AppSidebar() {
           </CreateWorkspaceDialog>
           <SidebarGroupContent>
             <SidebarMenu>
-              {workspaces.map((workspace) => {
-                const Icon = getWorkspaceIcon(workspace);
-                const hex = getWorkspaceColorHex(workspace);
-                return (
-                  <SidebarMenuItem key={workspace.id}>
-                    <SidebarMenuButton
-                      isActive={workspace.id === activeId}
-                      tooltip={workspace.projectPath}
-                      onClick={() => selectWorkspace(setState, workspace.id)}
-                    >
-                      <span
-                        className="flex size-5 shrink-0 items-center justify-center rounded-md"
-                        style={{ backgroundColor: `${hex}22`, color: hex }}
-                      >
-                        <Icon className="size-3" />
-                      </span>
-                      <span>{workspace.name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
+              {workspaces.map((workspace) => (
+                <WorkspaceRow
+                  key={workspace.id}
+                  workspace={workspace}
+                  active={workspace.id === activeId}
+                />
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

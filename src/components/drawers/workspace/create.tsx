@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { createWorkspace } from "@/actions/workspace";
+import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,15 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { cn } from "cn";
-import {
-  DEFAULT_WORKSPACE_COLOR,
-  DEFAULT_WORKSPACE_ICON,
-  WORKSPACE_COLOR_CHOICES,
-  WORKSPACE_COLOR_HEX,
-  WORKSPACE_ICON_CHOICES,
-  WORKSPACE_ICON_COMPONENTS,
-} from "@/constants/workspace";
+import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/schemas/workspace";
 import { useWorkspacesStore } from "@/stores/workspaces";
 
@@ -111,29 +104,7 @@ export function CreateWorkspaceDialog({ children }: Props) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Icon</FormLabel>
-                  <div className="flex flex-wrap gap-2">
-                    {WORKSPACE_ICON_CHOICES.map((choice) => {
-                      const Icon = WORKSPACE_ICON_COMPONENTS[choice];
-                      const selected = choice === field.value;
-                      return (
-                        <button
-                          key={choice}
-                          type="button"
-                          aria-label={`Icon ${choice}`}
-                          aria-pressed={selected}
-                          onClick={() => field.onChange(choice)}
-                          className={cn(
-                            "flex size-10 items-center justify-center rounded-[9px] border transition-colors",
-                            selected
-                              ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/40"
-                              : "border-border bg-card text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          <Icon className="size-4" />
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <WorkspaceIconPicker value={field.value} onChange={field.onChange} />
                   <FormMessage />
                 </FormItem>
               )}
@@ -145,27 +116,7 @@ export function CreateWorkspaceDialog({ children }: Props) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Color</FormLabel>
-                  <div className="flex items-center gap-2.5">
-                    {WORKSPACE_COLOR_CHOICES.map((choice) => {
-                      const selected = choice === field.value;
-                      return (
-                        <button
-                          key={choice}
-                          type="button"
-                          aria-label={`Color ${choice}`}
-                          aria-pressed={selected}
-                          onClick={() => field.onChange(choice)}
-                          className={cn(
-                            "size-7 rounded-full transition-opacity",
-                            selected
-                              ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                              : "hover:opacity-80",
-                          )}
-                          style={{ backgroundColor: WORKSPACE_COLOR_HEX[choice] }}
-                        />
-                      );
-                    })}
-                  </div>
+                  <WorkspaceColorPicker value={field.value} onChange={field.onChange} />
                   <FormMessage />
                 </FormItem>
               )}

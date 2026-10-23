@@ -23,11 +23,19 @@ export function createWorkspace(
   return workspace;
 }
 
-export function renameWorkspace(setState: WorkspacesSetState, id: string, name: string): void {
+export function updateWorkspace(
+  setState: WorkspacesSetState,
+  id: string,
+  input: {
+    name: string;
+    icon: WorkspaceIcon | null;
+    color: WorkspaceColor | null;
+  },
+): void {
   setState((prev) => ({
     ...prev!,
     workspaces: prev!.workspaces.map((workspace) =>
-      workspace.id === id ? { ...workspace, name } : workspace,
+      workspace.id === id ? { ...workspace, ...input } : workspace,
     ),
   }));
 }
