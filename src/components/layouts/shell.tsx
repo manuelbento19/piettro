@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
+import { CanvasView } from "@/components/canvas/view";
 
 export function AppShell() {
   const { workspaces, activeId } = useWorkspacesStore((state) => state);
@@ -16,13 +17,7 @@ export function AppShell() {
       <SidebarInset>
         <ShellHeader workspace={activeWorkspace} />
         <div className="relative flex min-h-0 flex-1">
-          {activeWorkspace ? (
-            <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-              Canvas for “{activeWorkspace.name}” goes here.
-            </div>
-          ) : (
-            <EmptyState />
-          )}
+          {activeWorkspace ? <CanvasView workspace={activeWorkspace} /> : <EmptyState />}
         </div>
       </SidebarInset>
     </SidebarProvider>

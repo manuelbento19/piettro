@@ -1,25 +1,18 @@
-import { defineConfig } from "vite";
+/// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
 
+// @ts-expect-error process is not defined in browser but exists in node
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(async () => ({
   plugins: [react(), tailwindcss()],
 
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
-
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent Vite from obscuring rust errors
-  clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
+  // Vite options tailored for Tauri development and only used in that context
+  // tauri expects a fixed port, fail if that port is not available, or else put on it
   server: {
     port: 1420,
     strictPort: true,
@@ -32,8 +25,19 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
+      // 3 recommended for watching multiple directories it is often necessary to
+      // use them in conjunction with @tauri-apps/cli
       ignored: ["**/src-tauri/**"],
     },
+  },
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test/setup.ts"],
   },
 }));
