@@ -12,6 +12,7 @@ import {
   type Connection,
   type Edge,
   type NodeProps,
+  type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -31,6 +32,8 @@ import type { Workspace } from "@/types/workspace";
 import { DEFAULT_SIZES } from "@/constants/canvas";
 import { generateRandomId } from "@/lib/utils";
 import { CanvasRole, nextGridPosition } from "@/lib/canvas";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard";
+import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 
@@ -62,28 +65,42 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
       target: edge.target,
     })),
   );
-  const { getNodes } = useReactFlow();
+  const { getNodes, getViewport, setViewport, fitView } = useReactFlow();
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const flowNodes = getNodes();
-      const snap: CanvasSnapshot = {
-        nodes: flowNodes.map((node) => ({
-          id: node.id,
-          type: node.type as CanvasNodeKind,
-          position: node.position,
-          data: node.data as CanvasNodeData,
-          width: typeof node.style?.width === "number" ? node.style.width : undefined,
-          height: typeof node.style?.height === "number" ? node.style.height : undefined,
-        })),
-        edges: edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
-        viewport: undefined,
-      };
-      saveCanvasSnapshot(setState, workspace.id, snap);
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [nodes, edges, getNodes, setState, workspace.id]);
+    const vp = snapshot.viewport;
+    if (vp) {
+      void setViewport(vp as Viewport, { duration: 0 });
+    } else {
+      void fitView({ padding: 0.2, duration: 0 });
+    }
+    setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
+    setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.id]);
+
+  const persistSnapshot = useDebouncedCallback(() => {
+    const flowNodes = getNodes();
+    const v = getViewport();
+    const snap: CanvasSnapshot = {
+      nodes: flowNodes.map((node) => ({
+        id: node.id,
+        type: node.type as CanvasNodeKind,
+        position: node.position,
+        data: node.data as CanvasNodeData,
+        width: typeof node.style?.width === "number" ? node.style.width : undefined,
+        height: typeof node.style?.height === "number" ? node.style.height : undefined,
+      })),
+      edges: edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
+      viewport: { x: v.x, y: v.y, zoom: v.zoom },
+    };
+    saveCanvasSnapshot(setState, workspace.id, snap);
+  }, 400);
+
+  useEffect(() => {
+    persistSnapshot();
+  }, [nodes, edges, persistSnapshot]);
 
   const onConnect = (connection: Connection) => {
     const flowNodes = getNodes();
@@ -136,6 +153,62 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
     setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
   };
 
+  const isTyping = () => {
+    const target = document.activeElement as HTMLElement | null;
+    const tag = target?.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable;
+  };
+
+  useKeyboardShortcut(
+    [{ key: "Delete" }, { key: "Backspace" }],
+    () => {
+      if (isTyping()) return;
+      const flowNodes = getNodes();
+      const selectedIds = new Set(flowNodes.filter((n) => n.selected).map((n) => n.id));
+      if (selectedIds.size === 0) {
+        setEdges((eds) => eds.filter((e) => !e.selected));
+      } else {
+        setNodes((nds) => nds.filter((n) => !selectedIds.has(n.id)));
+        setEdges((eds) =>
+          eds.filter((e) => !selectedIds.has(e.source) && !selectedIds.has(e.target)),
+        );
+      }
+    },
+    true,
+  );
+
+  useKeyboardShortcut(
+    [
+      { meta: true, key: "d" },
+      { ctrl: true, key: "d" },
+    ],
+    () => {
+      if (isTyping()) return;
+      const flowNodes = getNodes();
+      const selected = flowNodes.filter((n) => n.selected);
+      if (selected.length === 0) return;
+      const clones: FlowNode[] = selected.map((node) => ({
+        ...node,
+        id: generateRandomId(),
+        position: { x: node.position.x + 40, y: node.position.y + 40 },
+        selected: false,
+        type: node.type as CanvasNodeKind,
+      }));
+      setNodes((nds) => [...nds, ...clones]);
+    },
+    true,
+  );
+
+  useKeyboardShortcut(
+    { key: "Escape" },
+    () => {
+      if (isTyping()) return;
+      setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+    },
+    true,
+  );
+
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -151,6 +224,8 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
+              setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
+              setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
             }}
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
