@@ -1,12 +1,25 @@
 import { Node } from "@xyflow/react";
 
+import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
+
 export type CanvasNodeKind = "note" | "terminal" | "agent";
+
+export type TerminalTheme = "system" | "dark" | "light" | "custom";
 
 export interface CanvasNodeData extends Record<string, unknown> {
   title?: string;
   content?: string;
   text?: string;
   color?: string;
+  provider?: string | null;
+  presetId?: string;
+  command?: string;
+  roleName?: string;
+  roleText?: string;
+  icon?: WorkspaceIcon;
+  accent?: WorkspaceColor;
+  theme?: TerminalTheme;
+  font?: string;
 }
 
 export interface CanvasEdge {

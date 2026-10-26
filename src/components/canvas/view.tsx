@@ -1,4 +1,4 @@
-import { Bot, Plus, SquareTerminal, StickyNote } from "lucide-react";
+import { Crosshair, MousePointer2, Plus, SquareTerminal, StickyNote } from "lucide-react";
 import {
   Background,
   Controls,
@@ -19,6 +19,7 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useState } from "react";
 
 import { addNode, saveCanvasSnapshot } from "@/actions/canvas";
+import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -37,10 +38,18 @@ import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 
+function TerminalNode(props: NodeProps<FlowNode>) {
+  return <PlaceholderNode {...props} kind="terminal" />;
+}
+
+function AgentNode(props: NodeProps<FlowNode>) {
+  return <PlaceholderNode {...props} kind="agent" />;
+}
+
 const nodeTypes = {
   note: NoteNode,
-  terminal: (props: NodeProps<FlowNode>) => <PlaceholderNode {...props} kind="terminal" />,
-  agent: (props: NodeProps<FlowNode>) => <PlaceholderNode {...props} kind="agent" />,
+  terminal: TerminalNode,
+  agent: AgentNode,
 };
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
@@ -65,8 +74,13 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
       target: edge.target,
     })),
   );
-  const { getNodes, getViewport, setViewport, fitView } = useReactFlow();
+  const { getNodes, getViewport, setViewport, fitView, screenToFlowPosition } = useReactFlow();
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
+  const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
+  const [pending, setPending] = useState<{
+    kind: "terminal" | "agent" | "note";
+    position: { x: number; y: number };
+  } | null>(null);
 
   useEffect(() => {
     const vp = snapshot.viewport;
@@ -108,20 +122,20 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
     setEdges((eds) => addEdge({ ...connection, id: generateRandomId() }, eds));
   };
 
-  const add = (kind: CanvasNodeKind) => {
+  const add = (kind: CanvasNodeKind, at?: { x: number; y: number }, data?: CanvasNodeData) => {
     const flowNodes = getNodes();
-    const center = { x: 320, y: 200 };
-    const position = nextGridPosition(flowNodes, center);
+    const position = at ?? nextGridPosition(flowNodes, { x: 320, y: 200 });
     const id = generateRandomId();
-    const data: CanvasNodeData =
-      kind === "note"
+    const nodeData: CanvasNodeData =
+      data ??
+      (kind === "note"
         ? { title: "", content: "", color: "slate" }
-        : { title: kind === "agent" ? "Agent" : "Terminal" };
+        : { title: kind === "agent" ? "Agent" : "Terminal" });
     const node: FlowNode = {
       id,
       type: kind,
       position,
-      data,
+      data: nodeData,
       style: { width: DEFAULT_SIZES[kind].width, height: DEFAULT_SIZES[kind].height },
     };
     setNodes((nds) => [...nds, node]);
@@ -129,10 +143,15 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
       id,
       type: kind,
       position,
-      data,
+      data: nodeData,
       width: DEFAULT_SIZES[kind].width,
       height: DEFAULT_SIZES[kind].height,
     });
+  };
+
+  const openCreate = (kind: "terminal" | "agent" | "note") => {
+    const position = nextGridPosition(getNodes(), { x: 320, y: 200 });
+    setPending({ kind, position });
   };
 
   const duplicate = (id: string) => {
@@ -185,6 +204,10 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
     { key: "Escape" },
     () => {
       if (isTyping()) return;
+      if (armedKind) {
+        setArmedKind(null);
+        return;
+      }
       setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
       setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
     },
@@ -201,9 +224,24 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onPaneClick={(event) => {
+              if (!armedKind) return;
+              const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+              if (armedKind === "note") {
+                const size = DEFAULT_SIZES["note"];
+                add("note", { x: point.x - size.width / 2, y: point.y - size.height / 2 });
+                setArmedKind(null);
+                return;
+              }
+              const size = DEFAULT_SIZES[armedKind];
+              setPending({
+                kind: armedKind,
+                position: { x: point.x - size.width / 2, y: point.y - size.height / 2 },
+              });
+              setArmedKind(null);
+            }}
             nodeTypes={nodeTypes}
             fitView
-            deleteKeyCode={null}
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
@@ -222,16 +260,32 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
               position="top-left"
               className="flex items-center gap-1.5 rounded-lg border bg-card/80 p-1 shadow-sm backdrop-blur"
             >
-              <Button size="sm" variant="ghost" onClick={() => add("note")}>
+              <Button size="sm" variant="ghost" onClick={() => setArmedKind("note")}>
                 <StickyNote /> Note
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => add("terminal")}>
+              <Button size="sm" variant="ghost" onClick={() => setArmedKind("terminal")}>
                 <SquareTerminal /> Terminal
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => add("agent")}>
-                <Bot /> Agent
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setArmedKind(null);
+                  setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
+                  setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+                }}
+              >
+                <MousePointer2 /> Select
               </Button>
             </Panel>
+            {armedKind && (
+              <Panel position="bottom-center">
+                <div className="flex items-center gap-2 rounded-full border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur">
+                  <Crosshair className="size-3.5" />
+                  Click anywhere to place the {armedKind} · Esc cancels
+                </div>
+              </Panel>
+            )}
           </ReactFlow>
         </div>
       </ContextMenuTrigger>
@@ -247,18 +301,31 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
           </>
         ) : (
           <>
-            <ContextMenuItem onSelect={() => add("note")}>
+            <ContextMenuItem
+              onSelect={() => {
+                const position = nextGridPosition(getNodes(), { x: 320, y: 200 });
+                add("note", position);
+              }}
+            >
               <StickyNote /> Add Note
             </ContextMenuItem>
-            <ContextMenuItem onSelect={() => add("terminal")}>
+            <ContextMenuItem onSelect={() => openCreate("terminal")}>
               <SquareTerminal /> Add Terminal
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => add("agent")}>
-              <Bot /> Add Agent
             </ContextMenuItem>
           </>
         )}
       </ContextMenuContent>
+
+      {pending && pending.kind !== "note" && (
+        <CreateTerminalDialog
+          kind={pending.kind}
+          onClose={() => setPending(null)}
+          onCreate={(data) => {
+            add(pending.kind, pending.position, data);
+            setPending(null);
+          }}
+        />
+      )}
     </ContextMenu>
   );
 }

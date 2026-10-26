@@ -10,6 +10,7 @@ import {
   getProviderName,
   presetAppliesTo,
   providerConsumesConfig,
+  sessionSummary,
 } from "@/lib/agents";
 import { AGENTS_INITIAL, type AgentsSetState, type AgentsState } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
@@ -88,6 +89,17 @@ describe("agent helpers", () => {
     expect(presetAppliesTo(preset, "claude")).toBe(true);
     expect(presetAppliesTo(preset, "opencode")).toBe(true);
     expect(presetAppliesTo(preset, "codex")).toBe(false);
+  });
+
+  it("summarizes a session", () => {
+    expect(sessionSummary({ provider: null }, MOCK_PROVIDERS, [])).toBe("Shell");
+    expect(
+      sessionSummary(
+        { provider: "opencode", presetId: "preset-1", roleName: "Reviewer" },
+        MOCK_PROVIDERS,
+        [{ ...preset, id: "preset-1" }],
+      ),
+    ).toBe("OpenCode · Reviewer · Reviewer");
   });
 
   it("resolves provider names and icons", () => {

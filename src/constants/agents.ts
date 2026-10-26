@@ -21,7 +21,7 @@ export const MOCK_PROVIDERS: ProviderInfo[] = [
   },
   {
     id: "claude",
-    displayName: "Claude",
+    displayName: "Claude Code",
     command: "claude",
     installed: true,
     version: "2.1.4",
@@ -47,6 +47,29 @@ export const MOCK_PROVIDERS: ProviderInfo[] = [
     capabilities: { interactivePty: false, structuredMessages: true, resume: true },
   },
 ];
+
+export const AGENT_ROLE_PRESETS = [
+  {
+    name: "Reviewer",
+    instructions:
+      "Review the current changes for correctness, security, and clarity. Report issues with file/line references; do not rewrite code unless asked.",
+  },
+  {
+    name: "Coder",
+    instructions:
+      "Implement the requested change end to end, following the project's existing conventions and patterns. Keep the diff focused.",
+  },
+  {
+    name: "Lead",
+    instructions:
+      "Plan and decompose the work, make architectural decisions, and coordinate the task end to end. Keep a short plan up to date.",
+  },
+  {
+    name: "Tester",
+    instructions:
+      "Write and run tests for the recent changes, cover the edge cases, and report failures with a minimal reproduction.",
+  },
+] as const;
 
 const CREATED_AT = "2026-01-01T00:00:00.000Z";
 
