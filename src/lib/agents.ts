@@ -1,0 +1,22 @@
+import { AGENT_ICON_COMPONENTS } from "@/constants/agents";
+import type { AgentPreset, ProviderInfo } from "@/types/agent";
+import { Bot, Terminal, type LucideIcon } from "lucide-react";
+
+const CONFIG_AWARE_PROVIDERS = new Set(["opencode"]);
+
+export function getAgentIcon(providerId: string | null | undefined): LucideIcon {
+  if (!providerId) return Terminal;
+  return AGENT_ICON_COMPONENTS[providerId] ?? Bot;
+}
+
+export function providerConsumesConfig(providerId: string): boolean {
+  return CONFIG_AWARE_PROVIDERS.has(providerId);
+}
+
+export function presetAppliesTo(preset: AgentPreset, providerId: string): boolean {
+  return preset.provider === providerId || providerConsumesConfig(providerId);
+}
+
+export function getProviderName(providers: ProviderInfo[], id: string): string {
+  return providers.find((provider) => provider.id === id)?.displayName ?? id;
+}

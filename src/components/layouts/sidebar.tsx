@@ -9,6 +9,9 @@ import {
   Search,
   Workflow,
 } from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
+import { toast } from "sonner";
+import { cn } from "cn";
 
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
@@ -25,12 +28,16 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { useWorkspacesStore } from "@/stores/workspaces";
-import { ModeToggle } from "@/components/theme/mode-toggle";
+import { refreshProviders } from "@/actions/agents";
+import { CreatePresetDialog } from "@/components/drawers/preset/create";
+import { EditPresetDialog } from "@/components/drawers/preset/edit";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/workspace-row";
-import { NavLink, useLocation } from "react-router-dom";
+import { ModeToggle } from "@/components/theme/mode-toggle";
+import { getAgentIcon, getProviderName } from "@/lib/agents";
+import { useAgentsStore } from "@/stores/agents";
+import { useWorkspacesStore } from "@/stores/workspaces";
 
 type NavItem = {
   icon: LucideIcon;
@@ -48,7 +55,13 @@ const NAV_ITEMS: NavItem[] = [
 export function AppSidebar() {
   const { state } = useWorkspacesStore();
   const { workspaces, activeId } = state;
+  const { state: agents, setState: setAgents } = useAgentsStore();
   const { pathname } = useLocation();
+
+  const handleRefreshProviders = async () => {
+    await refreshProviders(setAgents);
+    toast.success("Providers refreshed");
+  };
 
   return (
     <Sidebar collapsible="offcanvas" variant="floating">
@@ -147,28 +160,82 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
+          <SidebarGroupLabel>Presets</SidebarGroupLabel>
+          <CreatePresetDialog>
+            <SidebarGroupAction title="New preset">
+              <Plus />
+              <span className="sr-only">New preset</span>
+            </SidebarGroupAction>
+          </CreatePresetDialog>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {agents.presets.map((preset) => {
+                const Icon = getAgentIcon(preset.provider);
+
+                return (
+                  <SidebarMenuItem key={preset.id}>
+                    <EditPresetDialog preset={preset}>
+                      <SidebarMenuButton
+                        tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
+                      >
+                        <Icon />
+                        <span>{preset.name}</span>
+                      </SidebarMenuButton>
+                    </EditPresetDialog>
+                  </SidebarMenuItem>
+                );
+              })}
+              {agents.presets.length === 0 && (
+                <SidebarMenuItem>
+                  <CreatePresetDialog>
+                    <SidebarMenuButton>
+                      <Plus />
+                      <span>New preset</span>
+                    </SidebarMenuButton>
+                  </CreatePresetDialog>
+                </SidebarMenuItem>
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
           <SidebarGroupLabel>Providers</SidebarGroupLabel>
           <SidebarGroupAction
-            title="Refresh providers (coming soon)"
-            disabled
+            title="Refresh providers"
+            onClick={() => void handleRefreshProviders()}
+            disabled={agents.refreshing}
             className="disabled:pointer-events-none disabled:opacity-50"
           >
-            <RefreshCw />
+            <RefreshCw className={cn(agents.refreshing && "animate-spin")} />
             <span className="sr-only">Refresh providers</span>
           </SidebarGroupAction>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="OpenCode">
-                  <span className="flex size-[7px] items-center">
-                    <span className="size-[7px] rounded-full bg-primary" />
-                  </span>
-                  <span>OpenCode</span>
-                  <span className="ml-auto font-mono text-[11px] text-muted-foreground">
-                    v1.0.0
-                  </span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {agents.providers.map((provider) => (
+                <SidebarMenuItem key={provider.id}>
+                  <SidebarMenuButton
+                    tooltip={
+                      provider.installed
+                        ? `${provider.command}${provider.version ? ` · v${provider.version}` : ""}`
+                        : provider.installHint
+                    }
+                  >
+                    <span className="flex size-[7px] items-center">
+                      <span
+                        className={cn(
+                          "size-[7px] rounded-full",
+                          provider.installed ? "bg-emerald-500" : "bg-muted-foreground/40",
+                        )}
+                      />
+                    </span>
+                    <span>{provider.displayName}</span>
+                    <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                      {provider.installed ? `v${provider.version}` : "not found"}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
