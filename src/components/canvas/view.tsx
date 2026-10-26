@@ -160,24 +160,6 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
   };
 
   useKeyboardShortcut(
-    [{ key: "Delete" }, { key: "Backspace" }],
-    () => {
-      if (isTyping()) return;
-      const flowNodes = getNodes();
-      const selectedIds = new Set(flowNodes.filter((n) => n.selected).map((n) => n.id));
-      if (selectedIds.size === 0) {
-        setEdges((eds) => eds.filter((e) => !e.selected));
-      } else {
-        setNodes((nds) => nds.filter((n) => !selectedIds.has(n.id)));
-        setEdges((eds) =>
-          eds.filter((e) => !selectedIds.has(e.source) && !selectedIds.has(e.target)),
-        );
-      }
-    },
-    true,
-  );
-
-  useKeyboardShortcut(
     [
       { meta: true, key: "d" },
       { ctrl: true, key: "d" },
@@ -221,6 +203,7 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
             onConnect={onConnect}
             nodeTypes={nodeTypes}
             fitView
+            deleteKeyCode={null}
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
