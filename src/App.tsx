@@ -1,10 +1,10 @@
 import { AppProvider } from "@/providers";
-import { AppShell } from "@/components/layouts/shell";
+import { AppRouterProvider } from "@/providers/router";
 
 function App() {
   return (
     <AppProvider>
-      <AppShell />
+      <AppRouterProvider />
     </AppProvider>
   );
 }

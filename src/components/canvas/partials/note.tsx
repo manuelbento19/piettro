@@ -1,4 +1,4 @@
-import { NOTE_COLORS } from "@/constants/canvas";
+import { NOTE_COLOR_CLASSES, NOTE_COLORS } from "@/constants/canvas";
 import { FlowNode } from "@/types/canvas";
 import { NodeProps, useReactFlow } from "@xyflow/react";
 import { cn } from "cn";
@@ -34,15 +34,7 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
               onClick={() => updateNodeData(id, { color: key })}
               className={cn(
                 "nodrag size-2.5 rounded-full",
-                key === "slate"
-                  ? "bg-muted-foreground"
-                  : key === "amber"
-                    ? "bg-amber-400"
-                    : key === "emerald"
-                      ? "bg-emerald-400"
-                      : key === "sky"
-                        ? "bg-sky-400"
-                        : "bg-rose-400",
+                NOTE_COLOR_CLASSES[key],
                 color === key && "ring-1 ring-foreground",
               )}
             />

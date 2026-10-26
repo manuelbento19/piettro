@@ -1,11 +1,13 @@
 import { Hexagon, Plus } from "lucide-react";
+import { Outlet } from "react-router-dom";
+
 import { AppSidebar } from "@/components/layouts/sidebar";
 import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { useWorkspacesStore } from "@/stores/workspaces";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
-import { CanvasView } from "@/components/canvas/view";
+import type { WorkspaceOutletContext } from "@/hooks/use-workspace-outlet";
+import { useWorkspacesStore } from "@/stores/workspaces";
 
 export function AppShell() {
   const { workspaces, activeId } = useWorkspacesStore((state) => state);
@@ -17,7 +19,11 @@ export function AppShell() {
       <SidebarInset>
         <ShellHeader workspace={activeWorkspace} />
         <div className="relative flex min-h-0 flex-1">
-          {activeWorkspace ? <CanvasView workspace={activeWorkspace} /> : <EmptyState />}
+          {activeWorkspace ? (
+            <Outlet context={{ workspace: activeWorkspace } satisfies WorkspaceOutletContext} />
+          ) : (
+            <EmptyState />
+          )}
         </div>
       </SidebarInset>
     </SidebarProvider>

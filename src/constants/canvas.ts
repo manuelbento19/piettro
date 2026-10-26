@@ -7,3 +7,11 @@ export const DEFAULT_SIZES: Record<CanvasNodeKind, { width: number; height: numb
 };
 
 export const NOTE_COLORS = ["slate", "amber", "emerald", "sky", "rose"] as const;
+
+export const NOTE_COLOR_CLASSES: Record<(typeof NOTE_COLORS)[number], string> = {
+  slate: "bg-muted-foreground",
+  amber: "bg-amber-400",
+  emerald: "bg-emerald-400",
+  sky: "bg-sky-400",
+  rose: "bg-rose-400",
+};

@@ -3,6 +3,7 @@ import {
   FolderTree,
   Globe,
   Hexagon,
+  type LucideIcon,
   Plus,
   RefreshCw,
   Search,
@@ -29,17 +30,25 @@ import { ModeToggle } from "@/components/theme/mode-toggle";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/workspace-row";
+import { NavLink, useLocation } from "react-router-dom";
 
-const NAV_ITEMS = [
-  { icon: Workflow, label: "Canvas", active: true, disabled: false },
-  { icon: FileText, label: "Notes", active: false, disabled: true },
-  { icon: Globe, label: "Portals", active: false, disabled: true },
-  { icon: FolderTree, label: "Files", active: false, disabled: true },
-] as const;
+type NavItem = {
+  icon: LucideIcon;
+  label: string;
+  to: string | null;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { icon: Workflow, label: "Canvas", to: "/canvas" },
+  { icon: FileText, label: "Notes", to: "/notes" },
+  { icon: Globe, label: "Portals", to: null },
+  { icon: FolderTree, label: "Files", to: null },
+];
 
 export function AppSidebar() {
   const { state } = useWorkspacesStore();
   const { workspaces, activeId } = state;
+  const { pathname } = useLocation();
 
   return (
     <Sidebar collapsible="offcanvas" variant="floating">
@@ -81,19 +90,37 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV_ITEMS.map(({ icon: Icon, label, active, disabled }) => (
-                <SidebarMenuItem key={label}>
-                  <SidebarMenuButton
-                    isActive={active}
-                    disabled={disabled}
-                    tooltip={label}
-                    className="disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {NAV_ITEMS.map(({ icon: Icon, label, to }) => {
+                const disabled = !to || !activeId;
+
+                if (disabled || !to) {
+                  return (
+                    <SidebarMenuItem key={label}>
+                      <SidebarMenuButton
+                        disabled
+                        tooltip={label}
+                        className="disabled:pointer-events-none disabled:opacity-50"
+                      >
+                        <Icon />
+                        <span>{label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                }
+
+                const isActive = pathname === to || pathname.startsWith(`${to}/`);
+
+                return (
+                  <SidebarMenuItem key={label}>
+                    <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
+                      <NavLink to={to}>
+                        <Icon />
+                        <span>{label}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
