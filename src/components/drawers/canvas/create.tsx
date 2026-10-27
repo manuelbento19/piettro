@@ -20,6 +20,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 
 type Props = {
+  kind?: "terminal" | "agent";
   onCreate: (data: CanvasNodeData) => void;
   onClose: () => void;
 };
@@ -36,8 +37,8 @@ const TABS: Array<{ id: Tab; label: string }> = [
 const PANEL_CLASS =
   "mt-0 h-full flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
 
-export function CreateTerminalDialog({ onCreate, onClose }: Props) {
-  const { providers ,presets,  } = useAgentsStore(state=> state);
+export function CreateTerminalDialog({ kind: _kind = "terminal", onCreate, onClose }: Props) {
+  const { providers, presets } = useAgentsStore((state) => state);
   const [tab, setTab] = useState<Tab>("details");
 
   const form = useForm<ConfigureNodeValues>({

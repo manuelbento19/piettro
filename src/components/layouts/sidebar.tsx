@@ -29,8 +29,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { refreshProviders } from "@/actions/agents";
-import { CreatePresetDialog } from "@/components/drawers/preset/create";
-import { EditPresetDialog } from "@/components/drawers/preset/edit";
+import { Settings2 } from "lucide-react";
+import { PresetsManagerDialog } from "@/components/drawers/preset/manager";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/workspace-row";
@@ -161,12 +161,12 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel>Presets</SidebarGroupLabel>
-          <CreatePresetDialog>
-            <SidebarGroupAction title="New preset">
-              <Plus />
-              <span className="sr-only">New preset</span>
+          <PresetsManagerDialog>
+            <SidebarGroupAction title="Manage presets">
+              <Settings2 />
+              <span className="sr-only">Manage presets</span>
             </SidebarGroupAction>
-          </CreatePresetDialog>
+          </PresetsManagerDialog>
           <SidebarGroupContent>
             <SidebarMenu>
               {agents.presets.map((preset) => {
@@ -174,25 +174,25 @@ export function AppSidebar() {
 
                 return (
                   <SidebarMenuItem key={preset.id}>
-                    <EditPresetDialog preset={preset}>
-                      <SidebarMenuButton
-                        tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
-                      >
-                        <Icon />
-                        <span>{preset.name}</span>
-                      </SidebarMenuButton>
-                    </EditPresetDialog>
+                    <SidebarMenuButton
+                      disabled
+                      className="cursor-default disabled:pointer-events-auto disabled:opacity-100"
+                      tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
+                    >
+                      <Icon />
+                      <span>{preset.name}</span>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
               })}
               {agents.presets.length === 0 && (
                 <SidebarMenuItem>
-                  <CreatePresetDialog>
+                  <PresetsManagerDialog>
                     <SidebarMenuButton>
-                      <Plus />
-                      <span>New preset</span>
+                      <Settings2 />
+                      <span>Manage presets</span>
                     </SidebarMenuButton>
-                  </CreatePresetDialog>
+                  </PresetsManagerDialog>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>

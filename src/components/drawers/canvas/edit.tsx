@@ -21,6 +21,7 @@ import { useState } from "react";
 
 type Props = {
   nodeId: string;
+  kind?: "terminal" | "agent";
   data: CanvasNodeData;
   onClose: () => void;
 };
@@ -37,7 +38,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 const PANEL_CLASS =
   "mt-0 h-full flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
 
-export function EditTerminalDialog({ nodeId, data, onClose }: Props) {
+export function EditTerminalDialog({ nodeId, kind: _kind = "terminal", data, onClose }: Props) {
   const { updateNodeData } = useReactFlow();
   const { state } = useAgentsStore();
   const { providers, presets } = state;

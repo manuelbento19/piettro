@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TERMINAL_FONTS, TERMINAL_THEME_IDS } from "@/constants/canvas";
 import { WORKSPACE_COLOR_CHOICES, WORKSPACE_ICON_CHOICES } from "@/constants/workspace";
 import { providerCommand } from "@/lib/agents";
-import type { CanvasNodeData, CanvasNodeKind } from "@/types/canvas";
+import type { CanvasNodeData } from "@/types/canvas";
 import type { ProviderInfo } from "@/types/agent";
 
 export const configureNodeSchema = z.object({
@@ -25,7 +25,11 @@ export function configureNodeDefaults(
   data: CanvasNodeData,
   providers: ProviderInfo[],
 ): ConfigureNodeValues {
-  const provider = data?.provider ?? (providers.find((candidate) => candidate.installed)?.id ?? providers[0]?.id ?? null);
+  const provider =
+    data?.provider ??
+    providers.find((candidate) => candidate.installed)?.id ??
+    providers[0]?.id ??
+    null;
 
   return {
     provider,
