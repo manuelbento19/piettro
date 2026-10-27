@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { Bot, Settings2, SquareTerminal } from "lucide-react";
+import { Bot, Settings2 } from "lucide-react";
 import { NodeProps, useReactFlow } from "@xyflow/react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
-import { WORKSPACE_ICON_COMPONENTS } from "@/constants/workspace";
+import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { sessionSummary } from "@/lib/agents";
 import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
 import type { WorkspaceIcon } from "@/types/workspace";
+import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 
 export function PlaceholderNode({
   id,
@@ -35,15 +36,23 @@ export function PlaceholderNode({
       )}
     >
       <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
-        {data.provider ? (
-          <AgentIcon provider={data.provider} className="size-3.5 text-muted-foreground" />
-        ) : kind === "agent" ? (
-          <Bot className="size-3.5 text-muted-foreground" />
-        ) : data.icon ? (
-          <WorkspaceGlyph icon={data.icon} className="size-3.5 text-muted-foreground" />
-        ) : (
-          <SquareTerminal className="size-3.5 text-muted-foreground" />
-        )}
+        {(() => {
+          const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+          if (data.provider) {
+            return (
+              <AgentIcon
+                provider={data.provider}
+                className="size-3.5"
+                style={{ color: iconColor }}
+              />
+            );
+          }
+          if (kind === "agent") {
+            return <Bot className="size-3.5" style={{ color: iconColor }} />;
+          }
+          const icon = data.icon ?? DEFAULT_WORKSPACE_ICON;
+          return <WorkspaceGlyph icon={icon} className="size-3.5" style={{ color: iconColor }} />;
+        })()}
         <input
           className="nodrag min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
           placeholder={kind === "agent" ? "Agent" : "Terminal"}
@@ -75,7 +84,15 @@ export function PlaceholderNode({
   );
 }
 
-function WorkspaceGlyph({ icon, className }: { icon: WorkspaceIcon; className?: string }) {
+function WorkspaceGlyph({
+  icon,
+  className,
+  style,
+}: {
+  icon: WorkspaceIcon;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
   const Icon = WORKSPACE_ICON_COMPONENTS[icon];
-  return <Icon className={className} />;
+  return <Icon className={className} style={style} />;
 }
