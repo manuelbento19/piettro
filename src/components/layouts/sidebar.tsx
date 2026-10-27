@@ -29,8 +29,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { refreshProviders } from "@/actions/agents";
-import { Settings2 } from "lucide-react";
-import { PresetsManagerDialog } from "@/components/drawers/preset/manager";
+import { CreatePresetDialog } from "@/components/drawers/preset/create";
+import { EditPresetDialog } from "@/components/drawers/preset/edit";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/workspace-row";
@@ -161,12 +161,12 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel>Presets</SidebarGroupLabel>
-          <PresetsManagerDialog>
-            <SidebarGroupAction title="Manage presets">
-              <Settings2 />
-              <span className="sr-only">Manage presets</span>
+          <CreatePresetDialog>
+            <SidebarGroupAction title="New preset">
+              <Plus />
+              <span className="sr-only">New preset</span>
             </SidebarGroupAction>
-          </PresetsManagerDialog>
+          </CreatePresetDialog>
           <SidebarGroupContent>
             <SidebarMenu>
               {agents.presets.map((preset) => {
@@ -174,25 +174,25 @@ export function AppSidebar() {
 
                 return (
                   <SidebarMenuItem key={preset.id}>
-                    <SidebarMenuButton
-                      disabled
-                      className="cursor-default disabled:pointer-events-auto disabled:opacity-100"
-                      tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
-                    >
-                      <Icon />
-                      <span>{preset.name}</span>
-                    </SidebarMenuButton>
+                    <EditPresetDialog preset={preset}>
+                      <SidebarMenuButton
+                        tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
+                      >
+                        <Icon />
+                        <span>{preset.name}</span>
+                      </SidebarMenuButton>
+                    </EditPresetDialog>
                   </SidebarMenuItem>
                 );
               })}
               {agents.presets.length === 0 && (
                 <SidebarMenuItem>
-                  <PresetsManagerDialog>
+                  <CreatePresetDialog>
                     <SidebarMenuButton>
-                      <Settings2 />
-                      <span>Manage presets</span>
+                      <Plus />
+                      <span>New preset</span>
                     </SidebarMenuButton>
-                  </PresetsManagerDialog>
+                  </CreatePresetDialog>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
