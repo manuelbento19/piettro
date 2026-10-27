@@ -41,7 +41,7 @@ import { TerminalNode as RealTerminalNode } from "./partials/terminal";
 
 function TerminalNode(props: NodeProps<FlowNode>) {
   const data = props.data;
-  if (data?.provider) {
+  if (data?.provider !== undefined || data?.title || data?.command) {
     return <RealTerminalNode {...props} kind="terminal" />;
   }
   return <PlaceholderNode {...props} kind="terminal" />;
