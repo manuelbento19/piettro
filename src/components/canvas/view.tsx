@@ -37,12 +37,21 @@ import { useKeyboardShortcut } from "@/hooks/use-keyboard";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
+import { TerminalNode as RealTerminalNode } from "./partials/terminal";
 
 function TerminalNode(props: NodeProps<FlowNode>) {
+  const data = props.data;
+  if (data?.provider) {
+    return <RealTerminalNode {...props} kind="terminal" />;
+  }
   return <PlaceholderNode {...props} kind="terminal" />;
 }
 
 function AgentNode(props: NodeProps<FlowNode>) {
+  const data = props.data;
+  if (data?.provider) {
+    return <RealTerminalNode {...props} kind="agent" />;
+  }
   return <PlaceholderNode {...props} kind="agent" />;
 }
 

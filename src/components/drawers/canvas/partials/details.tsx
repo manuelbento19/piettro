@@ -40,15 +40,13 @@ export function DetailsTab({
             <FormLabel className="text-xs font-medium text-muted-foreground">Agent</FormLabel>
             <FormControl>
               <div className="grid grid-cols-2 gap-2">
-                {!isAgent && (
-                  <ProviderChoice
-                    id={null}
-                    label="Shell (no agent)"
-                    command="zsh"
-                    selected={field.value === null}
-                    onSelect={() => onChooseProvider(null)}
-                  />
-                )}
+                <ProviderChoice
+                  id={null}
+                  label="Shell (no agent)"
+                  command="zsh"
+                  selected={field.value === null}
+                  onSelect={() => onChooseProvider(null)}
+                />
                 {providers.map((choice) => (
                   <ProviderChoice
                     key={choice.id}

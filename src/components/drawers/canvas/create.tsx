@@ -37,18 +37,28 @@ const TABS: Array<{ id: Tab; label: string }> = [
 const PANEL_CLASS =
   "mt-0 h-full flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
 
-export function CreateTerminalDialog({ kind: _kind = "terminal", onCreate, onClose }: Props) {
+export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: Props) {
   const { providers, presets } = useAgentsStore((state) => state);
   const [tab, setTab] = useState<Tab>("details");
 
   const form = useForm<ConfigureNodeValues>({
     resolver: zodResolver(configureNodeSchema),
-    defaultValues: configureNodeDefaults({}, providers),
+    defaultValues: {
+      ...configureNodeDefaults({}, providers),
+      provider:
+        kind === "agent"
+          ? (providers.find((candidate) => candidate.installed)?.id ?? providers[0]?.id ?? null)
+          : null,
+      title: "",
+    },
   });
 
   const provider = form.watch("provider");
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
-  const defaultTitle = selectedProvider?.displayName ?? "Terminal";
+  const defaultTitle =
+    kind === "agent"
+      ? (selectedProvider?.displayName ?? "Agent")
+      : (selectedProvider?.displayName ?? "Terminal");
 
   const chooseProvider = (id: string | null) => {
     form.setValue("provider", id, { shouldDirty: true });
@@ -73,7 +83,7 @@ export function CreateTerminalDialog({ kind: _kind = "terminal", onCreate, onClo
     toast.success("Terminal created");
   });
 
-  const title = "New terminal";
+  const title = kind === "agent" ? "New agent" : "New terminal";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
