@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 
 import { selectWorkspace } from "@/actions/workspace";
@@ -26,29 +25,8 @@ type Props = {
   active: boolean;
 };
 
-/**
- * A workspace row: colored icon + name, an ellipsis menu and a right-click
- * context menu to edit or delete. The dialogs are controlled here because a
- * menu item unmounts its content when selected.
- */
 export function WorkspaceRow({ workspace, active }: Props) {
   const { setState } = useWorkspacesStore();
-  const [editing, setEditing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const openedAction = useRef(false);
-
-  const runAction = (action: () => void) => {
-    openedAction.current = true;
-    action();
-  };
-
-  const handleCloseAutoFocus = (event: Event) => {
-    if (openedAction.current) {
-      openedAction.current = false;
-      event.preventDefault();
-    }
-  };
-
   const Icon = getWorkspaceIcon(workspace);
   const hex = getWorkspaceColorHex(workspace);
 
@@ -65,7 +43,6 @@ export function WorkspaceRow({ workspace, active }: Props) {
               className="flex size-5 shrink-0 items-center justify-center rounded-md"
               style={{ backgroundColor: `${hex}22`, color: hex }}
             >
-              {/* Static lucide lookup from the workspace theme, not a component factory. */}
               {/* eslint-disable-next-line react-hooks/static-components */}
               <Icon className="size-3" />
             </span>
@@ -79,42 +56,45 @@ export function WorkspaceRow({ workspace, active }: Props) {
               <Ellipsis />
             </SidebarMenuAction>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="right"
-            align="start"
-            className="w-44"
-            onCloseAutoFocus={handleCloseAutoFocus}
-          >
-            <DropdownMenuItem onSelect={() => runAction(() => setEditing(true))}>
-              <Pencil />
-              Edit workspace
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => runAction(() => setDeleting(true))}
-            >
-              <Trash2 />
-              Delete workspace
-            </DropdownMenuItem>
+          <DropdownMenuContent side="right" align="start" className="w-44">
+            <EditWorkspaceDialog workspace={workspace}>
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault();
+                }}
+              >
+                <Pencil />
+                Edit workspace
+              </DropdownMenuItem>
+            </EditWorkspaceDialog>
+            <DeleteWorkspaceDialog workspace={workspace}>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={(e) => {
+                  e.preventDefault();
+                }}
+              >
+                <Trash2 />
+                Delete workspace
+              </DropdownMenuItem>
+            </DeleteWorkspaceDialog>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <ContextMenuContent className="w-44" onCloseAutoFocus={handleCloseAutoFocus}>
-          <ContextMenuItem onSelect={() => runAction(() => setEditing(true))}>
-            <Pencil />
-            Edit workspace
-          </ContextMenuItem>
-          <ContextMenuItem
-            variant="destructive"
-            onSelect={() => runAction(() => setDeleting(true))}
-          >
-            <Trash2 />
-            Delete workspace
-          </ContextMenuItem>
+        <ContextMenuContent className="w-44">
+          <EditWorkspaceDialog workspace={workspace}>
+            <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+              <Pencil />
+              Edit workspace
+            </ContextMenuItem>
+          </EditWorkspaceDialog>
+          <DeleteWorkspaceDialog workspace={workspace}>
+            <ContextMenuItem variant="destructive" onSelect={(e) => e.preventDefault()}>
+              <Trash2 />
+              Delete workspace
+            </ContextMenuItem>
+          </DeleteWorkspaceDialog>
         </ContextMenuContent>
-
-        <EditWorkspaceDialog workspace={workspace} open={editing} onOpenChange={setEditing} />
-        <DeleteWorkspaceDialog workspace={workspace} open={deleting} onOpenChange={setDeleting} />
       </SidebarMenuItem>
     </ContextMenu>
   );

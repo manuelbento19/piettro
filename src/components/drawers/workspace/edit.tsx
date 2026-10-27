@@ -32,9 +32,7 @@ import type { Workspace } from "@/types/workspace";
 
 type Props = {
   workspace: Workspace;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  children?: ReactNode;
+  children: ReactNode;
 };
 
 const toValues = (workspace: Workspace): UpdateWorkspaceValues => ({
@@ -43,10 +41,8 @@ const toValues = (workspace: Workspace): UpdateWorkspaceValues => ({
   color: workspace.color ?? DEFAULT_WORKSPACE_COLOR,
 });
 
-export function EditWorkspaceDialog({ workspace, open: openProp, onOpenChange, children }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+export function EditWorkspaceDialog({ workspace, children }: Props) {
+  const [open, setOpen] = useState(false);
   const { setState } = useWorkspacesStore();
 
   const form = useForm<UpdateWorkspaceValues>({

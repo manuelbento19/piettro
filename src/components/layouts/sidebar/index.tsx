@@ -30,12 +30,11 @@ import {
 } from "@/components/ui/sidebar";
 import { refreshProviders } from "@/actions/agents";
 import { CreatePresetDialog } from "@/components/drawers/preset/create";
-import { EditPresetDialog } from "@/components/drawers/preset/edit";
+import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
-import { WorkspaceRow } from "@/components/layouts/workspace-row";
+import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
-import { getAgentIcon, getProviderName } from "@/lib/agents";
 import { useAgentsStore } from "@/stores/agents";
 import { useWorkspacesStore } from "@/stores/workspaces";
 
@@ -169,22 +168,9 @@ export function AppSidebar() {
           </CreatePresetDialog>
           <SidebarGroupContent>
             <SidebarMenu>
-              {agents.presets.map((preset) => {
-                const Icon = getAgentIcon(preset.provider);
-
-                return (
-                  <SidebarMenuItem key={preset.id}>
-                    <EditPresetDialog preset={preset}>
-                      <SidebarMenuButton
-                        tooltip={`${preset.name} · ${getProviderName(agents.providers, preset.provider)}`}
-                      >
-                        <Icon />
-                        <span>{preset.name}</span>
-                      </SidebarMenuButton>
-                    </EditPresetDialog>
-                  </SidebarMenuItem>
-                );
-              })}
+              {agents.presets.map((preset) => (
+                <PresetRow key={preset.id} preset={preset} />
+              ))}
               {agents.presets.length === 0 && (
                 <SidebarMenuItem>
                   <CreatePresetDialog>

@@ -1,13 +1,13 @@
 import { Hexagon, Plus } from "lucide-react";
 import { Outlet } from "react-router-dom";
 
-import { AppSidebar } from "@/components/layouts/sidebar";
 import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import type { WorkspaceOutletContext } from "@/hooks/use-workspace-outlet";
 import { useWorkspacesStore } from "@/stores/workspaces";
+import { AppSidebar } from "@/components/layouts/sidebar";
 
 export function AppShell() {
   const { workspaces, activeId } = useWorkspacesStore((state) => state);

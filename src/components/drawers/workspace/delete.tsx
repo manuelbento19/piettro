@@ -18,20 +18,11 @@ import type { Workspace } from "@/types/workspace";
 
 type Props = {
   workspace: Workspace;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  children?: ReactNode;
+  children: ReactNode;
 };
 
-export function DeleteWorkspaceDialog({
-  workspace,
-  open: openProp,
-  onOpenChange,
-  children,
-}: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+export function DeleteWorkspaceDialog({ workspace, children }: Props) {
+  const [open, setOpen] = useState(false);
   const { setState } = useWorkspacesStore();
 
   const remove = () => {
