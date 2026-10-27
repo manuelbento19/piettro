@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: P
     },
   });
 
-  const provider = form.watch("provider");
+  const provider = useWatch({ control: form.control, name: "provider" });
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
   const defaultTitle =
     kind === "agent"

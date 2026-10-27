@@ -1,6 +1,6 @@
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 
-import { selectWorkspace } from "@/actions/workspace";
+import { useWorkspaces } from "@/hooks/use-workspaces";
 import { DeleteWorkspaceDialog } from "@/components/drawers/workspace/delete";
 import { EditWorkspaceDialog } from "@/components/drawers/workspace/edit";
 import {
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { getWorkspaceColorHex, getWorkspaceIcon } from "@/lib/workspace";
-import { useWorkspacesStore } from "@/stores/workspaces";
 import type { Workspace } from "@/types/workspace";
 
 type Props = {
@@ -26,7 +25,7 @@ type Props = {
 };
 
 export function WorkspaceRow({ workspace, active }: Props) {
-  const { setState } = useWorkspacesStore();
+  const { select } = useWorkspaces();
   const Icon = getWorkspaceIcon(workspace);
   const hex = getWorkspaceColorHex(workspace);
 
@@ -37,7 +36,7 @@ export function WorkspaceRow({ workspace, active }: Props) {
           <SidebarMenuButton
             isActive={active}
             tooltip={workspace.projectPath}
-            onClick={() => selectWorkspace(setState, workspace.id)}
+            onClick={() => void select(workspace.id)}
           >
             <span
               className="flex size-5 shrink-0 items-center justify-center rounded-md"

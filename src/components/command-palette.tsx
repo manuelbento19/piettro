@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { useWorkspacesStore } from "@/stores/workspaces";
+import { useWorkspaces } from "@/hooks/use-workspaces";
 import type { Command } from "@/types/command";
 import { getWorkspaceIcon } from "@/lib/workspace";
 
@@ -28,10 +28,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ children }: CommandPaletteProps) {
   const [open, setOpen] = useState(false);
-  const {
-    state: { workspaces },
-    setState: setWorkspaces,
-  } = useWorkspacesStore();
+  const { workspaces, select } = useWorkspaces();
 
   const groups = useMemo(() => {
     const commands: Command[] = workspaces.map((workspace) => ({
@@ -40,7 +37,7 @@ export function CommandPalette({ children }: CommandPaletteProps) {
       label: `Open ${workspace.name}`,
       icon: getWorkspaceIcon(workspace),
       keywords: [workspace.projectPath],
-      run: () => setWorkspaces((prev) => ({ ...prev!, activeId: workspace.id })),
+      run: () => void select(workspace.id),
     }));
 
     const map = new Map<string, Command[]>();
@@ -50,7 +47,7 @@ export function CommandPalette({ children }: CommandPaletteProps) {
       map.set(command.group, list);
     }
     return [...map.entries()];
-  }, [workspaces, setWorkspaces]);
+  }, [workspaces, select]);
 
   const run = (command: Command) => {
     setOpen(false);

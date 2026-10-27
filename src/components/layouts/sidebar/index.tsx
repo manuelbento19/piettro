@@ -36,7 +36,7 @@ import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
 import { useAgentsStore } from "@/stores/agents";
-import { useWorkspacesStore } from "@/stores/workspaces";
+import { useWorkspaces } from "@/hooks/use-workspaces";
 
 type NavItem = {
   icon: LucideIcon;
@@ -52,8 +52,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppSidebar() {
-  const { state } = useWorkspacesStore();
-  const { workspaces, activeId } = state;
+  const { workspaces, activeId } = useWorkspaces();
   const { state: agents, setState: setAgents } = useAgentsStore();
   const { pathname } = useLocation();
 

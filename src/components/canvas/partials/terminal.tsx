@@ -54,7 +54,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     requestAnimationFrame(() => {
       try {
         fitAddon.fit();
-      } catch {}
+      } catch {
+        // ignore
+      }
     });
 
     terminalRef.current = term;
@@ -67,7 +69,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     const observer = new ResizeObserver(() => {
       try {
         fitAddon.fit();
-      } catch {}
+      } catch {
+        // ignore
+      }
     });
     observer.observe(containerRef.current);
 

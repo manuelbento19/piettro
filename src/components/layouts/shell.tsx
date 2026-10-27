@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import type { WorkspaceOutletContext } from "@/hooks/use-workspace-outlet";
-import { useWorkspacesStore } from "@/stores/workspaces";
+import { useWorkspaces } from "@/hooks/use-workspaces";
 import { AppSidebar } from "@/components/layouts/sidebar";
 
 export function AppShell() {
-  const { workspaces, activeId } = useWorkspacesStore((state) => state);
+  const { workspaces, activeId } = useWorkspaces();
   const activeWorkspace = workspaces.find((w) => w.id === activeId) ?? null;
 
   return (

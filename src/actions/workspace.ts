@@ -12,12 +12,19 @@ export function createWorkspace(
     color: WorkspaceColor | null;
   },
 ): Workspace {
+  const now = new Date().toISOString();
   const workspace: Workspace = {
     id: crypto.randomUUID(),
     name: input.name,
     projectPath: input.projectPath,
     icon: input.icon,
     color: input.color,
+    viewportX: 0,
+    viewportY: 0,
+    viewportZoom: 1,
+    createdAt: now,
+    updatedAt: now,
+    lastOpenedAt: now,
   };
   setState((prev) => ({ ...prev!, workspaces: [...prev!.workspaces, workspace] }));
   return workspace;
@@ -32,10 +39,11 @@ export function updateWorkspace(
     color: WorkspaceColor | null;
   },
 ): void {
+  const now = new Date().toISOString();
   setState((prev) => ({
     ...prev!,
     workspaces: prev!.workspaces.map((workspace) =>
-      workspace.id === id ? { ...workspace, ...input } : workspace,
+      workspace.id === id ? { ...workspace, ...input, updatedAt: now } : workspace,
     ),
   }));
 }

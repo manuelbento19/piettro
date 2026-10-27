@@ -8,6 +8,12 @@ export interface Workspace {
   id: string;
   name: string;
   projectPath: string;
+  viewportX: number;
+  viewportY: number;
+  viewportZoom: number;
+  createdAt: string;
+  updatedAt: string;
+  lastOpenedAt: string | null;
   icon: WorkspaceIcon | null;
   color: WorkspaceColor | null;
 }

@@ -6,6 +6,8 @@ export interface WorkspacesState {
   activeId: string | null;
 }
 
+const now = new Date().toISOString();
+
 const initial: WorkspacesState = {
   workspaces: [
     {
@@ -14,6 +16,12 @@ const initial: WorkspacesState = {
       projectPath: "~/Projects/Hobby/piettro",
       icon: "layers",
       color: "cobalt",
+      viewportX: 0,
+      viewportY: 0,
+      viewportZoom: 1,
+      createdAt: now,
+      updatedAt: now,
+      lastOpenedAt: now,
     },
     {
       id: "ws-opensource",
@@ -21,6 +29,12 @@ const initial: WorkspacesState = {
       projectPath: "~/Projects/Hobby/opensource",
       icon: "code",
       color: "emerald",
+      viewportX: 0,
+      viewportY: 0,
+      viewportZoom: 1,
+      createdAt: now,
+      updatedAt: now,
+      lastOpenedAt: now,
     },
     {
       id: "ws-scratch",
@@ -28,6 +42,12 @@ const initial: WorkspacesState = {
       projectPath: "~/scratchpad",
       icon: "terminal",
       color: "amber",
+      viewportX: 0,
+      viewportY: 0,
+      viewportZoom: 1,
+      createdAt: now,
+      updatedAt: now,
+      lastOpenedAt: now,
     },
   ],
   activeId: "ws-piettro",
