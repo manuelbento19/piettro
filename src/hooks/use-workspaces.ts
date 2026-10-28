@@ -1,13 +1,7 @@
 import { useCallback, useEffect } from "react";
 
-import {
-  createWorkspace as createWorkspaceIpc,
-  deleteWorkspace as deleteWorkspaceIpc,
-  errorMessage,
-  listWorkspaces,
-  openWorkspace,
-  renameWorkspace as renameWorkspaceIpc,
-} from "@/lib/ipc";
+import { errorMessage } from "@/lib/ipc";
+import { workspaceService } from "@/services/workspace";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
 
@@ -16,7 +10,7 @@ export function useWorkspaces() {
 
   const refresh = useCallback(async () => {
     try {
-      const workspaces = await listWorkspaces();
+      const workspaces = await workspaceService.listWorkspaces();
       setState((prev) => ({ ...prev!, workspaces }));
     } catch (error) {
       console.error(errorMessage(error));
@@ -34,7 +28,7 @@ export function useWorkspaces() {
       icon?: WorkspaceIcon | null,
       color?: WorkspaceColor | null,
     ) => {
-      const workspace = await createWorkspaceIpc(name, projectPath, icon, color);
+      const workspace = await workspaceService.create({ name, projectPath, icon, color });
       await refresh();
       setState((prev) => ({ ...prev!, activeId: workspace.id }));
       return workspace;
@@ -44,7 +38,7 @@ export function useWorkspaces() {
 
   const rename = useCallback(
     async (id: string, name: string) => {
-      const workspace = await renameWorkspaceIpc(id, name);
+      const workspace = await workspaceService.rename({ id, name });
       await refresh();
       return workspace;
     },
@@ -53,7 +47,7 @@ export function useWorkspaces() {
 
   const remove = useCallback(
     async (id: string) => {
-      await deleteWorkspaceIpc(id);
+      await workspaceService.delete(id);
       await refresh();
       setState((prev) => ({
         ...prev!,
@@ -65,7 +59,7 @@ export function useWorkspaces() {
 
   const markOpened = useCallback(
     async (id: string) => {
-      await openWorkspace(id);
+      await workspaceService.open(id);
       await refresh();
     },
     [refresh],
