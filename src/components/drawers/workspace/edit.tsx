@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
-import { updateWorkspace } from "@/actions/workspace";
 import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,8 +26,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { useWorkspaces } from "@/hooks/use-workspaces";
+import { errorMessage } from "@/lib/ipc";
 import { updateWorkspaceSchema, type UpdateWorkspaceValues } from "@/schemas/workspace";
-import { useWorkspacesStore } from "@/stores/workspaces";
 import type { Workspace } from "@/types/workspace";
 
 type Props = {
@@ -43,20 +44,25 @@ const toValues = (workspace: Workspace): UpdateWorkspaceValues => ({
 
 export function EditWorkspaceDialog({ workspace, children }: Props) {
   const [open, setOpen] = useState(false);
-  const { setState } = useWorkspacesStore();
+  const { update } = useWorkspaces();
 
   const form = useForm<UpdateWorkspaceValues>({
     resolver: zodResolver(updateWorkspaceSchema),
     defaultValues: toValues(workspace),
   });
+  const { isSubmitting } = form.formState;
 
   useEffect(() => {
     if (open) form.reset(toValues(workspace));
   }, [open, workspace, form]);
 
-  const onSubmit = (values: UpdateWorkspaceValues) => {
-    updateWorkspace(setState, workspace.id, values);
-    setOpen(false);
+  const onSubmit = async (values: UpdateWorkspaceValues) => {
+    try {
+      await update(workspace.id, values.name, values.icon, values.color);
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (
@@ -114,9 +120,9 @@ export function EditWorkspaceDialog({ workspace, children }: Props) {
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit">
+              <Button type="submit" disabled={isSubmitting}>
                 <Check />
-                Save changes
+                {isSubmitting ? "Saving…" : "Save changes"}
               </Button>
             </DialogFooter>
           </form>

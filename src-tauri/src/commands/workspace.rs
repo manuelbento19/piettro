@@ -1,9 +1,9 @@
 use tauri::State;
 
-use crate::errors::AppResult;
-use crate::domain::workspace::Workspace;
 use crate::app::AppState;
+use crate::domain::workspace::Workspace;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
+use crate::errors::AppResult;
 
 #[tauri::command]
 pub fn workspace_list(state: State<'_, AppState>) -> AppResult<Vec<Workspace>> {
@@ -22,8 +22,23 @@ pub fn workspace_create(
 }
 
 #[tauri::command]
-pub fn workspace_rename(state: State<'_, AppState>, id: String, name: String) -> AppResult<Workspace> {
+pub fn workspace_rename(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> AppResult<Workspace> {
     state.workspaces.rename(id, name)
+}
+
+#[tauri::command]
+pub fn workspace_update(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    icon: Option<WorkspaceIcon>,
+    color: Option<WorkspaceColor>,
+) -> AppResult<Workspace> {
+    state.workspaces.update(id, name, icon, color)
 }
 
 #[tauri::command]
@@ -39,7 +54,9 @@ pub fn workspace_set_viewport(
     viewport_y: f64,
     viewport_zoom: f64,
 ) -> AppResult<Workspace> {
-    state.workspaces.set_viewport(id, viewport_x, viewport_y, viewport_zoom)
+    state
+        .workspaces
+        .set_viewport(id, viewport_x, viewport_y, viewport_zoom)
 }
 
 #[tauri::command]

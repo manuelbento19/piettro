@@ -3,8 +3,8 @@ import { Folder, FolderOpen, Plus } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
-import { createWorkspace } from "@/actions/workspace";
 import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { useWorkspaces } from "@/hooks/use-workspaces";
+import { errorMessage } from "@/lib/ipc";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/schemas/workspace";
-import { useWorkspacesStore } from "@/stores/workspaces";
 
 type Props = {
   children: ReactNode;
@@ -36,7 +37,7 @@ type Props = {
 
 export function CreateWorkspaceDialog({ children }: Props) {
   const [open, setOpen] = useState(false);
-  const { setState } = useWorkspacesStore();
+  const { create } = useWorkspaces();
 
   const form = useForm<CreateWorkspaceValues>({
     resolver: zodResolver(createWorkspaceSchema),
@@ -47,6 +48,7 @@ export function CreateWorkspaceDialog({ children }: Props) {
       color: DEFAULT_WORKSPACE_COLOR,
     },
   });
+  const { isSubmitting } = form.formState;
 
   const browse = async () => {
     try {
@@ -61,10 +63,13 @@ export function CreateWorkspaceDialog({ children }: Props) {
     }
   };
 
-  const onSubmit = (values: CreateWorkspaceValues) => {
-    const workspace = createWorkspace(setState, values);
-    setState((prev) => ({ ...prev!, activeId: workspace.id }));
-    setOpen(false);
+  const onSubmit = async (values: CreateWorkspaceValues) => {
+    try {
+      await create(values.name, values.projectPath, values.icon, values.color);
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (
@@ -164,9 +169,9 @@ export function CreateWorkspaceDialog({ children }: Props) {
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit">
+              <Button type="submit" disabled={isSubmitting}>
                 <Plus />
-                Create workspace
+                {isSubmitting ? "Creating…" : "Create workspace"}
               </Button>
             </DialogFooter>
           </form>

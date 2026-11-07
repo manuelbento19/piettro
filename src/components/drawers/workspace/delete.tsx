@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
-import { removeWorkspace } from "@/actions/workspace";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,7 +13,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useWorkspacesStore } from "@/stores/workspaces";
+import { useWorkspaces } from "@/hooks/use-workspaces";
+import { errorMessage } from "@/lib/ipc";
 import type { Workspace } from "@/types/workspace";
 
 type Props = {
@@ -23,11 +24,18 @@ type Props = {
 
 export function DeleteWorkspaceDialog({ workspace, children }: Props) {
   const [open, setOpen] = useState(false);
-  const { setState } = useWorkspacesStore();
+  const [isPending, startTransition] = useTransition();
+  const { remove } = useWorkspaces();
 
-  const remove = () => {
-    removeWorkspace(setState, workspace.id);
-    setOpen(false);
+  const handleDelete = () => {
+    startTransition(async () => {
+      try {
+        await remove(workspace.id);
+        setOpen(false);
+      } catch (error) {
+        toast.error(errorMessage(error));
+      }
+    });
   };
 
   return (
@@ -44,9 +52,9 @@ export function DeleteWorkspaceDialog({ workspace, children }: Props) {
           <DialogClose asChild>
             <Button variant="ghost">Cancel</Button>
           </DialogClose>
-          <Button variant="destructive" onClick={remove}>
+          <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
             <Trash2 />
-            Delete workspace
+            {isPending ? "Deleting…" : "Delete workspace"}
           </Button>
         </DialogFooter>
       </DialogContent>

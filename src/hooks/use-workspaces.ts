@@ -45,6 +45,20 @@ export function useWorkspaces() {
     [refresh],
   );
 
+  const update = useCallback(
+    async (
+      id: string,
+      name: string,
+      icon?: WorkspaceIcon | null,
+      color?: WorkspaceColor | null,
+    ) => {
+      const workspace = await workspaceService.update({ id, name, icon, color });
+      await refresh();
+      return workspace;
+    },
+    [refresh],
+  );
+
   const remove = useCallback(
     async (id: string) => {
       await workspaceService.delete(id);
@@ -81,6 +95,7 @@ export function useWorkspaces() {
     refresh,
     create,
     rename,
+    update,
     remove,
     markOpened,
     select,

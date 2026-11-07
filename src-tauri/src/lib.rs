@@ -25,6 +25,7 @@ pub fn run() {
             commands::workspace::workspace_list,
             commands::workspace::workspace_create,
             commands::workspace::workspace_rename,
+            commands::workspace::workspace_update,
             commands::workspace::workspace_open,
             commands::workspace::workspace_set_viewport,
             commands::workspace::workspace_delete,

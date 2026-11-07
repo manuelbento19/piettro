@@ -2,15 +2,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rusqlite::params;
-use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
+use crate::domain::workspace::Workspace;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
 use crate::errors::{AppError, AppResult};
-use crate::domain::workspace::Workspace;
 use crate::persistence::Db;
-use crate::utils::uuid::{generate_uuid};
-
+use crate::utils::uuid::generate_uuid;
 
 #[derive(Clone)]
 pub struct WorkspaceRepo {
@@ -125,6 +124,43 @@ impl WorkspaceRepo {
                 .map_err(|e| AppError::Db(e.to_string()))?;
             if affected == 0 {
                 return Err(AppError::NotFound(format!("workspace not found")));
+            }
+            Ok(())
+        })?;
+        self.get(id)
+    }
+
+    pub fn update(
+        &self,
+        id: String,
+        name: String,
+        icon: Option<WorkspaceIcon>,
+        color: Option<WorkspaceColor>,
+    ) -> AppResult<Workspace> {
+        let now = OffsetDateTime::now_utc()
+            .format(&Rfc3339)
+            .map_err(|e| AppError::Db(e.to_string()))?;
+        let icon_str = icon.map(|i| {
+            serde_json::to_string(&i)
+                .unwrap_or_default()
+                .trim_matches('"')
+                .to_string()
+        });
+        let color_str = color.map(|c| {
+            serde_json::to_string(&c)
+                .unwrap_or_default()
+                .trim_matches('"')
+                .to_string()
+        });
+        self.db.with_conn(|conn| {
+            let affected = conn
+                .execute(
+                    "UPDATE workspaces SET name = ?1, icon = ?2, color = ?3, updated_at = ?4 WHERE id = ?5",
+                    params![name, icon_str, color_str, now, id],
+                )
+                .map_err(|e| AppError::Db(e.to_string()))?;
+            if affected == 0 {
+                return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
         })?;
