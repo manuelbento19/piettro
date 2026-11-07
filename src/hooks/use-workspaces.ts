@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { errorMessage } from "@/lib/ipc";
 import { workspaceService } from "@/services/workspace";
@@ -7,15 +7,20 @@ import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
 
 export function useWorkspaces() {
   const { state, setState } = useWorkspacesStore();
+  const setStateRef = useRef(setState);
+
+  useEffect(() => {
+    setStateRef.current = setState;
+  }, [setState]);
 
   const refresh = useCallback(async () => {
     try {
       const workspaces = await workspaceService.listWorkspaces();
-      setState((prev) => ({ ...prev!, workspaces }));
+      setStateRef.current((prev) => ({ ...prev!, workspaces }));
     } catch (error) {
       console.error(errorMessage(error));
     }
-  }, [setState]);
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -30,10 +35,10 @@ export function useWorkspaces() {
     ) => {
       const workspace = await workspaceService.create({ name, projectPath, icon, color });
       await refresh();
-      setState((prev) => ({ ...prev!, activeId: workspace.id }));
+      setStateRef.current((prev) => ({ ...prev!, activeId: workspace.id }));
       return workspace;
     },
-    [refresh, setState],
+    [refresh],
   );
 
   const rename = useCallback(
@@ -63,12 +68,12 @@ export function useWorkspaces() {
     async (id: string) => {
       await workspaceService.delete(id);
       await refresh();
-      setState((prev) => ({
+      setStateRef.current((prev) => ({
         ...prev!,
         activeId: prev!.activeId === id ? null : prev!.activeId,
       }));
     },
-    [refresh, setState],
+    [refresh],
   );
 
   const markOpened = useCallback(
@@ -81,10 +86,10 @@ export function useWorkspaces() {
 
   const select = useCallback(
     (id: string) => {
-      setState((prev) => ({ ...prev!, activeId: id }));
+      setStateRef.current((prev) => ({ ...prev!, activeId: id }));
       void markOpened(id);
     },
-    [setState, markOpened],
+    [markOpened],
   );
 
   return {
