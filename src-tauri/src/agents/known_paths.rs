@@ -42,6 +42,24 @@ pub fn resolve(binary: &str) -> Option<PathBuf> {
     which::which_in_global(binary, Some(paths)).ok()?.next()
 }
 
+pub fn augment(base: &str) -> std::ffi::OsString {
+    let mut dirs = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    for dir in std::env::split_paths(base) {
+        if !dir.as_os_str().is_empty() && seen.insert(dir.clone()) {
+            dirs.push(dir);
+        }
+    }
+    for dir in search_dirs() {
+        if seen.insert(dir.clone()) {
+            dirs.push(dir);
+        }
+    }
+
+    std::env::join_paths(dirs).unwrap_or_else(|_| base.into())
+}
+
 #[cfg(unix)]
 fn login_shell_path() -> Vec<PathBuf> {
     static CACHE: OnceLock<Vec<PathBuf>> = OnceLock::new();
@@ -159,6 +177,16 @@ mod tests {
     #[test]
     fn resolve_returns_none_for_a_missing_binary() {
         assert!(resolve("definitely-not-a-real-binary-xyz").is_none());
+    }
+
+    #[test]
+    fn augment_keeps_every_base_path_entry() {
+        let base = std::env::var("PATH").unwrap_or_default();
+        let augmented = augment(&base);
+        let entries: Vec<PathBuf> = std::env::split_paths(&augmented).collect();
+        for dir in std::env::split_paths(&base) {
+            assert!(entries.contains(&dir), "missing {dir:?}");
+        }
     }
 
     #[cfg(unix)]

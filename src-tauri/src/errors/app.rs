@@ -3,6 +3,16 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum AppError {
+    #[error("terminal session not found: {0}")]
+    SessionNotFound(String),
+    #[error("failed to spawn process: {0}")]
+    Spawn(String),
+    #[error("failed to write to terminal: {0}")]
+    Write(String),
+    #[error("failed to resize terminal: {0}")]
+    Resize(String),
+    #[error("agent provider '{0}' is not installed or not on PATH")]
+    ProviderNotInstalled(String),
     #[error("{0}")]
     Db(String),
     #[error("{0}")]
@@ -24,6 +34,11 @@ struct ErrorPayload {
 impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
+            AppError::SessionNotFound(_) => "session_not_found",
+            AppError::Spawn(_) => "spawn_failed",
+            AppError::Write(_) => "write_failed",
+            AppError::Resize(_) => "resize_failed",
+            AppError::ProviderNotInstalled(_) => "provider_not_installed",
             AppError::Db(_) => "db_error",
             AppError::InvalidInput(_) => "invalid_input",
             AppError::NotFound(_) => "not_found",

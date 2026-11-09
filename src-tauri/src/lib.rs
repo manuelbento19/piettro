@@ -5,6 +5,7 @@ mod domain;
 mod errors;
 mod persistence;
 mod repositories;
+mod terminal;
 mod utils;
 
 use tauri::Manager;
@@ -37,7 +38,18 @@ pub fn run() {
             commands::agent::agent_preset_create,
             commands::agent::agent_preset_update,
             commands::agent::agent_preset_delete,
+            commands::terminal::terminal_start,
+            commands::terminal::terminal_write,
+            commands::terminal::terminal_resize,
+            commands::terminal::terminal_kill,
+            commands::terminal::terminal_list,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building Piettro")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                let state = app_handle.state::<app::AppState>();
+                state.terminals.shutdown_all();
+            }
+        });
 }

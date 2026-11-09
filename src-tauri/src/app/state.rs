@@ -2,6 +2,7 @@ use crate::persistence::Db;
 use crate::repositories::agent_preset::AgentPresetRepo;
 use crate::repositories::canvas::CanvasRepo;
 use crate::repositories::workspace::WorkspaceRepo;
+use crate::terminal::TerminalManager;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -9,6 +10,7 @@ pub struct AppState {
     pub workspaces: WorkspaceRepo,
     pub canvas: CanvasRepo,
     pub presets: AgentPresetRepo,
+    pub terminals: TerminalManager,
 }
 
 impl AppState {
@@ -17,6 +19,7 @@ impl AppState {
             workspaces: WorkspaceRepo::new(db.clone()),
             canvas: CanvasRepo::new(db.clone()),
             presets: AgentPresetRepo::new(db.clone()),
+            terminals: TerminalManager::new(),
             db,
         }
     }

@@ -61,6 +61,10 @@ pub fn detect_all() -> Vec<ProviderInfo> {
     all().iter().map(|provider| provider.detect()).collect()
 }
 
+pub fn provider(id: &str) -> Option<Box<dyn providers::AgentProvider>> {
+    all().into_iter().find(|provider| provider.id() == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

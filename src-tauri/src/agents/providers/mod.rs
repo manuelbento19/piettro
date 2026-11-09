@@ -4,6 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::agents::{ProviderCapabilities, ProviderInfo};
+use crate::domain::agent_preset::AgentLaunchConfig;
+use crate::errors::{AppError, AppResult};
 
 pub mod cli;
 pub mod opencode;
@@ -16,15 +18,27 @@ pub trait AgentProvider: Send + Sync {
     fn install_hint(&self) -> &'static str;
     fn capabilities(&self) -> ProviderCapabilities;
 
+    fn launch_args(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `config` is expected to be normalized by
+    /// [`crate::domain::agent_preset::validate_config`].
+    fn launch_args_for(&self, config: &AgentLaunchConfig) -> AppResult<Vec<String>> {
+        let _ = config;
+        Ok(self.launch_args())
+    }
+
     /// Resolve the executable, including directories a GUI app does not inherit.
-    fn resolve_program(&self) -> Option<PathBuf> {
+    fn resolve_program(&self) -> AppResult<PathBuf> {
         crate::agents::known_paths::resolve(self.binary())
+            .ok_or_else(|| AppError::ProviderNotInstalled(self.id().to_string()))
     }
 
     /// Availability and version. Never launches a session.
     fn detect(&self) -> ProviderInfo {
         match self.resolve_program() {
-            Some(path) => ProviderInfo {
+            Ok(path) => ProviderInfo {
                 id: self.id().to_string(),
                 display_name: self.display_name().to_string(),
                 command: self.binary().to_string(),
@@ -33,7 +47,7 @@ pub trait AgentProvider: Send + Sync {
                 install_hint: String::new(),
                 capabilities: self.capabilities(),
             },
-            None => ProviderInfo {
+            Err(_) => ProviderInfo {
                 id: self.id().to_string(),
                 display_name: self.display_name().to_string(),
                 command: self.binary().to_string(),
