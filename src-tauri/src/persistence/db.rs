@@ -38,6 +38,19 @@ impl Db {
     }
 }
 
+#[cfg(test)]
+impl Db {
+    pub fn open_in_memory() -> AppResult<Self> {
+        let mut conn = Connection::open_in_memory().map_err(db_err)?;
+        conn.execute_batch("PRAGMA foreign_keys=ON;")
+            .map_err(db_err)?;
+        crate::persistence::migrations::apply(&mut conn).map_err(mig_err)?;
+        Ok(Self {
+            conn: std::sync::Arc::new(Mutex::new(conn)),
+        })
+    }
+}
+
 fn db_err(e: rusqlite::Error) -> AppError {
     AppError::Db(e.to_string())
 }

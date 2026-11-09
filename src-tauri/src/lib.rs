@@ -6,21 +6,21 @@ mod persistence;
 mod repositories;
 mod utils;
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app_dir = std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir())
-        .join(".piettro");
-    std::fs::create_dir_all(&app_dir).expect("create app dir");
-    let db_path = app_dir.join("piettro.db");
-    let db = persistence::Db::open(&db_path).expect("init db");
-    let state = app::AppState::new(db);
-
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .manage(state)
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let db_path = data_dir.join("piettro.db");
+            let db = persistence::Db::open(&db_path)?;
+            app.manage(app::AppState::new(db));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::workspace::workspace_list,
             commands::workspace::workspace_create,
@@ -29,6 +29,8 @@ pub fn run() {
             commands::workspace::workspace_open,
             commands::workspace::workspace_set_viewport,
             commands::workspace::workspace_delete,
+            commands::canvas::canvas_load,
+            commands::canvas::canvas_save,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
