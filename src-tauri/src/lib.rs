@@ -31,6 +31,10 @@ pub fn run() {
             commands::workspace::workspace_delete,
             commands::canvas::canvas_load,
             commands::canvas::canvas_save,
+            commands::agent::agent_preset_list,
+            commands::agent::agent_preset_create,
+            commands::agent::agent_preset_update,
+            commands::agent::agent_preset_delete,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

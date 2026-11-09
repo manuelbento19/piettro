@@ -1,4 +1,5 @@
 use crate::persistence::Db;
+use crate::repositories::agent_preset::AgentPresetRepo;
 use crate::repositories::canvas::CanvasRepo;
 use crate::repositories::workspace::WorkspaceRepo;
 
@@ -7,6 +8,7 @@ pub struct AppState {
     pub db: Db,
     pub workspaces: WorkspaceRepo,
     pub canvas: CanvasRepo,
+    pub presets: AgentPresetRepo,
 }
 
 impl AppState {
@@ -14,6 +16,7 @@ impl AppState {
         Self {
             workspaces: WorkspaceRepo::new(db.clone()),
             canvas: CanvasRepo::new(db.clone()),
+            presets: AgentPresetRepo::new(db.clone()),
             db,
         }
     }
