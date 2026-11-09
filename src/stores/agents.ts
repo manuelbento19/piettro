@@ -1,4 +1,3 @@
-import { MOCK_PROVIDERS } from "@/constants/agents";
 import type { AgentPreset, ProviderInfo } from "@/types/agent";
 import { create } from "@bentoo/state-man";
 
@@ -9,7 +8,7 @@ export interface AgentsState {
 }
 
 export const AGENTS_INITIAL: AgentsState = {
-  providers: MOCK_PROVIDERS,
+  providers: [],
   presets: [],
   refreshing: false,
 };

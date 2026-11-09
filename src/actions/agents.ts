@@ -1,7 +1,6 @@
-import { MOCK_PROVIDERS } from "@/constants/agents";
 import { agentService } from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
-import type { AgentLaunchConfig, AgentPreset } from "@/types/agent";
+import type { AgentLaunchConfig, AgentPreset, ProviderInfo } from "@/types/agent";
 
 export interface AgentPresetInput {
   name: string;
@@ -9,10 +8,19 @@ export interface AgentPresetInput {
   config: AgentLaunchConfig;
 }
 
+export async function loadProviders(setState: AgentsSetState): Promise<ProviderInfo[]> {
+  const providers = await agentService.listProviders();
+  setState((prev) => ({ ...prev!, providers }));
+  return providers;
+}
+
 export async function refreshProviders(setState: AgentsSetState): Promise<void> {
   setState((prev) => ({ ...prev!, refreshing: true }));
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  setState((prev) => ({ ...prev!, providers: MOCK_PROVIDERS, refreshing: false }));
+  try {
+    await loadProviders(setState);
+  } finally {
+    setState((prev) => ({ ...prev!, refreshing: false }));
+  }
 }
 
 export async function loadAgentPresets(setState: AgentsSetState): Promise<AgentPreset[]> {

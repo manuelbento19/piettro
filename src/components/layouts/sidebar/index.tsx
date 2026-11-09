@@ -28,16 +28,16 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { refreshProviders } from "@/actions/agents";
 import { CreatePresetDialog } from "@/components/drawers/preset/create";
 import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
-import { useAgentsStore } from "@/stores/agents";
 import { useAgentPresets } from "@/hooks/use-agent-presets";
+import { useAgentProviders } from "@/hooks/use-agent-providers";
 import { useWorkspaces } from "@/hooks/use-workspaces";
+import { errorMessage } from "@/lib/ipc";
 
 type NavItem = {
   icon: LucideIcon;
@@ -54,13 +54,17 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppSidebar() {
   const { workspaces, activeId } = useWorkspaces();
-  const { state: agents, setState: setAgents } = useAgentsStore();
   const { presets } = useAgentPresets();
+  const { providers, refreshing, refresh } = useAgentProviders();
   const { pathname } = useLocation();
 
   const handleRefreshProviders = async () => {
-    await refreshProviders(setAgents);
-    toast.success("Providers refreshed");
+    try {
+      await refresh();
+      toast.success("Providers refreshed");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (
@@ -191,15 +195,15 @@ export function AppSidebar() {
           <SidebarGroupAction
             title="Refresh providers"
             onClick={() => void handleRefreshProviders()}
-            disabled={agents.refreshing}
+            disabled={refreshing}
             className="disabled:pointer-events-none disabled:opacity-50"
           >
-            <RefreshCw className={cn(agents.refreshing && "animate-spin")} />
+            <RefreshCw className={cn(refreshing && "animate-spin")} />
             <span className="sr-only">Refresh providers</span>
           </SidebarGroupAction>
           <SidebarGroupContent>
             <SidebarMenu>
-              {agents.providers.map((provider) => (
+              {providers.map((provider) => (
                 <SidebarMenuItem key={provider.id}>
                   <SidebarMenuButton
                     tooltip={
@@ -218,7 +222,11 @@ export function AppSidebar() {
                     </span>
                     <span>{provider.displayName}</span>
                     <span className="ml-auto font-mono text-[11px] text-muted-foreground">
-                      {provider.installed ? `v${provider.version}` : "not found"}
+                      {provider.installed
+                        ? provider.version
+                          ? `v${provider.version}`
+                          : "installed"
+                        : "not found"}
                     </span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

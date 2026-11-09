@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MOCK_PROVIDERS } from "@/constants/agents";
+import { DEFAULT_PROVIDER_ID } from "@/constants/agents";
 
 export const agentPresetSchema = z.object({
   name: z.string().trim().min(1, "Name is required."),
@@ -13,7 +13,7 @@ export type AgentPresetValues = z.infer<typeof agentPresetSchema>;
 
 export const agentPresetDefaults: AgentPresetValues = {
   name: "",
-  provider: MOCK_PROVIDERS[0].id,
+  provider: DEFAULT_PROVIDER_ID,
   model: "",
   agent: "",
 };
