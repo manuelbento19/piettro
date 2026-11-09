@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
+import { errorMessage } from "@/lib/ipc";
 import { agentPresetDefaults, agentPresetSchema, type AgentPresetValues } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
 
@@ -39,17 +40,21 @@ export function CreatePresetDialog({ children }: Props) {
     setOpen(nextOpen);
   };
 
-  const onSubmit = (values: AgentPresetValues) => {
-    createAgentPreset(setState, {
-      name: values.name.trim(),
-      provider: values.provider,
-      config: {
-        ...(values.model?.trim() ? { model: values.model.trim() } : {}),
-        ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
-      },
-    });
-    toast.success("Preset created");
-    handleOpenChange(false);
+  const onSubmit = async (values: AgentPresetValues) => {
+    try {
+      await createAgentPreset(setState, {
+        name: values.name.trim(),
+        provider: values.provider,
+        config: {
+          ...(values.model?.trim() ? { model: values.model.trim() } : {}),
+          ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
+        },
+      });
+      toast.success("Preset created");
+      handleOpenChange(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (

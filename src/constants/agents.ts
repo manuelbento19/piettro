@@ -1,6 +1,6 @@
 import { Bot, Code, Orbit, SquareTerminal, type LucideIcon } from "lucide-react";
 
-import type { AgentPreset, ProviderInfo } from "@/types/agent";
+import type { ProviderInfo } from "@/types/agent";
 
 export const AGENT_ICON_COMPONENTS: Record<string, LucideIcon> = {
   opencode: SquareTerminal,
@@ -70,24 +70,3 @@ export const AGENT_ROLE_PRESETS = [
       "Write and run tests for the recent changes, cover the edge cases, and report failures with a minimal reproduction.",
   },
 ] as const;
-
-const CREATED_AT = "2026-01-01T00:00:00.000Z";
-
-export const MOCK_PRESETS: AgentPreset[] = [
-  {
-    id: "preset-fast-coder",
-    name: "Fast coder",
-    provider: "opencode",
-    config: { model: "anthropic/claude-haiku-4", agent: "build" },
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-  },
-  {
-    id: "preset-reviewer",
-    name: "Reviewer",
-    provider: "claude",
-    config: {},
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-  },
-];

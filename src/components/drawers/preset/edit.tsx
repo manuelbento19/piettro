@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
+import { errorMessage } from "@/lib/ipc";
 import { type AgentPresetValues, agentPresetSchema } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
@@ -51,23 +52,31 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
     if (open) form.reset(toValues(preset));
   }, [open, preset, form]);
 
-  const onSubmit = (values: AgentPresetValues) => {
-    updateAgentPreset(setState, preset.id, {
-      name: values.name.trim(),
-      provider: values.provider,
-      config: {
-        ...(values.model?.trim() ? { model: values.model.trim() } : {}),
-        ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
-      },
-    });
-    toast.success("Preset updated");
-    setOpen(false);
+  const onSubmit = async (values: AgentPresetValues) => {
+    try {
+      await updateAgentPreset(setState, preset.id, {
+        name: values.name.trim(),
+        provider: values.provider,
+        config: {
+          ...(values.model?.trim() ? { model: values.model.trim() } : {}),
+          ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
+        },
+      });
+      toast.success("Preset updated");
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
-  const onDelete = () => {
-    removeAgentPreset(setState, preset.id);
-    toast.success("Preset deleted");
-    setOpen(false);
+  const onDelete = async () => {
+    try {
+      await removeAgentPreset(setState, preset.id);
+      toast.success("Preset deleted");
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (

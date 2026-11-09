@@ -36,6 +36,7 @@ import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
 import { useAgentsStore } from "@/stores/agents";
+import { useAgentPresets } from "@/hooks/use-agent-presets";
 import { useWorkspaces } from "@/hooks/use-workspaces";
 
 type NavItem = {
@@ -54,6 +55,7 @@ const NAV_ITEMS: NavItem[] = [
 export function AppSidebar() {
   const { workspaces, activeId } = useWorkspaces();
   const { state: agents, setState: setAgents } = useAgentsStore();
+  const { presets } = useAgentPresets();
   const { pathname } = useLocation();
 
   const handleRefreshProviders = async () => {
@@ -167,10 +169,10 @@ export function AppSidebar() {
           </CreatePresetDialog>
           <SidebarGroupContent>
             <SidebarMenu>
-              {agents.presets.map((preset) => (
+              {presets.map((preset) => (
                 <PresetRow key={preset.id} preset={preset} />
               ))}
-              {agents.presets.length === 0 && (
+              {presets.length === 0 && (
                 <SidebarMenuItem>
                   <CreatePresetDialog>
                     <SidebarMenuButton>

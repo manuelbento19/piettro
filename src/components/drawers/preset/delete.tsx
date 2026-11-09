@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { errorMessage } from "@/lib/ipc";
 import { useAgentsStore } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
 
@@ -30,10 +31,14 @@ export function DeletePresetDialog({ preset, open: openProp, onOpenChange, child
   const setOpen = onOpenChange ?? setInternalOpen;
   const { setState } = useAgentsStore();
 
-  const remove = () => {
-    removeAgentPreset(setState, preset.id);
-    toast.success("Preset deleted");
-    setOpen(false);
+  const remove = async () => {
+    try {
+      await removeAgentPreset(setState, preset.id);
+      toast.success("Preset deleted");
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (

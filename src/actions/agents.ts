@@ -1,5 +1,5 @@
 import { MOCK_PROVIDERS } from "@/constants/agents";
-import { generateRandomId } from "@/lib/utils";
+import { agentService } from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
 import type { AgentLaunchConfig, AgentPreset } from "@/types/agent";
 
@@ -15,42 +15,36 @@ export async function refreshProviders(setState: AgentsSetState): Promise<void> 
   setState((prev) => ({ ...prev!, providers: MOCK_PROVIDERS, refreshing: false }));
 }
 
-export function createAgentPreset(setState: AgentsSetState, input: AgentPresetInput): AgentPreset {
-  const now = new Date().toISOString();
-  const preset: AgentPreset = {
-    id: generateRandomId(),
-    name: input.name,
-    provider: input.provider,
-    config: input.config,
-    createdAt: now,
-    updatedAt: now,
-  };
+export async function loadAgentPresets(setState: AgentsSetState): Promise<AgentPreset[]> {
+  const presets = await agentService.listPresets();
+  setState((prev) => ({ ...prev!, presets }));
+  return presets;
+}
+
+export async function createAgentPreset(
+  setState: AgentsSetState,
+  input: AgentPresetInput,
+): Promise<AgentPreset> {
+  const preset = await agentService.createPreset(input);
   setState((prev) => ({ ...prev!, presets: [...prev!.presets, preset] }));
   return preset;
 }
 
-export function updateAgentPreset(
+export async function updateAgentPreset(
   setState: AgentsSetState,
   id: string,
   input: AgentPresetInput,
-): void {
+): Promise<AgentPreset> {
+  const preset = await agentService.updatePreset({ id, ...input });
   setState((prev) => ({
     ...prev!,
-    presets: prev!.presets.map((preset) =>
-      preset.id === id
-        ? {
-            ...preset,
-            name: input.name,
-            provider: input.provider,
-            config: input.config,
-            updatedAt: new Date().toISOString(),
-          }
-        : preset,
-    ),
+    presets: prev!.presets.map((candidate) => (candidate.id === id ? preset : candidate)),
   }));
+  return preset;
 }
 
-export function removeAgentPreset(setState: AgentsSetState, id: string): void {
+export async function removeAgentPreset(setState: AgentsSetState, id: string): Promise<void> {
+  await agentService.deletePreset(id);
   setState((prev) => ({
     ...prev!,
     presets: prev!.presets.filter((preset) => preset.id !== id),
