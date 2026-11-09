@@ -1,4 +1,5 @@
-import { create, persist } from "@bentoo/state-man";
+import { create } from "@bentoo/state-man";
+
 import type { CanvasSnapshot } from "@/types/canvas";
 
 export interface CanvasState {
@@ -9,7 +10,7 @@ const initial: CanvasState = {
   snapshots: {},
 };
 
-export const useCanvasStore = create(persist({ name: "piettro-canvas", data: initial }));
+export const useCanvasStore = create(initial);
 
 export type CanvasSetState = (data: CanvasState | ((prev?: CanvasState) => CanvasState)) => void;
 

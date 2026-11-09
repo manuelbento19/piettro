@@ -12,13 +12,11 @@ import {
   type Connection,
   type Edge,
   type NodeProps,
-  type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { addNode, saveCanvasSnapshot } from "@/actions/canvas";
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,14 +25,15 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { getSnapshot, useCanvasStore } from "@/stores/canvas";
+import { DEFAULT_SIZES } from "@/constants/canvas";
+import { useCanvas } from "@/hooks/use-canvas";
+import { useDebouncedCallback } from "@/hooks/use-debounce";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard";
+import { CanvasRole, nextGridPosition } from "@/lib/canvas";
+import { generateRandomId } from "@/lib/utils";
+import { workspaceService } from "@/services/workspace";
 import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
-import { DEFAULT_SIZES } from "@/constants/canvas";
-import { generateRandomId } from "@/lib/utils";
-import { CanvasRole, nextGridPosition } from "@/lib/canvas";
-import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { TerminalNode as RealTerminalNode } from "./partials/terminal";
@@ -61,53 +60,70 @@ const nodeTypes = {
   agent: AgentNode,
 };
 
+function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
+  return {
+    id: node.id,
+    type: node.type,
+    position: node.position,
+    data: node.data,
+    style: {
+      width: node.width ?? DEFAULT_SIZES[node.type].width,
+      height: node.height ?? DEFAULT_SIZES[node.type].height,
+    },
+  };
+}
+
 function CanvasInner({ workspace }: { workspace: Workspace }) {
-  const { state, setState } = useCanvasStore();
-  const snapshot = getSnapshot(state, workspace.id);
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(
-    snapshot.nodes.map((node) => ({
-      id: node.id,
-      type: node.type,
-      position: node.position,
-      data: node.data,
-      style: {
-        width: node.width ?? DEFAULT_SIZES[node.type].width,
-        height: node.height ?? DEFAULT_SIZES[node.type].height,
-      },
-    })),
-  );
+  const { snapshot, loading, save } = useCanvas(workspace.id);
+
+  if (loading) return null;
+
+  return <CanvasBoard workspace={workspace} initial={snapshot} onSave={save} />;
+}
+
+function CanvasBoard({
+  workspace,
+  initial,
+  onSave,
+}: {
+  workspace: Workspace;
+  initial: CanvasSnapshot;
+  onSave: (snapshot: CanvasSnapshot) => void;
+}) {
+  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes.map(toFlowNode));
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
-    (snapshot.edges ?? []).map((edge) => ({
+    initial.edges.map((edge) => ({
       id: edge.id,
       source: edge.source,
       target: edge.target,
+      sourceHandle: edge.sourceHandle ?? undefined,
+      targetHandle: edge.targetHandle ?? undefined,
     })),
   );
-  const { getNodes, getViewport, setViewport, fitView, screenToFlowPosition } = useReactFlow();
+  const { getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
   const [pending, setPending] = useState<{
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
   } | null>(null);
+  const hydrated = useRef(false);
 
   useEffect(() => {
-    const vp = snapshot.viewport;
-    if (vp) {
-      void setViewport(vp as Viewport, { duration: 0 });
-    } else {
-      void fitView({ padding: 0.2, duration: 0 });
-    }
-    setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
-    setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+    void setViewport(
+      {
+        x: workspace.viewportX,
+        y: workspace.viewportY,
+        zoom: workspace.viewportZoom || 1,
+      },
+      { duration: 0 },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspace.id]);
+  }, []);
 
   const persistSnapshot = useDebouncedCallback(() => {
-    const flowNodes = getNodes();
-    const v = getViewport();
-    const snap: CanvasSnapshot = {
-      nodes: flowNodes.map((node) => ({
+    const snapshot: CanvasSnapshot = {
+      nodes: getNodes().map((node) => ({
         id: node.id,
         type: node.type as CanvasNodeKind,
         position: node.position,
@@ -115,13 +131,32 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
         width: typeof node.style?.width === "number" ? node.style.width : undefined,
         height: typeof node.style?.height === "number" ? node.style.height : undefined,
       })),
-      edges: edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
-      viewport: { x: v.x, y: v.y, zoom: v.zoom },
+      edges: edges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        sourceHandle: edge.sourceHandle ?? null,
+        targetHandle: edge.targetHandle ?? null,
+      })),
     };
-    saveCanvasSnapshot(setState, workspace.id, snap);
+    void onSave(snapshot);
+  }, 400);
+
+  const persistViewport = useDebouncedCallback(() => {
+    const viewport = getViewport();
+    void workspaceService.setViewport({
+      id: workspace.id,
+      x: viewport.x,
+      y: viewport.y,
+      zoom: viewport.zoom,
+    });
   }, 400);
 
   useEffect(() => {
+    if (!hydrated.current) {
+      hydrated.current = true;
+      return;
+    }
     persistSnapshot();
   }, [nodes, edges, persistSnapshot]);
 
@@ -148,14 +183,6 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
       style: { width: DEFAULT_SIZES[kind].width, height: DEFAULT_SIZES[kind].height },
     };
     setNodes((nds) => [...nds, node]);
-    addNode(setState, workspace.id, {
-      id,
-      type: kind,
-      position,
-      data: nodeData,
-      width: DEFAULT_SIZES[kind].width,
-      height: DEFAULT_SIZES[kind].height,
-    });
   };
 
   const openCreate = (kind: "terminal" | "agent" | "note") => {
@@ -233,6 +260,7 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onMoveEnd={persistViewport}
             onPaneClick={(event) => {
               if (!armedKind) return;
               const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -250,7 +278,6 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
               setArmedKind(null);
             }}
             nodeTypes={nodeTypes}
-            fitView
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
@@ -341,7 +368,7 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
 
 export function CanvasView({ workspace }: { workspace: Workspace }) {
   return (
-    <ReactFlowProvider>
+    <ReactFlowProvider key={workspace.id}>
       <CanvasInner workspace={workspace} />
     </ReactFlowProvider>
   );

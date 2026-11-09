@@ -2,16 +2,17 @@ import { ArrowLeft, StickyNote } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { cn } from "cn";
 
+import { useCanvas } from "@/hooks/use-canvas";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { getNote, noteColorClass, noteTitle } from "@/lib/notes";
-import { getSnapshot, useCanvasStore } from "@/stores/canvas";
 
 export function NoteDetailPage() {
   const { noteId } = useParams();
   const { workspace } = useWorkspaceOutlet();
-  const { state } = useCanvasStore();
-  const snapshot = getSnapshot(state, workspace.id);
+  const { snapshot, loading } = useCanvas(workspace.id);
   const note = noteId ? getNote(snapshot, noteId) : null;
+
+  if (loading) return null;
 
   if (!note) {
     return (

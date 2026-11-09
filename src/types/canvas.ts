@@ -26,6 +26,8 @@ export interface CanvasEdge {
   id: string;
   source: string;
   target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
 }
 
 export interface CanvasSnapshot {
@@ -38,7 +40,6 @@ export interface CanvasSnapshot {
     height?: number;
   }>;
   edges: CanvasEdge[];
-  viewport?: { x: number; y: number; zoom: number };
 }
 
 export type FlowNode = Node<CanvasNodeData, CanvasNodeKind>;
