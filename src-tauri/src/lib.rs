@@ -1,3 +1,4 @@
+mod agents;
 mod app;
 mod commands;
 mod domain;
@@ -31,6 +32,7 @@ pub fn run() {
             commands::workspace::workspace_delete,
             commands::canvas::canvas_load,
             commands::canvas::canvas_save,
+            commands::agent::agent_list_providers,
             commands::agent::agent_preset_list,
             commands::agent::agent_preset_create,
             commands::agent::agent_preset_update,

@@ -1,8 +1,15 @@
 use tauri::State;
 
+use crate::agents::ProviderInfo;
 use crate::app::AppState;
 use crate::domain::agent_preset::{AgentLaunchConfig, AgentPreset};
 use crate::errors::AppResult;
+
+/// List known agent providers with their availability. Never spawns a session.
+#[tauri::command]
+pub fn agent_list_providers() -> Vec<ProviderInfo> {
+    crate::agents::detect_all()
+}
 
 /// List reusable global agent presets.
 #[tauri::command]
