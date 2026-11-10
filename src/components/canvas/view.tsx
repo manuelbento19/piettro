@@ -37,6 +37,7 @@ import type { Workspace } from "@/types/workspace";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { TerminalNode as RealTerminalNode } from "./partials/terminal";
+import { WorkspacePathContext } from "./workspace-path";
 
 function TerminalNode(props: NodeProps<FlowNode>) {
   const data = props.data;
@@ -78,7 +79,11 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
 
   if (loading) return null;
 
-  return <CanvasBoard workspace={workspace} initial={snapshot} onSave={save} />;
+  return (
+    <WorkspacePathContext.Provider value={workspace.projectPath}>
+      <CanvasBoard workspace={workspace} initial={snapshot} onSave={save} />
+    </WorkspacePathContext.Provider>
+  );
 }
 
 function CanvasBoard({

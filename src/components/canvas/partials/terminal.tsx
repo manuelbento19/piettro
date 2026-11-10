@@ -7,32 +7,55 @@ import { Settings2, X } from "lucide-react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
+import { useWorkspacePath } from "@/components/canvas/workspace-path";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
 import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
-import { sessionSummary } from "@/lib/agents";
+import { presetAppliesTo, sessionSummary } from "@/lib/agents";
+import { errorMessage } from "@/lib/ipc";
+import { terminalService } from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
+import type { SessionKind } from "@/types/terminal";
 import type { WorkspaceIcon } from "@/types/workspace";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
+type Status = "idle" | "starting" | "running" | "exited" | "failed";
+
 export function TerminalNode({ id, data, selected, kind }: Props) {
   const { updateNodeData } = useReactFlow();
   const { state } = useAgentsStore();
+  const workspacePath = useWorkspacePath();
   const [configOpen, setConfigOpen] = useState(false);
+  const [terminal, setTerminal] = useState<Terminal | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
-  const [status, setStatus] = useState<"idle" | "connecting" | "running" | "exited">(
-    data.provider || kind === "terminal" ? "idle" : "idle",
-  );
+  const sessionIdRef = useRef<string | null>(null);
+
+  const isAgent = kind === "agent" || Boolean(data.provider);
+  const sessionKind: SessionKind = isAgent ? "agent" : "shell";
+  const provider = data.provider ?? undefined;
+  const preset = state.presets.find((candidate) => candidate.id === data.presetId);
+  const config =
+    preset && provider && presetAppliesTo(preset, provider) ? preset.config : undefined;
+  const [active, setActive] = useState(!isAgent);
+  const [status, setStatus] = useState<Status>(isAgent ? "idle" : "starting");
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const launch = () => {
+    setFailure(null);
+    setStatus("starting");
+    setActive(true);
+  };
 
   useEffect(() => {
-    if (!containerRef.current || terminalRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
 
     const term = new Terminal({
+      convertEol: true,
       fontFamily:
         data.font && data.font !== "System default mono"
           ? data.font
@@ -42,46 +65,130 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
         background: "transparent",
         foreground: "#e5e5e5",
         cursor: "#e5e5e5",
+        selectionBackground: "rgba(91, 140, 255, 0.35)",
       },
       cursorBlink: true,
       allowProposedApi: true,
     });
-
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
-    term.open(containerRef.current);
+    term.open(container);
 
     requestAnimationFrame(() => {
       try {
         fitAddon.fit();
       } catch {
-        // ignore
+        // The container may not be laid out yet; the ResizeObserver retries.
       }
     });
 
-    terminalRef.current = term;
-    fitRef.current = fitAddon;
+    const inputSubscription = term.onData((input) => {
+      const sessionId = sessionIdRef.current;
+      if (sessionId) void terminalService.write(sessionId, input).catch(() => {});
+    });
 
-    term.writeln("Piettro terminal");
-    term.writeln("PTY integration pending...");
-    setStatus("idle");
+    const onDocumentMouseDown = (event: MouseEvent) => {
+      if (!container.contains(event.target as Node | null)) term.clearSelection();
+    };
+    document.addEventListener("mousedown", onDocumentMouseDown);
 
     const observer = new ResizeObserver(() => {
       try {
         fitAddon.fit();
       } catch {
-        // ignore
+        return;
+      }
+      const sessionId = sessionIdRef.current;
+      if (sessionId) {
+        void terminalService.resize(sessionId, term.cols, term.rows).catch(() => {});
       }
     });
-    observer.observe(containerRef.current);
+    observer.observe(container);
+
+    fitRef.current = fitAddon;
+    setTerminal(term);
 
     return () => {
       observer.disconnect();
+      inputSubscription.dispose();
+      document.removeEventListener("mousedown", onDocumentMouseDown);
+      if (fitRef.current === fitAddon) fitRef.current = null;
       term.dispose();
-      terminalRef.current = null;
-      fitRef.current = null;
     };
   }, [data.font]);
+
+  useEffect(() => {
+    if (!terminal || !active) return;
+
+    let disposed = false;
+    let sessionId: string | null = null;
+
+    void terminalService
+      .start(
+        {
+          kind: sessionKind,
+          cols: terminal.cols,
+          rows: terminal.rows,
+          ...(provider ? { provider } : {}),
+          ...(config ? { config } : {}),
+          ...(workspacePath ? { cwd: workspacePath } : {}),
+          nodeId: id,
+        },
+        (event) => {
+          if (disposed) return;
+          switch (event.event) {
+            case "output":
+              terminal.write(new Uint8Array(event.data.bytes));
+              break;
+            case "exit": {
+              const detail =
+                event.data.code != null
+                  ? `code ${event.data.code}`
+                  : event.data.signal
+                    ? `signal ${event.data.signal}`
+                    : "unknown";
+              terminal.write(`\r\n\x1b[2m[process exited: ${detail}]\x1b[0m\r\n`);
+              sessionIdRef.current = null;
+              setStatus("exited");
+              setActive(false);
+              break;
+            }
+            case "error":
+              terminal.write(`\r\n\x1b[31m[error: ${event.data.message}]\x1b[0m\r\n`);
+              break;
+          }
+        },
+      )
+      .then((info) => {
+        if (disposed) {
+          void terminalService.kill(info.id).catch(() => {});
+          return;
+        }
+        sessionId = info.id;
+        sessionIdRef.current = info.id;
+        setStatus("running");
+        try {
+          fitRef.current?.fit();
+        } catch {
+          // The node may still be settling; the observer handles later sizes.
+        }
+        void terminalService.resize(info.id, terminal.cols, terminal.rows).catch(() => {});
+      })
+      .catch((error) => {
+        if (disposed) return;
+        const message = errorMessage(error);
+        terminal.write(`\r\n\x1b[31m[failed to start: ${message}]\x1b[0m\r\n`);
+        setFailure(message);
+        setStatus("failed");
+        setActive(false);
+      });
+
+    return () => {
+      disposed = true;
+      sessionIdRef.current = null;
+      if (sessionId) void terminalService.kill(sessionId).catch(() => {});
+    };
+  }, [terminal, active, sessionKind, provider, config, workspacePath, id]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
   const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
@@ -125,18 +232,23 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
         </Button>
       </div>
       <div className="relative flex-1 bg-[#0a0a0a]">
-        <div ref={containerRef} className="h-full w-full p-1" />
-        {!data.provider && kind === "terminal" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0a0a0a]/80">
+        <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
+        {!active && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0a0a0a]/85 p-4 text-center">
             <p className="text-xs text-muted-foreground">{summary}</p>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="nodrag"
-              onClick={() => setConfigOpen(true)}
-            >
-              <Settings2 />
-              Configure
+            {failure ? (
+              <p className="max-w-full text-xs text-destructive" title={failure}>
+                {failure}
+              </p>
+            ) : status === "failed" ? (
+              <p className="text-xs text-destructive">Failed to start</p>
+            ) : null}
+            <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
+              {isAgent
+                ? status === "exited" || status === "failed"
+                  ? "Restart agent"
+                  : "Start agent"
+                : "Restart terminal"}
             </Button>
           </div>
         )}
