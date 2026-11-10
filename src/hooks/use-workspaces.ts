@@ -1,30 +1,63 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { errorMessage } from "@/lib/ipc";
+import { LAST_WORKSPACE_KEY, settingsService } from "@/services/settings";
 import { workspaceService } from "@/services/workspace";
-import { useWorkspacesStore } from "@/stores/workspaces";
+import { useWorkspacesStore, type WorkspacesState } from "@/stores/workspaces";
 import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
+
+async function loadInitial(): Promise<WorkspacesState> {
+  const [workspaces, saved] = await Promise.all([
+    workspaceService.listWorkspaces(),
+    settingsService.get<string>(LAST_WORKSPACE_KEY).catch(() => null),
+  ]);
+
+  const activeId = saved && workspaces.some((workspace) => workspace.id === saved) ? saved : null;
+  return { workspaces, activeId };
+}
+
+let initialLoad: Promise<WorkspacesState> | null = null;
+
+function findActiveId(workspaces: WorkspacesState["workspaces"], activeId: string | null) {
+  return activeId && workspaces.some((workspace) => workspace.id === activeId) ? activeId : null;
+}
 
 export function useWorkspaces() {
   const { state, setState } = useWorkspacesStore();
   const setStateRef = useRef(setState);
+  const activeIdRef = useRef(state.activeId);
 
   useEffect(() => {
     setStateRef.current = setState;
-  }, [setState]);
-
-  const refresh = useCallback(async () => {
-    try {
-      const workspaces = await workspaceService.listWorkspaces();
-      setStateRef.current((prev) => ({ ...prev!, workspaces }));
-    } catch (error) {
-      console.error(errorMessage(error));
-    }
-  }, []);
+    activeIdRef.current = state.activeId;
+  }, [setState, state.activeId]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    initialLoad ??= loadInitial();
+
+    void initialLoad
+      .then((next) => {
+        if (!cancelled) setStateRef.current(next);
+      })
+      .catch((error) => {
+        initialLoad = null;
+        if (!cancelled) console.error(errorMessage(error));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const workspaces = await workspaceService.listWorkspaces();
+    setStateRef.current((prev) => ({
+      workspaces,
+      activeId: findActiveId(workspaces, prev?.activeId ?? null),
+    }));
+    return workspaces;
+  }, []);
 
   const create = useCallback(
     async (
@@ -36,6 +69,7 @@ export function useWorkspaces() {
       const workspace = await workspaceService.create({ name, projectPath, icon, color });
       await refresh();
       setStateRef.current((prev) => ({ ...prev!, activeId: workspace.id }));
+      void settingsService.setActiveWorkspace(workspace.id).catch(() => {});
       return workspace;
     },
     [refresh],
@@ -68,18 +102,22 @@ export function useWorkspaces() {
     async (id: string) => {
       await workspaceService.delete(id);
       await refresh();
-      setStateRef.current((prev) => ({
-        ...prev!,
-        activeId: prev!.activeId === id ? null : prev!.activeId,
-      }));
+
+      if (activeIdRef.current !== id) return;
+      setStateRef.current((prev) => ({ ...prev!, activeId: null }));
+      void settingsService.setActiveWorkspace(null).catch(() => {});
     },
     [refresh],
   );
 
   const markOpened = useCallback(
     async (id: string) => {
-      await workspaceService.open(id);
-      await refresh();
+      try {
+        await workspaceService.open(id);
+        await refresh();
+      } catch (error) {
+        console.error(errorMessage(error));
+      }
     },
     [refresh],
   );
@@ -88,6 +126,7 @@ export function useWorkspaces() {
     (id: string) => {
       setStateRef.current((prev) => ({ ...prev!, activeId: id }));
       void markOpened(id);
+      void settingsService.setActiveWorkspace(id).catch(() => {});
     },
     [markOpened],
   );

@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export const LAST_WORKSPACE_KEY = "lastOpenedWorkspaceId";
+
 export class SettingsService {
   get<T = unknown>(key: string): Promise<T | null> {
     return invoke<T | null>("settings_get", { key });
@@ -10,7 +12,7 @@ export class SettingsService {
   }
 
   setActiveWorkspace(workspaceId: string | null): Promise<void> {
-    return invoke("settings_set_active_workspace", { workspaceId });
+    return this.set(LAST_WORKSPACE_KEY, workspaceId);
   }
 }
 
