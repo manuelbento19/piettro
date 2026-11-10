@@ -25,7 +25,7 @@ type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 type Status = "idle" | "starting" | "running" | "exited" | "failed";
 
 export function TerminalNode({ id, data, selected, kind }: Props) {
-  const { updateNodeData } = useReactFlow();
+  const { updateNodeData, deleteElements } = useReactFlow();
   const { state } = useAgentsStore();
   const workspacePath = useWorkspacePath();
   const [configOpen, setConfigOpen] = useState(false);
@@ -227,7 +227,14 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
         >
           <Settings2 />
         </Button>
-        <Button size="icon-xs" variant="ghost" className="nodrag">
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="nodrag"
+          title="Delete terminal"
+          aria-label="Delete terminal"
+          onClick={() => void deleteElements({ nodes: [{ id }] })}
+        >
           <X />
         </Button>
       </div>
