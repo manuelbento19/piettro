@@ -13,10 +13,10 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> AppResult<Self> {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
         }
 
         let mut conn = Connection::open(path).map_err(db_err)?;

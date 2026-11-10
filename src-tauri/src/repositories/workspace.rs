@@ -123,7 +123,7 @@ impl WorkspaceRepo {
                 )
                 .map_err(|e| AppError::Db(e.to_string()))?;
             if affected == 0 {
-                return Err(AppError::NotFound(format!("workspace not found")));
+                return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
         })?;
@@ -179,7 +179,7 @@ impl WorkspaceRepo {
                 )
                 .map_err(|e| AppError::Db(e.to_string()))?;
             if affected == 0 {
-                return Err(AppError::NotFound(format!("workspace not found")));
+                return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
         })?;
@@ -198,7 +198,7 @@ impl WorkspaceRepo {
                 )
                 .map_err(|e| AppError::Db(e.to_string()))?;
             if affected == 0 {
-                return Err(AppError::NotFound(format!("workspace not found")));
+                return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
         })?;
@@ -211,7 +211,7 @@ impl WorkspaceRepo {
                 .execute("DELETE FROM workspaces WHERE id = ?1", params![id])
                 .map_err(|e| AppError::Db(e.to_string()))?;
             if affected == 0 {
-                return Err(AppError::NotFound(format!("workspace not found")));
+                return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
         })

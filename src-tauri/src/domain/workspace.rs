@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WorkspaceIcon {
+    #[default]
     Folder,
     Code,
     Globe,
@@ -13,9 +14,10 @@ pub enum WorkspaceIcon {
     Layers,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WorkspaceColor {
+    #[default]
     Cobalt,
     Violet,
     Emerald,
@@ -24,18 +26,6 @@ pub enum WorkspaceColor {
     Rose,
     Sky,
     Slate,
-}
-
-impl Default for WorkspaceIcon {
-    fn default() -> Self {
-        WorkspaceIcon::Folder
-    }
-}
-
-impl Default for WorkspaceColor {
-    fn default() -> Self {
-        WorkspaceColor::Cobalt
-    }
 }
 
 #[derive(Debug, Clone, Serialize)]
