@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NodeProps, useReactFlow } from "@xyflow/react";
+import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -19,6 +19,8 @@ import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
 import type { SessionKind } from "@/types/terminal";
 import type { WorkspaceIcon } from "@/types/workspace";
+
+import { NodeTitle } from "./node-title";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
@@ -194,81 +196,85 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
 
   return (
-    <div
-      className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
-        selected ? "ring-2 ring-primary" : "border-border",
-      )}
-    >
-      <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
-        {data.provider ? (
-          <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
-        ) : kind === "agent" ? (
-          <span className="size-3.5 rounded-sm bg-muted-foreground/40" />
-        ) : (
-          <WorkspaceGlyph
-            icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
-            className="size-3.5"
-            style={{ color: iconColor }}
+    <>
+      <NodeResizer isVisible={selected} minWidth={320} minHeight={220} color="var(--primary)" />
+      <div
+        className={cn(
+          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
+          selected ? "ring-2 ring-primary" : "border-border",
+        )}
+      >
+        <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
+          {data.provider ? (
+            <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
+          ) : kind === "agent" ? (
+            <span className="size-3.5 rounded-sm bg-muted-foreground/40" />
+          ) : (
+            <WorkspaceGlyph
+              icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
+              className="size-3.5"
+              style={{ color: iconColor }}
+            />
+          )}
+          <NodeTitle
+            value={data.title}
+            placeholder={kind === "agent" ? "Agent" : "Terminal"}
+            onChange={(title) => updateNodeData(id, { title })}
+          />
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {status}
+          </span>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="nodrag"
+            onClick={() => setConfigOpen(true)}
+          >
+            <Settings2 />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="nodrag"
+            title="Delete terminal"
+            aria-label="Delete terminal"
+            onClick={() => void deleteElements({ nodes: [{ id }] })}
+          >
+            <X />
+          </Button>
+        </div>
+        <div className="relative flex-1 bg-[#0a0a0a]">
+          <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
+          {!active && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0a0a0a]/85 p-4 text-center">
+              <p className="text-xs text-muted-foreground">{summary}</p>
+              {failure ? (
+                <p className="max-w-full text-xs text-destructive" title={failure}>
+                  {failure}
+                </p>
+              ) : status === "failed" ? (
+                <p className="text-xs text-destructive">Failed to start</p>
+              ) : null}
+              <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
+                {isAgent
+                  ? status === "exited" || status === "failed"
+                    ? "Restart agent"
+                    : "Start agent"
+                  : "Restart terminal"}
+              </Button>
+            </div>
+          )}
+        </div>
+        {configOpen && (
+          <EditTerminalDialog
+            nodeId={id}
+            kind={kind}
+            data={data}
+            onClose={() => setConfigOpen(false)}
           />
         )}
-        <input
-          className="nodrag min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
-          placeholder={kind === "agent" ? "Agent" : "Terminal"}
-          value={data.title ?? ""}
-          onChange={(event) => updateNodeData(id, { title: event.target.value })}
-        />
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{status}</span>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className="nodrag"
-          onClick={() => setConfigOpen(true)}
-        >
-          <Settings2 />
-        </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className="nodrag"
-          title="Delete terminal"
-          aria-label="Delete terminal"
-          onClick={() => void deleteElements({ nodes: [{ id }] })}
-        >
-          <X />
-        </Button>
       </div>
-      <div className="relative flex-1 bg-[#0a0a0a]">
-        <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
-        {!active && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0a0a0a]/85 p-4 text-center">
-            <p className="text-xs text-muted-foreground">{summary}</p>
-            {failure ? (
-              <p className="max-w-full text-xs text-destructive" title={failure}>
-                {failure}
-              </p>
-            ) : status === "failed" ? (
-              <p className="text-xs text-destructive">Failed to start</p>
-            ) : null}
-            <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
-              {isAgent
-                ? status === "exited" || status === "failed"
-                  ? "Restart agent"
-                  : "Start agent"
-                : "Restart terminal"}
-            </Button>
-          </div>
-        )}
-      </div>
-      {configOpen && (
-        <EditTerminalDialog
-          nodeId={id}
-          kind={kind}
-          data={data}
-          onClose={() => setConfigOpen(false)}
-        />
-      )}
-    </div>
+    </>
   );
 }
 

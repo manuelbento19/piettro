@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bot, Settings2 } from "lucide-react";
-import { NodeProps, useReactFlow } from "@xyflow/react";
+import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
@@ -12,6 +12,8 @@ import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
 import type { WorkspaceIcon } from "@/types/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+
+import { NodeTitle } from "./node-title";
 
 export function PlaceholderNode({
   id,
@@ -29,58 +31,60 @@ export function PlaceholderNode({
       : sessionSummary(data, state.providers, state.presets);
 
   return (
-    <div
-      className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
-        selected ? "ring-2 ring-primary" : "border-border",
-      )}
-    >
-      <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
-        {(() => {
-          const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
-          if (data.provider) {
-            return (
-              <AgentIcon
-                provider={data.provider}
-                className="size-3.5"
-                style={{ color: iconColor }}
-              />
-            );
-          }
-          if (kind === "agent") {
-            return <Bot className="size-3.5" style={{ color: iconColor }} />;
-          }
-          const icon = data.icon ?? DEFAULT_WORKSPACE_ICON;
-          return <WorkspaceGlyph icon={icon} className="size-3.5" style={{ color: iconColor }} />;
-        })()}
-        <input
-          className="nodrag min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
-          placeholder={kind === "agent" ? "Agent" : "Terminal"}
-          value={data.title ?? ""}
-          onChange={(event) => updateNodeData(id, { title: event.target.value })}
-        />
+    <>
+      <NodeResizer isVisible={selected} minWidth={320} minHeight={220} color="var(--primary)" />
+      <div
+        className={cn(
+          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
+          selected ? "ring-2 ring-primary" : "border-border",
+        )}
+      >
+        <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
+          {(() => {
+            const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+            if (data.provider) {
+              return (
+                <AgentIcon
+                  provider={data.provider}
+                  className="size-3.5"
+                  style={{ color: iconColor }}
+                />
+              );
+            }
+            if (kind === "agent") {
+              return <Bot className="size-3.5" style={{ color: iconColor }} />;
+            }
+            const icon = data.icon ?? DEFAULT_WORKSPACE_ICON;
+            return <WorkspaceGlyph icon={icon} className="size-3.5" style={{ color: iconColor }} />;
+          })()}
+          <NodeTitle
+            value={data.title}
+            placeholder={kind === "agent" ? "Agent" : "Terminal"}
+            onChange={(title) => updateNodeData(id, { title })}
+          />
+        </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-center">
+          <p className="text-xs text-muted-foreground">{summary}</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="nodrag"
+            onClick={() => setConfigOpen(true)}
+          >
+            <Settings2 />
+            Configure
+          </Button>
+        </div>
+        {configOpen && (
+          <EditTerminalDialog
+            nodeId={id}
+            kind={kind}
+            data={data}
+            onClose={() => setConfigOpen(false)}
+          />
+        )}
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-center">
-        <p className="text-xs text-muted-foreground">{summary}</p>
-        <Button
-          size="sm"
-          variant="secondary"
-          className="nodrag"
-          onClick={() => setConfigOpen(true)}
-        >
-          <Settings2 />
-          Configure
-        </Button>
-      </div>
-      {configOpen && (
-        <EditTerminalDialog
-          nodeId={id}
-          kind={kind}
-          data={data}
-          onClose={() => setConfigOpen(false)}
-        />
-      )}
-    </div>
+    </>
   );
 }
 

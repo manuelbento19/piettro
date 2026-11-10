@@ -67,10 +67,8 @@ function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
     type: node.type,
     position: node.position,
     data: node.data,
-    style: {
-      width: node.width ?? DEFAULT_SIZES[node.type].width,
-      height: node.height ?? DEFAULT_SIZES[node.type].height,
-    },
+    width: node.width ?? DEFAULT_SIZES[node.type].width,
+    height: node.height ?? DEFAULT_SIZES[node.type].height,
   };
 }
 
@@ -133,8 +131,8 @@ function CanvasBoard({
         type: node.type as CanvasNodeKind,
         position: node.position,
         data: node.data as CanvasNodeData,
-        width: typeof node.style?.width === "number" ? node.style.width : undefined,
-        height: typeof node.style?.height === "number" ? node.style.height : undefined,
+        width: node.width ?? node.measured?.width,
+        height: node.height ?? node.measured?.height,
       })),
       edges: edges.map((edge) => ({
         id: edge.id,
@@ -185,7 +183,8 @@ function CanvasBoard({
       type: kind,
       position,
       data: nodeData,
-      style: { width: DEFAULT_SIZES[kind].width, height: DEFAULT_SIZES[kind].height },
+      width: DEFAULT_SIZES[kind].width,
+      height: DEFAULT_SIZES[kind].height,
     };
     setNodes((nds) => [...nds, node]);
   };
