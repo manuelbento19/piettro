@@ -38,6 +38,8 @@ pub fn run() {
             commands::agent::agent_preset_create,
             commands::agent::agent_preset_update,
             commands::agent::agent_preset_delete,
+            commands::settings::settings_get,
+            commands::settings::settings_set,
             commands::terminal::terminal_start,
             commands::terminal::terminal_write,
             commands::terminal::terminal_resize,

@@ -6,6 +6,7 @@ pub fn migrations() -> Migrations<'static> {
         M::up(include_str!("migrations/0001_init.sql")),
         M::up(include_str!("migrations/0002_canvas.sql")),
         M::up(include_str!("migrations/0003_agent_presets.sql")),
+        M::up(include_str!("migrations/0004_app_settings.sql")),
     ])
 }
 
@@ -25,7 +26,13 @@ mod tests {
         apply(&mut conn).expect("first run should apply");
         apply(&mut conn).expect("second run should be a no-op");
 
-        for table in ["workspaces", "nodes", "edges", "agent_presets"] {
+        for table in [
+            "workspaces",
+            "nodes",
+            "edges",
+            "agent_presets",
+            "app_settings",
+        ] {
             let exists: i64 = conn
                 .query_row(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
