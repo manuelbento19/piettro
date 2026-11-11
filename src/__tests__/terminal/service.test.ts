@@ -29,6 +29,8 @@ const session: SessionInfo = {
   nodeId: "node-1",
 };
 
+const secondSession: SessionInfo = { ...session, id: "session-2", nodeId: "node-2" };
+
 beforeEach(() => {
   invokeMock.mockReset();
   channels.length = 0;
@@ -79,5 +81,19 @@ describe("terminal service", () => {
 
     expect(invokeMock).toHaveBeenNthCalledWith(1, "terminal_kill", { sessionId: "session-1" });
     expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_list");
+  });
+
+  it("reaps every live session, ignoring individual kill failures", async () => {
+    invokeMock.mockImplementation((command: string, args?: { sessionId?: string }) => {
+      if (command === "terminal_list") return Promise.resolve([session, secondSession]);
+      if (args?.sessionId === "session-1") return Promise.reject(new Error("already gone"));
+      return Promise.resolve(undefined);
+    });
+
+    await expect(terminalService.reapAll()).resolves.toBeUndefined();
+
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "terminal_list");
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_kill", { sessionId: "session-1" });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "terminal_kill", { sessionId: "session-2" });
   });
 });

@@ -31,6 +31,7 @@ import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
 import { CanvasRole, nextGridPosition } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
+import { terminalService } from "@/services/terminal";
 import { workspaceService } from "@/services/workspace";
 import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
@@ -74,8 +75,26 @@ function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, save } = useCanvas(workspace.id);
+  const [reapedId, setReapedId] = useState<string | null>(null);
+  const ready = reapedId === workspace.id;
 
-  if (loading) return null;
+  useEffect(() => {
+    if (loading || ready) return;
+
+    let cancelled = false;
+    void terminalService
+      .reapAll()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setReapedId(workspace.id);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace.id, loading, ready]);
+
+  if (loading || !ready) return null;
 
   return (
     <WorkspacePathContext.Provider value={workspace.projectPath}>

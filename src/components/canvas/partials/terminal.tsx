@@ -3,7 +3,7 @@ import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { Settings2, X } from "lucide-react";
+import { CircleStop, Settings2, X } from "lucide-react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
@@ -24,7 +24,7 @@ import { NodeTitle } from "./node-title";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
-type Status = "idle" | "starting" | "running" | "exited" | "failed";
+type Status = "idle" | "starting" | "running" | "stopped" | "exited" | "failed";
 
 export function TerminalNode({ id, data, selected, kind }: Props) {
   const { updateNodeData, deleteElements } = useReactFlow();
@@ -50,6 +50,11 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     setFailure(null);
     setStatus("starting");
     setActive(true);
+  };
+
+  const stop = () => {
+    setStatus("stopped");
+    setActive(false);
   };
 
   useEffect(() => {
@@ -224,6 +229,18 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
             {status}
           </span>
+          {(status === "running" || status === "starting") && (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              className="nodrag"
+              title="Stop session"
+              aria-label="Stop session"
+              onClick={stop}
+            >
+              <CircleStop />
+            </Button>
+          )}
           <Button
             size="icon-xs"
             variant="ghost"
@@ -257,7 +274,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
               ) : null}
               <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
                 {isAgent
-                  ? status === "exited" || status === "failed"
+                  ? status === "exited" || status === "stopped" || status === "failed"
                     ? "Restart agent"
                     : "Start agent"
                   : "Restart terminal"}

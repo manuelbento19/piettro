@@ -24,6 +24,11 @@ export class TerminalService {
   list(): Promise<SessionInfo[]> {
     return invoke<SessionInfo[]>("terminal_list");
   }
+
+  async reapAll(): Promise<void> {
+    const sessions = await this.list();
+    await Promise.all(sessions.map((session) => this.kill(session.id).catch(() => {})));
+  }
 }
 
 export const terminalService = new TerminalService();
