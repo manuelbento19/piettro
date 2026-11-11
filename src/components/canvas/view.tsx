@@ -29,7 +29,7 @@ import { DEFAULT_SIZES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { CanvasRole, nextGridPosition } from "@/lib/canvas";
+import { CanvasRole, nextGridPosition, toCanvasNode, toFlowNode } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import { terminalService } from "@/services/terminal";
 import { workspaceService } from "@/services/workspace";
@@ -61,17 +61,6 @@ const nodeTypes = {
   terminal: TerminalNode,
   agent: AgentNode,
 };
-
-function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
-  return {
-    id: node.id,
-    type: node.type,
-    position: node.position,
-    data: node.data,
-    width: node.width ?? DEFAULT_SIZES[node.type].width,
-    height: node.height ?? DEFAULT_SIZES[node.type].height,
-  };
-}
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, save } = useCanvas(workspace.id);
@@ -145,14 +134,7 @@ function CanvasBoard({
 
   const persistSnapshot = useDebouncedCallback(() => {
     const snapshot: CanvasSnapshot = {
-      nodes: getNodes().map((node) => ({
-        id: node.id,
-        type: node.type as CanvasNodeKind,
-        position: node.position,
-        data: node.data as CanvasNodeData,
-        width: node.width ?? node.measured?.width,
-        height: node.height ?? node.measured?.height,
-      })),
+      nodes: getNodes().map(toCanvasNode),
       edges: edges.map((edge) => ({
         id: edge.id,
         source: edge.source,

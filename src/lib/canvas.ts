@@ -1,6 +1,28 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
-import { CanvasNodeKind } from "@/types/canvas";
+import { CanvasNodeData, CanvasNodeKind, FlowNode, type CanvasSnapshot } from "@/types/canvas";
 import { Edge, Node } from "@xyflow/react";
+
+export function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
+  return {
+    id: node.id,
+    type: node.type,
+    position: node.position,
+    data: node.data,
+    width: node.width ?? DEFAULT_SIZES[node.type].width,
+    height: node.height ?? DEFAULT_SIZES[node.type].height,
+  };
+}
+
+export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
+  return {
+    id: node.id,
+    type: node.type as CanvasNodeKind,
+    position: node.position,
+    data: node.data as CanvasNodeData,
+    width: node.width ?? node.measured?.width,
+    height: node.height ?? node.measured?.height,
+  };
+}
 
 export function nextGridPosition(
   existing: Array<{ position: { x: number; y: number } }>,
