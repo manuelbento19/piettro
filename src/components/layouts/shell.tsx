@@ -1,4 +1,4 @@
-import { Hexagon, Plus } from "lucide-react";
+import { CircleAlert, Hexagon, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { Outlet } from "react-router-dom";
 
 import { ShellHeader } from "@/components/layouts/header";
@@ -10,7 +10,7 @@ import { useWorkspaces } from "@/hooks/use-workspaces";
 import { AppSidebar } from "@/components/layouts/sidebar";
 
 export function AppShell() {
-  const { workspaces, activeId } = useWorkspaces();
+  const { workspaces, activeId, loading, error, retry } = useWorkspaces();
   const activeWorkspace = workspaces.find((w) => w.id === activeId) ?? null;
 
   return (
@@ -19,7 +19,11 @@ export function AppShell() {
       <SidebarInset>
         <ShellHeader workspace={activeWorkspace} />
         <div className="relative flex min-h-0 flex-1">
-          {activeWorkspace ? (
+          {loading ? (
+            <LoadingState />
+          ) : error ? (
+            <ErrorState message={error} onRetry={retry} />
+          ) : activeWorkspace ? (
             <Outlet context={{ workspace: activeWorkspace } satisfies WorkspaceOutletContext} />
           ) : (
             <EmptyState />
@@ -47,6 +51,32 @@ function EmptyState() {
           <Plus /> New workspace
         </Button>
       </CreateWorkspaceDialog>
+    </div>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center">
+      <LoaderCircle className="size-6 animate-spin text-muted-foreground" />
+      <p className="text-sm text-muted-foreground">Loading workspaces...</p>
+    </div>
+  );
+}
+
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <span className="flex size-12 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10">
+        <CircleAlert className="size-6 text-destructive" />
+      </span>
+      <div className="flex max-w-sm flex-col gap-1">
+        <p className="text-sm font-medium">Could not load workspaces.</p>
+        <p className="text-xs text-muted-foreground">{message}</p>
+      </div>
+      <Button variant="secondary" onClick={onRetry}>
+        <RefreshCw /> Try again
+      </Button>
     </div>
   );
 }

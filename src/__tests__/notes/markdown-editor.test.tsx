@@ -8,10 +8,12 @@ describe("MarkdownEditor", () => {
     render(<MarkdownEditor value={"# One\n\nSome **bold** text."} onChange={vi.fn()} />);
 
     const editor = await screen.findByRole("textbox");
-    await waitFor(() => expect(editor.querySelector(".cm-md-h1")).not.toBeNull());
+    await waitFor(() => {
+      expect(editor.querySelector(".cm-md-h1")).not.toBeNull();
+      expect(editor.querySelector(".cm-md-strong")).not.toBeNull();
+      expect(editor.textContent).toContain("Some bold text.");
+    });
 
-    expect(editor.querySelector(".cm-md-strong")).not.toBeNull();
-    expect(editor.textContent).toContain("Some bold text.");
     expect(editor.textContent).not.toContain("Some **bold** text.");
   });
 });

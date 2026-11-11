@@ -1,6 +1,12 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Range } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  ViewPlugin,
+  type ViewUpdate,
+} from "@codemirror/view";
 
 const HEADING_CLASSES: Record<string, string> = {
   ATXHeading1: "cm-md-h1",
@@ -57,7 +63,10 @@ function hideTrailingSpace(state: EditorState, to: number) {
   return state.doc.sliceString(to, Math.min(to + 1, state.doc.length)) === " " ? to + 1 : to;
 }
 
-export function markdownDecorations(state: EditorState): DecorationSet {
+export function markdownDecorations(
+  state: EditorState,
+  tree: ReturnType<typeof syntaxTree> = syntaxTree(state),
+): DecorationSet {
   const decorations: Range<Decoration>[] = [];
   const lineClasses = new Map<number, Set<string>>();
   const activeLine = state.doc.lineAt(state.selection.main.head).from;
@@ -72,7 +81,7 @@ export function markdownDecorations(state: EditorState): DecorationSet {
     if (from < to) decorations.push(Decoration.mark({ class: className }).range(from, to));
   };
 
-  syntaxTree(state).iterate({
+  tree.iterate({
     enter(node) {
       const headingClass = HEADING_CLASSES[node.name];
       if (headingClass) {
@@ -141,9 +150,10 @@ const livePreviewPlugin = ViewPlugin.fromClass(
       this.decorations = markdownDecorations(view.state);
     }
 
-    update(update: { state: EditorState; docChanged: boolean; selectionSet: boolean }) {
-      if (update.docChanged || update.selectionSet) {
-        this.decorations = markdownDecorations(update.state);
+    update(update: ViewUpdate) {
+      const tree = syntaxTree(update.state);
+      if (update.docChanged || update.selectionSet || tree !== syntaxTree(update.startState)) {
+        this.decorations = markdownDecorations(update.state, tree);
       }
     }
   },

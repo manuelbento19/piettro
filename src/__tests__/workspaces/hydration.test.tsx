@@ -75,4 +75,15 @@ describe("workspace hydration", () => {
     await waitFor(() => expect(result.current.workspaces).toHaveLength(1));
     expect(result.current.activeId).toBeNull();
   });
+
+  it("exposes an error when the initial load fails", async () => {
+    listMock.mockRejectedValue(new Error("database is locked"));
+    getMock.mockResolvedValue(null);
+
+    const { result } = await renderWorkspaces();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe("database is locked");
+    expect(result.current.workspaces).toEqual([]);
+  });
 });

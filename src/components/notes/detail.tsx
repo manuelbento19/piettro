@@ -98,7 +98,10 @@ function NoteDetailContent({
             className="h-full"
           />
         </div>
-        <Link to="/canvas" className="text-xs text-muted-foreground hover:text-foreground">
+        <Link
+          to={`/canvas?node=${note.id}`}
+          className="text-xs text-muted-foreground hover:text-foreground"
+        >
           Open on canvas →
         </Link>
       </div>

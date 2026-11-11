@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "@/lib/ipc";
 import { LAST_WORKSPACE_KEY, settingsService } from "@/services/settings";
@@ -26,6 +26,9 @@ export function useWorkspaces() {
   const { state, setState } = useWorkspacesStore();
   const setStateRef = useRef(setState);
   const activeIdRef = useRef(state.activeId);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     setStateRef.current = setState;
@@ -42,12 +45,22 @@ export function useWorkspaces() {
       })
       .catch((error) => {
         initialLoad = null;
-        if (!cancelled) console.error(errorMessage(error));
+        if (!cancelled) setError(errorMessage(error));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
+  }, [reloadToken]);
+
+  const retry = useCallback(() => {
+    initialLoad = null;
+    setLoading(true);
+    setError(null);
+    setReloadToken((token) => token + 1);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -134,8 +147,9 @@ export function useWorkspaces() {
   return {
     workspaces: state.workspaces,
     activeId: state.activeId,
-    loading: false,
-    error: null,
+    loading,
+    error,
+    retry,
     refresh,
     create,
     rename,

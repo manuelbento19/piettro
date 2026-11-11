@@ -16,6 +16,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ import { WorkspacePathContext } from "./workspace-path";
 
 function TerminalNode(props: NodeProps<FlowNode>) {
   const data = props.data;
-  if (data?.provider !== undefined || data?.title || data?.command) {
+  if (data?.provider !== undefined || data?.title) {
     return <RealTerminalNode {...props} kind="terminal" />;
   }
   return <PlaceholderNode {...props} kind="terminal" />;
@@ -111,7 +112,9 @@ function CanvasBoard({
       targetHandle: edge.targetHandle ?? undefined,
     })),
   );
-  const { getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
+  const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
   const [pending, setPending] = useState<{
@@ -131,6 +134,24 @@ function CanvasBoard({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (focusedNode.current) return;
+    const nodeId = searchParams.get("node");
+    if (!nodeId) return;
+    focusedNode.current = true;
+
+    const node = getNodes().find((candidate) => candidate.id === nodeId);
+    if (node) {
+      setNodes((nds) => nds.map((item) => ({ ...item, selected: item.id === nodeId })));
+      setEdges((eds) => eds.map((edge) => ({ ...edge, selected: false })));
+      void fitView({ nodes: [{ id: nodeId }], duration: 300, padding: 0.5 });
+    }
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("node");
+    setSearchParams(next, { replace: true });
+  }, [fitView, getNodes, searchParams, setEdges, setNodes, setSearchParams]);
 
   const persistSnapshot = useDebouncedCallback(() => {
     const snapshot: CanvasSnapshot = {

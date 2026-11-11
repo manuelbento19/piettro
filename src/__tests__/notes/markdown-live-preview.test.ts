@@ -1,4 +1,5 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +15,8 @@ function editorState(doc: string, anchor = 0) {
 
 function decorationClasses(state: EditorState): string[] {
   const classes: string[] = [];
-  markdownDecorations(state).between(0, state.doc.length, (_from, _to, value) => {
+  const tree = ensureSyntaxTree(state, state.doc.length, 1000) ?? syntaxTree(state);
+  markdownDecorations(state, tree).between(0, state.doc.length, (_from, _to, value) => {
     const className = value.spec.class;
     if (typeof className === "string") classes.push(className);
   });
