@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -14,9 +14,12 @@ import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/work
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { presetAppliesTo, sessionSummary } from "@/lib/agents";
 import { errorMessage } from "@/lib/ipc";
+import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import { terminalService } from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
+import { useThemeStore } from "@/stores/theme";
 import { FlowNode } from "@/types/canvas";
+import type { ResolvedTheme } from "@/lib/terminal-theme";
 import type { SessionKind } from "@/types/terminal";
 import type { WorkspaceIcon } from "@/types/workspace";
 
@@ -45,6 +48,30 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const [active, setActive] = useState(!isAgent);
   const [status, setStatus] = useState<Status>(isAgent ? "idle" : "starting");
   const [failure, setFailure] = useState<string | null>(null);
+  const appTheme = useThemeStore((state) => state.theme);
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+  );
+  const appResolvedTheme = appTheme === "system" ? systemTheme : appTheme;
+  const palette = useMemo(
+    () => resolveTerminalTheme(data.theme, appResolvedTheme),
+    [data.theme, appResolvedTheme],
+  );
+  const paletteRef = useRef(palette);
+  const terminalRef = useRef<Terminal | null>(null);
+
+  useEffect(() => {
+    paletteRef.current = palette;
+  }, [palette]);
+
+  useEffect(() => {
+    if (appTheme !== "system") return;
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemTheme(query.matches ? "dark" : "light");
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [appTheme]);
 
   const launch = () => {
     setFailure(null);
@@ -68,12 +95,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           ? data.font
           : "Geist Mono, Menlo, monospace",
       fontSize: 12,
-      theme: {
-        background: "transparent",
-        foreground: "#e5e5e5",
-        cursor: "#e5e5e5",
-        selectionBackground: "rgba(91, 140, 255, 0.35)",
-      },
+      theme: paletteRef.current.theme,
       cursorBlink: true,
       allowProposedApi: true,
     });
@@ -113,6 +135,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     observer.observe(container);
 
     fitRef.current = fitAddon;
+    terminalRef.current = term;
     setTerminal(term);
 
     return () => {
@@ -120,9 +143,15 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       inputSubscription.dispose();
       document.removeEventListener("mousedown", onDocumentMouseDown);
       if (fitRef.current === fitAddon) fitRef.current = null;
+      if (terminalRef.current === term) terminalRef.current = null;
       term.dispose();
     };
   }, [data.font]);
+
+  useEffect(() => {
+    const term = terminalRef.current;
+    if (term) term.options.theme = palette.theme;
+  }, [terminal, palette]);
 
   useEffect(() => {
     if (!terminal || !active) return;
@@ -260,10 +289,15 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             <X />
           </Button>
         </div>
-        <div className="relative flex-1 bg-[#0a0a0a]">
+        <div className="relative flex-1" style={{ backgroundColor: palette.background }}>
           <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
           {!active && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0a0a0a]/85 p-4 text-center">
+            <div
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 p-4 text-center"
+              style={{
+                backgroundColor: `color-mix(in srgb, ${palette.background} 85%, transparent)`,
+              }}
+            >
               <p className="text-xs text-muted-foreground">{summary}</p>
               {failure ? (
                 <p className="max-w-full text-xs text-destructive" title={failure}>

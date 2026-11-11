@@ -17,23 +17,16 @@ export function presetAppliesTo(preset: AgentPreset, providerId: string): boolea
   return preset.provider === providerId || providerConsumesConfig(providerId);
 }
 
-export function providerCommand(providers: ProviderInfo[], id: string | null): string {
-  if (!id) return "zsh";
-  return providers.find((provider) => provider.id === id)?.command ?? id;
-}
-
 export function getProviderName(providers: ProviderInfo[], id: string): string {
   return providers.find((provider) => provider.id === id)?.displayName ?? id;
 }
 
 export function sessionSummary(
-  data: { provider?: string | null; presetId?: string; roleName?: string },
+  data: { provider?: string | null; presetId?: string },
   providers: ProviderInfo[],
   presets: AgentPreset[],
 ): string {
   if (!data.provider) return "Shell";
   const preset = presets.find((candidate) => candidate.id === data.presetId);
-  return [getProviderName(providers, data.provider), preset?.name, data.roleName?.trim()]
-    .filter(Boolean)
-    .join(" \u00b7 ");
+  return [getProviderName(providers, data.provider), preset?.name].filter(Boolean).join(" \u00b7 ");
 }

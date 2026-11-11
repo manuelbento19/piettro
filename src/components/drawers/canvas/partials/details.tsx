@@ -1,4 +1,4 @@
-import { CircleAlert, SquareTerminal } from "lucide-react";
+import { CircleAlert, Lock } from "lucide-react";
 import type { Control } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 import { cn } from "cn";
@@ -13,7 +13,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { providerCommand } from "@/lib/agents";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
 import type { ProviderInfo } from "@/types/agent";
 
@@ -29,6 +28,7 @@ export function DetailsTab({
   const provider = useWatch({ control, name: "provider" }) ?? null;
   const isAgent = provider !== null;
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
+  const commandDisplay = selectedProvider?.command ?? "System default shell";
 
   return (
     <>
@@ -43,7 +43,7 @@ export function DetailsTab({
                 <ProviderChoice
                   id={null}
                   label="Shell (no agent)"
-                  command="zsh"
+                  command="System default shell"
                   selected={field.value === null}
                   onSelect={() => onChooseProvider(null)}
                 />
@@ -75,36 +75,18 @@ export function DetailsTab({
         )}
       />
 
-      <FormField
-        control={control}
-        name="command"
-        render={({ field }) => (
-          <FormItem className="gap-2">
-            <FormLabel className="text-xs font-medium text-muted-foreground">
-              Command (optional)
-            </FormLabel>
-            <div className="relative">
-              <SquareTerminal
-                className={cn(
-                  "pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2",
-                  isAgent ? "text-primary" : "text-muted-foreground",
-                )}
-              />
-              <FormControl>
-                <Input
-                  {...field}
-                  placeholder={providerCommand(providers, provider)}
-                  className="pl-[34px] font-mono text-[13px]"
-                />
-              </FormControl>
-            </div>
-            <FormDescription className="text-[11px]">
-              Pre-filled from the agent · edit to launch a different command
-            </FormDescription>
-            <FormMessage className="text-[11px]" />
-          </FormItem>
-        )}
-      />
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Command</span>
+        <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-input/30 px-3">
+          <Lock className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">
+            {commandDisplay}
+          </span>
+        </div>
+        <FormDescription className="text-[11px]">
+          Fixed by the agent — Piettro never runs arbitrary commands.
+        </FormDescription>
+      </div>
 
       <FormField
         control={control}

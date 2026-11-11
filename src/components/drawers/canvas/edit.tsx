@@ -11,7 +11,6 @@ import { AppearanceTab } from "@/components/drawers/canvas/partials/appearance";
 import { DetailsTab } from "@/components/drawers/canvas/partials/details";
 import { PresetTab } from "@/components/drawers/canvas/partials/preset";
 import { RoleTab } from "@/components/drawers/canvas/partials/role";
-import { providerCommand } from "@/lib/agents";
 import { configureNodeDefaults, configureNodeSchema } from "@/schemas/canvas";
 import { useAgentsStore } from "@/stores/agents";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
@@ -38,7 +37,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 const PANEL_CLASS =
   "mt-0 h-full flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
 
-export function EditTerminalDialog({ nodeId, kind: _kind = "terminal", data, onClose }: Props) {
+export function EditTerminalDialog({ nodeId, kind = "terminal", data, onClose }: Props) {
   const { updateNodeData } = useReactFlow();
   const { state } = useAgentsStore();
   const { providers, presets } = state;
@@ -55,14 +54,12 @@ export function EditTerminalDialog({ nodeId, kind: _kind = "terminal", data, onC
 
   const chooseProvider = (id: string | null) => {
     form.setValue("provider", id, { shouldDirty: true });
-    form.setValue("command", providerCommand(providers, id), { shouldDirty: true });
   };
 
   const submit = form.handleSubmit((values) => {
     const payload: CanvasNodeData = {
       title: values.title || defaultTitle,
       provider: values.provider,
-      command: values.command || providerCommand(providers, values.provider),
       presetId: values.provider ? values.presetId : "",
       roleName: values.provider ? values.roleName.trim() : "",
       roleText: values.provider ? values.roleText.trim() : "",
@@ -73,11 +70,11 @@ export function EditTerminalDialog({ nodeId, kind: _kind = "terminal", data, onC
     };
 
     updateNodeData(nodeId, payload);
-    toast.success("Terminal updated");
+    toast.success(kind === "agent" ? "Agent updated" : "Terminal updated");
     onClose();
   });
 
-  const title = "Configure terminal";
+  const title = kind === "agent" ? "Configure agent" : "Configure terminal";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

@@ -4,7 +4,7 @@ import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
 
 export type CanvasNodeKind = "note" | "terminal" | "agent";
 
-export type TerminalTheme = "system" | "dark" | "light" | "custom";
+export type TerminalTheme = "system" | "dark" | "light";
 
 export interface CanvasNodeData extends Record<string, unknown> {
   title?: string;
@@ -13,7 +13,6 @@ export interface CanvasNodeData extends Record<string, unknown> {
   color?: string;
   provider?: string | null;
   presetId?: string;
-  command?: string;
   roleName?: string;
   roleText?: string;
   icon?: WorkspaceIcon;

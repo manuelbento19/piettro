@@ -1,4 +1,4 @@
-import { Monitor, Moon, Palette, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 
 import { CanvasNodeKind, TerminalTheme } from "@/types/canvas";
 
@@ -22,7 +22,6 @@ export const TERMINAL_THEME_IDS = [
   "system",
   "dark",
   "light",
-  "custom",
 ] as const satisfies readonly TerminalTheme[];
 
 export const TERMINAL_THEMES: Array<{
@@ -33,7 +32,6 @@ export const TERMINAL_THEMES: Array<{
   { id: "system", label: "System", icon: Monitor },
   { id: "dark", label: "Dark", icon: Moon },
   { id: "light", label: "Light", icon: Sun },
-  { id: "custom", label: "Custom", icon: Palette },
 ];
 
 export const NOTE_COLOR_CLASSES: Record<(typeof NOTE_COLORS)[number], string> = {

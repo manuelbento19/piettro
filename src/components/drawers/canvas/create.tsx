@@ -11,7 +11,6 @@ import { AppearanceTab } from "@/components/drawers/canvas/partials/appearance";
 import { DetailsTab } from "@/components/drawers/canvas/partials/details";
 import { PresetTab } from "@/components/drawers/canvas/partials/preset";
 import { RoleTab } from "@/components/drawers/canvas/partials/role";
-import { providerCommand } from "@/lib/agents";
 import { configureNodeDefaults, configureNodeSchema } from "@/schemas/canvas";
 import { useAgentsStore } from "@/stores/agents";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
@@ -62,14 +61,12 @@ export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: P
 
   const chooseProvider = (id: string | null) => {
     form.setValue("provider", id, { shouldDirty: true });
-    form.setValue("command", providerCommand(providers, id), { shouldDirty: true });
   };
 
   const submit = form.handleSubmit((values) => {
     const payload: CanvasNodeData = {
       title: values.title || defaultTitle,
       provider: values.provider,
-      command: values.command || providerCommand(providers, values.provider),
       presetId: values.provider ? values.presetId : "",
       roleName: values.provider ? values.roleName.trim() : "",
       roleText: values.provider ? values.roleText.trim() : "",
@@ -80,7 +77,7 @@ export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: P
     };
 
     onCreate(payload);
-    toast.success("Terminal created");
+    toast.success(kind === "agent" ? "Agent created" : "Terminal created");
   });
 
   const title = kind === "agent" ? "New agent" : "New terminal";
@@ -148,7 +145,7 @@ export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: P
               </Button>
               <Button type="submit" className="h-[34px] px-4">
                 <Plus />
-                Create terminal
+                Create {kind === "agent" ? "agent" : "terminal"}
               </Button>
             </div>
           </form>
