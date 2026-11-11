@@ -3,6 +3,11 @@ export interface AgentLaunchConfig {
   agent?: string;
 }
 
+export interface RoleSpec {
+  name: string;
+  instructions: string;
+}
+
 export interface ProviderCapabilities {
   interactivePty: boolean;
   structuredMessages: boolean;

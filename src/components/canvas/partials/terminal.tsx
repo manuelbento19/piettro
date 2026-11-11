@@ -12,7 +12,7 @@ import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
 import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
-import { presetAppliesTo, sessionSummary } from "@/lib/agents";
+import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
 import { errorMessage } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import { terminalService } from "@/services/terminal";
@@ -20,6 +20,7 @@ import { useAgentsStore } from "@/stores/agents";
 import { useThemeStore } from "@/stores/theme";
 import { FlowNode } from "@/types/canvas";
 import type { ResolvedTheme } from "@/lib/terminal-theme";
+import type { RoleSpec } from "@/types/agent";
 import type { SessionKind } from "@/types/terminal";
 import type { WorkspaceIcon } from "@/types/workspace";
 
@@ -48,6 +49,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const [active, setActive] = useState(!isAgent);
   const [status, setStatus] = useState<Status>(isAgent ? "idle" : "starting");
   const [failure, setFailure] = useState<string | null>(null);
+  const [launchRole, setLaunchRole] = useState<RoleSpec | undefined>(() =>
+    isAgent ? roleFromData(data) : undefined,
+  );
   const appTheme = useThemeStore((state) => state.theme);
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
@@ -74,6 +78,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   }, [appTheme]);
 
   const launch = () => {
+    setLaunchRole(isAgent ? roleFromData(data) : undefined);
     setFailure(null);
     setStatus("starting");
     setActive(true);
@@ -167,6 +172,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           rows: terminal.rows,
           ...(provider ? { provider } : {}),
           ...(config ? { config } : {}),
+          ...(launchRole ? { role: launchRole } : {}),
           ...(workspacePath ? { cwd: workspacePath } : {}),
           nodeId: id,
         },
@@ -224,7 +230,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       sessionIdRef.current = null;
       if (sessionId) void terminalService.kill(sessionId).catch(() => {});
     };
-  }, [terminal, active, sessionKind, provider, config, workspacePath, id]);
+  }, [terminal, active, sessionKind, provider, config, launchRole, workspacePath, id]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
   const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];

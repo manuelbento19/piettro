@@ -11,6 +11,7 @@ import {
   getProviderName,
   presetAppliesTo,
   providerConsumesConfig,
+  roleFromData,
   sessionSummary,
 } from "@/lib/agents";
 import { AGENTS_INITIAL, type AgentsSetState, type AgentsState } from "@/stores/agents";
@@ -192,6 +193,18 @@ describe("agent helpers", () => {
         [{ ...preset, id: "preset-1", name: "Reviewer" }],
       ),
     ).toBe("OpenCode · Reviewer · Reviewer");
+  });
+
+  it("captures a role only when instructions exist", () => {
+    expect(roleFromData({ roleName: "Reviewer" })).toBeUndefined();
+    expect(roleFromData({ roleName: "Reviewer", roleText: "  Review.  " })).toEqual({
+      name: "Reviewer",
+      instructions: "Review.",
+    });
+    expect(roleFromData({ roleText: "  Review.  " })).toEqual({
+      name: "",
+      instructions: "Review.",
+    });
   });
 
   it("resolves provider names and icons", () => {

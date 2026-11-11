@@ -2,10 +2,12 @@ mod events;
 mod manager;
 #[cfg(unix)]
 mod process_tree;
+mod role;
 mod session;
 
 pub use events::TerminalEvent;
 pub use manager::TerminalManager;
+pub use role::RoleSpec;
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +40,9 @@ pub struct TerminalSpec {
     pub provider: Option<String>,
     #[serde(default)]
     pub config: Option<crate::domain::agent_preset::AgentLaunchConfig>,
+    /// Optional role injected when an agent starts. Ignored for shell sessions.
+    #[serde(default)]
+    pub role: Option<RoleSpec>,
     #[serde(default)]
     pub cwd: Option<String>,
     #[serde(default)]

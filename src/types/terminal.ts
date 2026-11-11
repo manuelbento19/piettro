@@ -1,4 +1,4 @@
-import type { AgentLaunchConfig } from "@/types/agent";
+import type { AgentLaunchConfig, RoleSpec } from "@/types/agent";
 
 export type SessionKind = "shell" | "agent";
 
@@ -6,6 +6,7 @@ export interface TerminalSpec {
   kind: SessionKind;
   provider?: string;
   config?: AgentLaunchConfig;
+  role?: RoleSpec;
   cwd?: string;
   nodeId?: string;
   cols: number;

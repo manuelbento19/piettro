@@ -1,10 +1,8 @@
-import { Sparkles } from "lucide-react";
 import type { Control, UseFormSetValue } from "react-hook-form";
 import { useWatch } from "react-hook-form";
-import { toast } from "sonner";
+import { cn } from "cn";
 
 import { AGENT_ROLE_PRESETS } from "@/constants/agents";
-import { Button } from "@/components/ui/button";
 import {
   FormControl,
   FormDescription,
@@ -15,7 +13,6 @@ import {
 } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
-import { cn } from "cn";
 
 export function RoleTab({
   control,
@@ -25,11 +22,12 @@ export function RoleTab({
   setValue: UseFormSetValue<ConfigureNodeValues>;
 }) {
   const provider = useWatch({ control, name: "provider" }) ?? null;
+  const roleText = useWatch({ control, name: "roleText" });
   const isAgent = provider !== null;
 
   const chooseRole = (role: (typeof AGENT_ROLE_PRESETS)[number]) => {
     setValue("roleName", role.name, { shouldDirty: true });
-    setValue("roleText", role.instructions, { shouldDirty: true });
+    setValue("roleText", roleText.trim() ? roleText : role.instructions, { shouldDirty: true });
   };
 
   if (!isAgent) {
@@ -86,10 +84,6 @@ export function RoleTab({
             <FormControl>
               <Textarea
                 {...field}
-                onChange={(event) => {
-                  field.onChange(event);
-                  setValue("roleName", "", { shouldDirty: true });
-                }}
                 placeholder="Review pull requests only — never edit production code. Flag correctness, security and edge-case risks, and cite file paths."
                 className="h-[100px] resize-none"
               />
@@ -101,19 +95,6 @@ export function RoleTab({
           </FormItem>
         )}
       />
-
-      <div className="flex justify-center">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-[34px] text-muted-foreground"
-          onClick={() => toast.info("Role discovery arrives with workspace roles.")}
-        >
-          <Sparkles />
-          Discover roles in workspace
-        </Button>
-      </div>
     </>
   );
 }

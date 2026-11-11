@@ -30,6 +30,13 @@ impl TerminalManager {
     ) -> AppResult<SessionInfo> {
         let (cwd, cols, rows) = spec.validated()?;
         let (program, args) = resolve_launch(spec)?;
+        let cwd = match spec.kind {
+            SessionKind::Agent => match spec.role.as_ref() {
+                Some(role) => crate::terminal::role::prepare(&cwd, role, spec.provider.as_deref())?,
+                None => cwd,
+            },
+            SessionKind::Shell => cwd,
+        };
 
         let pair = native_pty_system()
             .openpty(PtySize {
@@ -348,6 +355,7 @@ mod tests {
             kind: SessionKind::Shell,
             provider: None,
             config: None,
+            role: None,
             cwd: Some(std::env::temp_dir().to_string_lossy().to_string()),
             node_id: None,
             cols: 80,
@@ -377,6 +385,7 @@ mod tests {
                 kind: SessionKind::Agent,
                 provider,
                 config: None,
+                role: None,
                 cwd: None,
                 node_id: None,
                 cols: 80,
@@ -395,6 +404,7 @@ mod tests {
                 model: Some("--dangerous".into()),
                 agent: None,
             }),
+            role: None,
             cwd: None,
             node_id: None,
             cols: 80,
