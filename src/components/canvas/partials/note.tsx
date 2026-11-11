@@ -3,7 +3,8 @@ import { FlowNode } from "@/types/canvas";
 import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { cn } from "cn";
 import { StickyNote } from "lucide-react";
-import { useState } from "react";
+
+import { MarkdownEditor } from "@/components/markdown-editor";
 
 import { NodeTitle } from "./node-title";
 
@@ -11,7 +12,6 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
   const { updateNodeData } = useReactFlow();
   const content = data.content ?? data.text ?? "";
   const color = (data.color as string) ?? "slate";
-  const [editing, setEditing] = useState(content.length === 0);
 
   return (
     <>
@@ -44,24 +44,12 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
             ))}
           </div>
         </div>
-        {editing ? (
-          <textarea
-            className="nodrag nowheel min-h-0 flex-1 resize-none bg-transparent p-3 text-sm outline-none"
-            placeholder="Write a note..."
-            value={content}
-            autoFocus
-            onChange={(event) =>
-              updateNodeData(id, { content: event.target.value, text: event.target.value })
-            }
-          />
-        ) : (
-          <div
-            className="nodrag nowheel min-h-0 flex-1 overflow-auto p-3 text-sm whitespace-pre-wrap"
-            onDoubleClick={() => setEditing(true)}
-          >
-            {content || <span className="text-muted-foreground">Empty note.</span>}
-          </div>
-        )}
+        <MarkdownEditor
+          value={content}
+          autoFocus={content.length === 0}
+          className="nodrag nowheel"
+          onChange={(value) => updateNodeData(id, { content: value, text: value })}
+        />
       </div>
     </>
   );

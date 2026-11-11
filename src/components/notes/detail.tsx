@@ -1,15 +1,19 @@
 import { ArrowLeft, StickyNote } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { cn } from "cn";
 
+import { MarkdownEditor } from "@/components/markdown-editor";
 import { useCanvas } from "@/hooks/use-canvas";
+import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { getNote, noteColorClass, noteTitle } from "@/lib/notes";
+import { type CanvasNote, getNote, noteColorClass, noteTitle } from "@/lib/notes";
+import type { CanvasSnapshot } from "@/types/canvas";
 
 export function NoteDetailPage() {
   const { noteId } = useParams();
   const { workspace } = useWorkspaceOutlet();
-  const { snapshot, loading } = useCanvas(workspace.id);
+  const { snapshot, loading, save } = useCanvas(workspace.id);
   const note = noteId ? getNote(snapshot, noteId) : null;
 
   if (loading) return null;
@@ -31,7 +35,43 @@ export function NoteDetailPage() {
     );
   }
 
-  const content = note.data.content ?? note.data.text ?? "";
+  return <NoteDetailContent key={note.id} note={note} snapshot={snapshot} save={save} />;
+}
+
+function NoteDetailContent({
+  note,
+  snapshot,
+  save,
+}: {
+  note: CanvasNote;
+  snapshot: CanvasSnapshot;
+  save: (snapshot: CanvasSnapshot) => Promise<void>;
+}) {
+  const [content, setContent] = useState(note.data.content ?? note.data.text ?? "");
+  const snapshotRef = useRef(snapshot);
+
+  useEffect(() => {
+    snapshotRef.current = snapshot;
+  }, [snapshot]);
+
+  const saveContent = useCallback(
+    (value: string) => {
+      const current = snapshotRef.current;
+      if (!current.nodes.some((node) => node.id === note.id)) return;
+      const next: CanvasSnapshot = {
+        ...current,
+        nodes: current.nodes.map((node) =>
+          node.id === note.id
+            ? { ...node, data: { ...node.data, content: value, text: value } }
+            : node,
+        ),
+      };
+      void save(next);
+    },
+    [note.id, save],
+  );
+
+  const persistContent = useDebouncedCallback((value: unknown) => saveContent(String(value)), 400);
 
   return (
     <div className="h-full w-full overflow-auto">
@@ -47,8 +87,16 @@ export function NoteDetailPage() {
           <span className={cn("size-2.5 shrink-0 rounded-full", noteColorClass(note.data.color))} />
           <h1 className="text-lg font-semibold">{noteTitle(note)}</h1>
         </div>
-        <div className="rounded-lg border bg-card p-4 text-sm whitespace-pre-wrap">
-          {content || <span className="text-muted-foreground">Empty note.</span>}
+        <div className="h-[60vh] min-h-80 overflow-hidden rounded-lg border bg-card">
+          <MarkdownEditor
+            value={content}
+            onChange={(value) => {
+              setContent(value);
+              persistContent(value);
+            }}
+            onBlur={saveContent}
+            className="h-full"
+          />
         </div>
         <Link to="/canvas" className="text-xs text-muted-foreground hover:text-foreground">
           Open on canvas →

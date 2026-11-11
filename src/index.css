@@ -134,3 +134,113 @@
     height: 100%;
   }
 }
+
+/* Markdown notes use a single CodeMirror surface with inline live preview. */
+.markdown-editor {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.markdown-editor .cm-editor {
+  min-width: 0;
+  flex: 1;
+}
+
+.markdown-editor .cm-scroller {
+  overflow: auto;
+}
+
+.markdown-editor .cm-content {
+  font-size: 0.875rem;
+  word-break: break-word;
+}
+
+.markdown-editor .cm-line.cm-md-h1 {
+  padding-top: 0.35em;
+  font-size: 1.35em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.markdown-editor .cm-line.cm-md-h2 {
+  padding-top: 0.3em;
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.markdown-editor .cm-line.cm-md-h3 {
+  padding-top: 0.25em;
+  font-size: 1.08em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.markdown-editor .cm-line.cm-md-h4,
+.markdown-editor .cm-line.cm-md-h5,
+.markdown-editor .cm-line.cm-md-h6 {
+  font-weight: 600;
+}
+
+.markdown-editor .cm-md-strong {
+  font-weight: 600;
+}
+
+.markdown-editor .cm-md-em {
+  font-style: italic;
+}
+
+.markdown-editor .cm-md-strike {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.markdown-editor .cm-md-code-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.markdown-editor .cm-md-inline-code {
+  border-radius: 0.25rem;
+  background-color: var(--muted);
+  padding: 0.05em 0.25em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.markdown-editor .cm-md-code-block {
+  background-color: color-mix(in oklab, var(--muted) 65%, transparent);
+}
+
+.markdown-editor .cm-line.cm-md-code-block {
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.markdown-editor .cm-line.cm-md-quote {
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.markdown-editor .cm-md-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.markdown-editor .cm-md-list-mark {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.markdown-editor .cm-md-marker {
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+
+.markdown-editor .cm-placeholder {
+  color: var(--muted-foreground);
+}
