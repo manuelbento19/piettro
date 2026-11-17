@@ -3,6 +3,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use piettro_control::protocol::{
+    ENV_CAPABILITIES, ENV_CLI, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN, capability_brief,
+};
 use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use uuid::Uuid;
 
@@ -15,11 +18,23 @@ use crate::terminal::{SessionInfo, SessionKind, TerminalSpec};
 #[derive(Clone, Default)]
 pub struct TerminalManager {
     sessions: Arc<Mutex<HashMap<String, Arc<TerminalSession>>>>,
+    env: Arc<Mutex<HashMap<String, String>>>,
 }
 
 impl TerminalManager {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Set the environment shared by every session started from now on.
+    pub fn set_control_env(&self, endpoint: &str, token: &str, cli: &Path) {
+        let Ok(mut env) = self.env.lock() else {
+            return;
+        };
+        env.insert(ENV_ENDPOINT.into(), endpoint.into());
+        env.insert(ENV_TOKEN.into(), token.into());
+        env.insert(ENV_CLI.into(), cli.to_string_lossy().into_owned());
+        env.insert(ENV_CAPABILITIES.into(), capability_brief());
     }
 
     /// Spawn a new PTY session and begin streaming its output to `sink`.
@@ -47,6 +62,8 @@ impl TerminalManager {
             })
             .map_err(spawn_err)?;
 
+        let id = Uuid::new_v4().to_string();
+
         let mut command = CommandBuilder::new(&program);
         command.cwd(&cwd);
         if let Some(home) = home_dir() {
@@ -57,11 +74,15 @@ impl TerminalManager {
             let base = std::env::var("PATH").unwrap_or_default();
             command.env("PATH", crate::agents::known_paths::augment(&base));
         }
+        let shared_env = self.env.lock().map_err(spawn_err)?;
+        for (key, value) in shared_env.iter() {
+            command.env(key, value);
+        }
+        drop(shared_env);
+        command.env(ENV_SESSION, &id);
         for arg in &args {
             command.arg(arg);
         }
-
-        let id = Uuid::new_v4().to_string();
 
         let child = pair.slave.spawn_command(command).map_err(spawn_err)?;
 
@@ -175,6 +196,17 @@ impl TerminalManager {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// Return the live session attached to a canvas node, if any.
+    pub fn find_by_node(&self, node_id: &str) -> Option<SessionInfo> {
+        self.sessions.lock().ok().and_then(|sessions| {
+            sessions
+                .values()
+                .filter(|session| session.info.node_id.as_deref() == Some(node_id))
+                .min_by_key(|session| session.info.id.clone())
+                .map(|session| session.info.clone())
+        })
     }
 
     /// Terminate every session, including descendants, on application exit.
@@ -450,6 +482,27 @@ mod tests {
         let manager = TerminalManager::new();
         let error = manager.write("does-not-exist", b"x").unwrap_err();
         assert_eq!(error.code(), "session_not_found");
+    }
+
+    #[test]
+    fn finds_a_session_by_canvas_node() {
+        let manager = TerminalManager::new();
+        let collector = Arc::new(Collector::default());
+        let mut spec = shell_spec();
+        spec.node_id = Some("node-1".into());
+
+        let info = manager
+            .start(&spec, collector.clone())
+            .expect("session should start");
+
+        assert_eq!(manager.find_by_node("node-1").unwrap().id, info.id);
+        assert!(manager.find_by_node("node-2").is_none());
+
+        manager.kill(&info.id).expect("kill should succeed");
+        assert!(wait_until(
+            || manager.find_by_node("node-1").is_none(),
+            Duration::from_secs(5)
+        ));
     }
 
     #[test]

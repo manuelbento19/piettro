@@ -1,8 +1,10 @@
 mod agents;
 mod app;
 mod commands;
+mod control;
 mod domain;
 mod errors;
+mod logging;
 mod persistence;
 mod repositories;
 mod terminal;
@@ -18,9 +20,19 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            if let Err(error) = logging::init(&data_dir) {
+                eprintln!("piettro: could not initialize logging: {error}");
+            }
             let db_path = data_dir.join("piettro.db");
             let db = persistence::Db::open(&db_path)?;
-            app.manage(app::AppState::new(db));
+            let state = app::AppState::new(db);
+            let control = control::AppControl::start(
+                &data_dir,
+                Some(app.handle().clone()),
+                state.terminals.clone(),
+            );
+            app.manage(state);
+            app.manage(control);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -45,6 +57,8 @@ pub fn run() {
             commands::terminal::terminal_resize,
             commands::terminal::terminal_kill,
             commands::terminal::terminal_list,
+            commands::control::control_respond,
+            commands::control::control_set_active_workspace,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Piettro")
@@ -52,6 +66,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 let state = app_handle.state::<app::AppState>();
                 state.terminals.shutdown_all();
+                app_handle.state::<control::AppControl>().shutdown();
             }
         });
 }
