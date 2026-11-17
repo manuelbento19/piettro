@@ -1,0 +1,13 @@
+[package]
+name = "piettro-cli"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[[bin]]
+name = "piettro"
+path = "src/main.rs"
+
+[dependencies]
+piettro-control = { path = "../piettro-control" }
+serde_json = "1"
