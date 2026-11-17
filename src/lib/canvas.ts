@@ -1,6 +1,34 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
-import { CanvasNodeData, CanvasNodeKind, FlowNode, type CanvasSnapshot } from "@/types/canvas";
+import {
+  CanvasEdge,
+  CanvasNodeData,
+  CanvasNodeKind,
+  FlowNode,
+  type CanvasSnapshot,
+} from "@/types/canvas";
 import { Edge, Node } from "@xyflow/react";
+
+export function toFlowEdge(edge: CanvasEdge): Edge {
+  return {
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    sourceHandle: edge.sourceHandle ?? undefined,
+    targetHandle: edge.targetHandle ?? undefined,
+    selected: edge.selected,
+  };
+}
+
+export function toCanvasEdge(edge: Edge): CanvasEdge {
+  return {
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    sourceHandle: edge.sourceHandle ?? null,
+    targetHandle: edge.targetHandle ?? null,
+    selected: edge.selected,
+  };
+}
 
 export function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
   return {
@@ -10,17 +38,22 @@ export function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
     data: node.data,
     width: node.width ?? DEFAULT_SIZES[node.type].width,
     height: node.height ?? DEFAULT_SIZES[node.type].height,
+    selected: node.selected,
   };
 }
 
 export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
+  const data = { ...(node.data as CanvasNodeData) };
+  delete data.autoStart;
+
   return {
     id: node.id,
     type: node.type as CanvasNodeKind,
     position: node.position,
-    data: node.data as CanvasNodeData,
+    data,
     width: node.width ?? node.measured?.width,
     height: node.height ?? node.measured?.height,
+    selected: node.selected,
   };
 }
 

@@ -1,6 +1,7 @@
 import { CircleAlert, Hexagon, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { Outlet } from "react-router-dom";
 
+import { ControlBridge } from "@/components/layouts/control-bridge";
 import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -15,6 +16,7 @@ export function AppShell() {
 
   return (
     <SidebarProvider>
+      <ControlBridge workspaceId={activeId} />
       <AppSidebar />
       <SidebarInset>
         <ShellHeader workspace={activeWorkspace} />

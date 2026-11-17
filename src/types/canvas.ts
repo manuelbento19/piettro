@@ -13,8 +13,11 @@ export interface CanvasNodeData extends Record<string, unknown> {
   color?: string;
   provider?: string | null;
   presetId?: string;
+  model?: string;
+  agent?: string;
   roleName?: string;
   roleText?: string;
+  autoStart?: boolean;
   icon?: WorkspaceIcon;
   accent?: WorkspaceColor;
   theme?: TerminalTheme;
@@ -27,6 +30,7 @@ export interface CanvasEdge {
   target: string;
   sourceHandle?: string | null;
   targetHandle?: string | null;
+  selected?: boolean;
 }
 
 export interface CanvasSnapshot {
@@ -37,6 +41,7 @@ export interface CanvasSnapshot {
     data: CanvasNodeData;
     width?: number;
     height?: number;
+    selected?: boolean;
   }>;
   edges: CanvasEdge[];
 }

@@ -44,9 +44,14 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const sessionKind: SessionKind = isAgent ? "agent" : "shell";
   const provider = data.provider ?? undefined;
   const preset = state.presets.find((candidate) => candidate.id === data.presetId);
+  const inlineConfig = useMemo(
+    () =>
+      provider && (data.model || data.agent) ? { model: data.model, agent: data.agent } : undefined,
+    [data.agent, data.model, provider],
+  );
   const config =
-    preset && provider && presetAppliesTo(preset, provider) ? preset.config : undefined;
-  const [active, setActive] = useState(!isAgent);
+    preset && provider && presetAppliesTo(preset, provider) ? preset.config : inlineConfig;
+  const [active, setActive] = useState(!isAgent || data.autoStart === true);
   const [status, setStatus] = useState<Status>(isAgent ? "idle" : "starting");
   const [failure, setFailure] = useState<string | null>(null);
   const [launchRole, setLaunchRole] = useState<RoleSpec | undefined>(() =>
@@ -67,6 +72,19 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   useEffect(() => {
     paletteRef.current = palette;
   }, [palette]);
+
+  useEffect(() => {
+    if (!data.autoStart) return;
+    updateNodeData(
+      id,
+      (node) => {
+        const next = { ...node.data };
+        delete next.autoStart;
+        return next;
+      },
+      { replace: true },
+    );
+  }, [data.autoStart, id, updateNodeData]);
 
   useEffect(() => {
     if (appTheme !== "system") return;

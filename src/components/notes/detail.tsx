@@ -1,5 +1,5 @@
 import { ArrowLeft, StickyNote } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { cn } from "cn";
 
@@ -13,7 +13,7 @@ import type { CanvasSnapshot } from "@/types/canvas";
 export function NoteDetailPage() {
   const { noteId } = useParams();
   const { workspace } = useWorkspaceOutlet();
-  const { snapshot, loading, save } = useCanvas(workspace.id);
+  const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
   const note = noteId ? getNote(snapshot, noteId) : null;
 
   if (loading) return null;
@@ -35,40 +35,33 @@ export function NoteDetailPage() {
     );
   }
 
-  return <NoteDetailContent key={note.id} note={note} snapshot={snapshot} save={save} />;
+  return <NoteDetailContent key={note.id} note={note} updateSnapshot={updateSnapshot} />;
 }
 
 function NoteDetailContent({
   note,
-  snapshot,
-  save,
+  updateSnapshot,
 }: {
   note: CanvasNote;
-  snapshot: CanvasSnapshot;
-  save: (snapshot: CanvasSnapshot) => Promise<void>;
+  updateSnapshot: (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
 }) {
   const [content, setContent] = useState(note.data.content ?? note.data.text ?? "");
-  const snapshotRef = useRef(snapshot);
-
-  useEffect(() => {
-    snapshotRef.current = snapshot;
-  }, [snapshot]);
 
   const saveContent = useCallback(
     (value: string) => {
-      const current = snapshotRef.current;
-      if (!current.nodes.some((node) => node.id === note.id)) return;
-      const next: CanvasSnapshot = {
-        ...current,
-        nodes: current.nodes.map((node) =>
-          node.id === note.id
-            ? { ...node, data: { ...node.data, content: value, text: value } }
-            : node,
-        ),
-      };
-      void save(next);
+      updateSnapshot((current) => {
+        if (!current.nodes.some((node) => node.id === note.id)) return current;
+        return {
+          ...current,
+          nodes: current.nodes.map((node) =>
+            node.id === note.id
+              ? { ...node, data: { ...node.data, content: value, text: value } }
+              : node,
+          ),
+        };
+      });
     },
-    [note.id, save],
+    [note.id, updateSnapshot],
   );
 
   const persistContent = useDebouncedCallback((value: unknown) => saveContent(String(value)), 400);

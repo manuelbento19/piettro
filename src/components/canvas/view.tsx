@@ -6,16 +6,18 @@ import {
   ReactFlow,
   ReactFlowProvider,
   addEdge,
-  useEdgesState,
-  useNodesState,
+  applyEdgeChanges,
+  applyNodeChanges,
   useReactFlow,
   type Connection,
   type Edge,
+  type EdgeChange,
+  type NodeChange,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
@@ -30,7 +32,14 @@ import { DEFAULT_SIZES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { CanvasRole, nextGridPosition, toCanvasNode, toFlowNode } from "@/lib/canvas";
+import {
+  CanvasRole,
+  nextGridPosition,
+  toCanvasEdge,
+  toCanvasNode,
+  toFlowEdge,
+  toFlowNode,
+} from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import { terminalService } from "@/services/terminal";
 import { workspaceService } from "@/services/workspace";
@@ -64,7 +73,7 @@ const nodeTypes = {
 };
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
-  const { snapshot, loading, save } = useCanvas(workspace.id);
+  const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
   const [reapedId, setReapedId] = useState<string | null>(null);
   const ready = reapedId === workspace.id;
 
@@ -88,30 +97,22 @@ function CanvasInner({ workspace }: { workspace: Workspace }) {
 
   return (
     <WorkspacePathContext.Provider value={workspace.projectPath}>
-      <CanvasBoard workspace={workspace} initial={snapshot} onSave={save} />
+      <CanvasBoard workspace={workspace} snapshot={snapshot} updateSnapshot={updateSnapshot} />
     </WorkspacePathContext.Provider>
   );
 }
 
 function CanvasBoard({
   workspace,
-  initial,
-  onSave,
+  snapshot,
+  updateSnapshot,
 }: {
   workspace: Workspace;
-  initial: CanvasSnapshot;
-  onSave: (snapshot: CanvasSnapshot) => void;
+  snapshot: CanvasSnapshot;
+  updateSnapshot: (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
 }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes.map(toFlowNode));
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
-    initial.edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      sourceHandle: edge.sourceHandle ?? undefined,
-      targetHandle: edge.targetHandle ?? undefined,
-    })),
-  );
+  const nodes = useMemo(() => snapshot.nodes.map(toFlowNode), [snapshot.nodes]);
+  const edges = useMemo(() => snapshot.edges.map(toFlowEdge), [snapshot.edges]);
   const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedNode = useRef(false);
@@ -121,7 +122,40 @@ function CanvasBoard({
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
   } | null>(null);
-  const hydrated = useRef(false);
+
+  const updateNodes = useCallback(
+    (update: (nodes: FlowNode[]) => FlowNode[]) => {
+      updateSnapshot((current) => ({
+        ...current,
+        nodes: update(current.nodes.map(toFlowNode)).map(toCanvasNode),
+      }));
+    },
+    [updateSnapshot],
+  );
+
+  const updateEdges = useCallback(
+    (update: (edges: Edge[]) => Edge[]) => {
+      updateSnapshot((current) => ({
+        ...current,
+        edges: update(current.edges.map(toFlowEdge)).map(toCanvasEdge),
+      }));
+    },
+    [updateSnapshot],
+  );
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<FlowNode>[]) => {
+      updateNodes((current) => applyNodeChanges(changes, current));
+    },
+    [updateNodes],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange<Edge>[]) => {
+      updateEdges((current) => applyEdgeChanges(changes, current));
+    },
+    [updateEdges],
+  );
 
   useEffect(() => {
     void setViewport(
@@ -143,29 +177,15 @@ function CanvasBoard({
 
     const node = getNodes().find((candidate) => candidate.id === nodeId);
     if (node) {
-      setNodes((nds) => nds.map((item) => ({ ...item, selected: item.id === nodeId })));
-      setEdges((eds) => eds.map((edge) => ({ ...edge, selected: false })));
+      updateNodes((current) => current.map((item) => ({ ...item, selected: item.id === nodeId })));
+      updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
       void fitView({ nodes: [{ id: nodeId }], duration: 300, padding: 0.5 });
     }
 
     const next = new URLSearchParams(searchParams);
     next.delete("node");
     setSearchParams(next, { replace: true });
-  }, [fitView, getNodes, searchParams, setEdges, setNodes, setSearchParams]);
-
-  const persistSnapshot = useDebouncedCallback(() => {
-    const snapshot: CanvasSnapshot = {
-      nodes: getNodes().map(toCanvasNode),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        sourceHandle: edge.sourceHandle ?? null,
-        targetHandle: edge.targetHandle ?? null,
-      })),
-    };
-    void onSave(snapshot);
-  }, 400);
+  }, [fitView, getNodes, searchParams, setSearchParams, updateEdges, updateNodes]);
 
   const persistViewport = useDebouncedCallback(() => {
     const viewport = getViewport();
@@ -177,19 +197,13 @@ function CanvasBoard({
     });
   }, 400);
 
-  useEffect(() => {
-    if (!hydrated.current) {
-      hydrated.current = true;
-      return;
-    }
-    persistSnapshot();
-  }, [nodes, edges, persistSnapshot]);
-
-  const onConnect = (connection: Connection) => {
-    const flowNodes = getNodes();
-    if (!CanvasRole.canConnect(connection, flowNodes, edges)) return;
-    setEdges((eds) => addEdge({ ...connection, id: generateRandomId() }, eds));
-  };
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      if (!CanvasRole.canConnect(connection, getNodes(), edges)) return;
+      updateEdges((current) => addEdge({ ...connection, id: generateRandomId() }, current));
+    },
+    [edges, getNodes, updateEdges],
+  );
 
   const add = (kind: CanvasNodeKind, at?: { x: number; y: number }, data?: CanvasNodeData) => {
     const flowNodes = getNodes();
@@ -208,7 +222,7 @@ function CanvasBoard({
       width: DEFAULT_SIZES[kind].width,
       height: DEFAULT_SIZES[kind].height,
     };
-    setNodes((nds) => [...nds, node]);
+    updateNodes((current) => [...current, node]);
   };
 
   const openCreate = (kind: "terminal" | "agent" | "note") => {
@@ -226,12 +240,12 @@ function CanvasBoard({
       position: { x: node.position.x + 40, y: node.position.y + 40 },
       selected: false,
     };
-    setNodes((nds) => [...nds, dup]);
+    updateNodes((current) => [...current, dup]);
   };
 
   const remove = (id: string) => {
-    setNodes((nds) => nds.filter((n) => n.id !== id));
-    setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
+    updateNodes((current) => current.filter((n) => n.id !== id));
+    updateEdges((current) => current.filter((e) => e.source !== id && e.target !== id));
   };
 
   const isTyping = () => {
@@ -257,7 +271,7 @@ function CanvasBoard({
         selected: false,
         type: node.type as CanvasNodeKind,
       }));
-      setNodes((nds) => [...nds, ...clones]);
+      updateNodes((current) => [...current, ...clones]);
     },
     true,
   );
@@ -270,8 +284,8 @@ function CanvasBoard({
         setArmedKind(null);
         return;
       }
-      setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
-      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+      updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
+      updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
     },
     true,
   );
@@ -307,8 +321,8 @@ function CanvasBoard({
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
-              setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
-              setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+              updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
+              updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
             }}
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
@@ -333,8 +347,8 @@ function CanvasBoard({
                 variant="ghost"
                 onClick={() => {
                   setArmedKind(null);
-                  setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
-                  setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+                  updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
+                  updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
                 }}
               >
                 <MousePointer2 /> Select

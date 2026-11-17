@@ -1,5 +1,5 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
-import { nextGridPosition, toCanvasNode, toFlowNode } from "@/lib/canvas";
+import { nextGridPosition, toCanvasEdge, toCanvasNode, toFlowEdge, toFlowNode } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import type { FlowNode } from "@/types/canvas";
 import { describe, expect, it } from "vitest";
@@ -42,6 +42,36 @@ describe("canvas mapping", () => {
     });
     expect(fallback.width).toBe(DEFAULT_SIZES.note.width);
     expect(fallback.height).toBe(DEFAULT_SIZES.note.height);
+  });
+
+  it("keeps transient selection flags while mapping", () => {
+    const flow = toFlowNode({
+      id: "n-1",
+      type: "note",
+      position: { x: 0, y: 0 },
+      data: {},
+      selected: true,
+    });
+    expect(flow.selected).toBe(true);
+    expect(toCanvasNode(flow).selected).toBe(true);
+  });
+
+  it("maps edges both ways without losing handles", () => {
+    const flow = toFlowEdge({
+      id: "e-1",
+      source: "n-1",
+      target: "n-2",
+      sourceHandle: "out",
+      targetHandle: null,
+    });
+    expect(flow).toMatchObject({ source: "n-1", target: "n-2", sourceHandle: "out" });
+    expect(toCanvasEdge(flow)).toEqual({
+      id: "e-1",
+      source: "n-1",
+      target: "n-2",
+      sourceHandle: "out",
+      targetHandle: null,
+    });
   });
 
   it("persists explicit sizes and measured fallbacks", () => {

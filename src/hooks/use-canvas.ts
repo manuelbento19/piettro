@@ -1,31 +1,62 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { errorMessage } from "@/lib/ipc";
 import { canvasService } from "@/services/canvas";
-import { getSnapshot, useCanvasStore } from "@/stores/canvas";
+import { getSnapshot, updateSnapshotInState, useCanvasStore, withSnapshot } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 
-export function useCanvas(workspaceId: string) {
+interface Baseline {
+  workspaceId: string;
+  snapshot: CanvasSnapshot;
+}
+
+const loads = new Map<string, Promise<CanvasSnapshot>>();
+
+function loadCanvas(workspaceId: string): Promise<CanvasSnapshot> {
+  let pending = loads.get(workspaceId);
+  if (!pending) {
+    pending = canvasService.load(workspaceId).finally(() => {
+      loads.delete(workspaceId);
+    });
+    loads.set(workspaceId, pending);
+  }
+  return pending;
+}
+
+export function useCanvas(workspaceId: string, options: { persist?: boolean } = {}) {
+  const persistEnabled = options.persist ?? true;
   const { state, setState } = useCanvasStore();
   const setStateRef = useRef(setState);
+  const snapshot = getSnapshot(state, workspaceId);
+  const snapshotRef = useRef(snapshot);
+  const baselineRef = useRef<Baseline | null>(null);
+  const hasSnapshot = Boolean(state?.snapshots[workspaceId]);
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  const loading = loadedId !== workspaceId;
+  const loading = !hasSnapshot && loadedId !== workspaceId;
 
   useEffect(() => {
     setStateRef.current = setState;
   }, [setState]);
 
   useEffect(() => {
+    snapshotRef.current = snapshot;
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (hasSnapshot) {
+      baselineRef.current = { workspaceId, snapshot: snapshotRef.current };
+      return;
+    }
+
     let cancelled = false;
 
     void (async () => {
       try {
-        const snapshot = await canvasService.load(workspaceId);
+        const loaded = await loadCanvas(workspaceId);
         if (cancelled) return;
-        setStateRef.current((prev) => ({
-          ...(prev ?? { snapshots: {} }),
-          snapshots: { ...(prev?.snapshots ?? {}), [workspaceId]: snapshot },
-        }));
+        baselineRef.current = { workspaceId, snapshot: loaded };
+        setStateRef.current((prev) => withSnapshot(prev, workspaceId, loaded));
       } catch (error) {
         if (!cancelled) console.error(errorMessage(error));
       } finally {
@@ -36,22 +67,54 @@ export function useCanvas(workspaceId: string) {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [hasSnapshot, workspaceId]);
 
-  const save = useCallback(
-    async (snapshot: CanvasSnapshot) => {
-      try {
-        await canvasService.save(workspaceId, snapshot);
-        setStateRef.current((prev) => ({
-          ...(prev ?? { snapshots: {} }),
-          snapshots: { ...(prev?.snapshots ?? {}), [workspaceId]: snapshot },
-        }));
-      } catch (error) {
+  const persistSnapshot = useCallback(() => {
+    if (!persistEnabled) return;
+
+    const current = snapshotRef.current;
+    const baseline = baselineRef.current;
+    if (baseline?.workspaceId === workspaceId && baseline.snapshot === current) return;
+
+    void canvasService
+      .save(workspaceId, current)
+      .then(() => {
+        if (snapshotRef.current === current) {
+          baselineRef.current = { workspaceId, snapshot: current };
+        }
+      })
+      .catch((error) => {
         console.error(errorMessage(error));
-      }
+      });
+  }, [persistEnabled, workspaceId]);
+
+  const scheduleSave = useDebouncedCallback(persistSnapshot, 400);
+
+  useEffect(() => {
+    if (!persistEnabled || loading) return;
+
+    const baseline = baselineRef.current;
+    if (!baseline || baseline.workspaceId !== workspaceId) {
+      baselineRef.current = { workspaceId, snapshot };
+      return;
+    }
+    if (baseline.snapshot === snapshot) return;
+    scheduleSave();
+  }, [loading, persistEnabled, scheduleSave, snapshot, workspaceId]);
+
+  useEffect(() => {
+    if (!persistEnabled) return;
+    return () => {
+      persistSnapshot();
+    };
+  }, [persistEnabled, persistSnapshot]);
+
+  const updateSnapshot = useCallback(
+    (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => {
+      setStateRef.current((prev) => updateSnapshotInState(prev, workspaceId, update));
     },
     [workspaceId],
   );
 
-  return { snapshot: getSnapshot(state, workspaceId), loading, save };
+  return { snapshot, loading, updateSnapshot };
 }
