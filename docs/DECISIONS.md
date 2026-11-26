@@ -59,7 +59,8 @@ external binary do Tauri.
 
 ### Consequências
 
-- releases ainda precisam de definir como o CLI será distribuído;
+- releases distribuem o CLI ao lado do binário da app, sem `externalBin`;
+- `PIETTRO_CLI` pode sobrepor o caminho encontrado ao lado da app;
 - o CLI é compilado como membro do workspace antes de dev/build;
 - o `PIETTRO_CLI` aponta para o executável de desenvolvimento;
 - a compatibilidade CLI/protocolo continua a exigir versionamento conjunto.

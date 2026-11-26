@@ -4,6 +4,7 @@
 > **Atualizado:** 2026-11-26
 > **Implementado:** F0, F1 e F2
 > **Adiado:** F3-F6
+> **Smoke:** canal validado headless; validação visual pendente
 
 ## Objetivo
 
@@ -150,6 +151,9 @@ Códigos de erro do MVP: `bad_request`, `payload_too_large`, `unauthorized`,
 O frontend não recebe o token. O workspace id é mostrado na UI para que o
 utilizador ou o agente saiba qual valor passar ao CLI.
 
+Em release, o CLI é distribuído ao lado do binário da aplicação. A variável
+`PIETTRO_CLI` pode sobrepor esse caminho sem exigir `externalBin`.
+
 ## Segurança
 
 - socket criado com permissão `0600`;
@@ -174,8 +178,9 @@ utilizador ou o agente saiba qual valor passar ao CLI.
 - [x] Remoção do reap ao abrir o canvas.
 - [x] Remoção de connect/disconnect, mensagens, notas e capabilities.
 - [x] Remoção de opener, sidecar e matriz multiplataforma de CI.
-- [ ] Smoke test manual com dois agentes no mesmo workspace.
-- [ ] QA de packaging e instalação sem external binary.
+- [x] Smoke headless do canal com duas sessões PTY e workspace explícito.
+- [ ] Smoke manual com dois agentes no mesmo workspace.
+- [x] QA de release sem external binary, com CLI ao lado do binário da app.
 
 ## Fase posterior
 
