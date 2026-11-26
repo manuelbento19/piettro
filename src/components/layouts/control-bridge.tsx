@@ -2,10 +2,12 @@ import { useEffect, useRef } from "react";
 
 import { useCanvas } from "@/hooks/use-canvas";
 import { IPC_ERROR_CODES, errorMessage } from "@/lib/ipc";
-import { createControlNode } from "@/lib/control";
+import { createControlEdge, createControlNode } from "@/lib/control";
 import {
   controlService,
+  type ControlCreateEdgeRequest,
   type ControlCreateTerminalRequest,
+  type ControlDeleteEdgeRequest,
   type ControlSnapshotRequest,
 } from "@/services/control";
 import { canvasService } from "@/services/canvas";
@@ -128,9 +130,81 @@ function ControlEvents({
       }
     };
 
+    const onCreateEdge = async ({
+      requestId,
+      workspaceId: requestedWorkspace,
+      params,
+    }: ControlCreateEdgeRequest) => {
+      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+      if (!currentWorkspace) return;
+      const update = updateRef.current;
+      if (!update) {
+        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
+        return;
+      }
+      if (loadingRef.current) {
+        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
+        return;
+      }
+
+      try {
+        const edge = createControlEdge(params, snapshotRef.current);
+        if (!edge) {
+          await respondError(requestId, IPC_ERROR_CODES.invalidInput, "invalid edge endpoints");
+          return;
+        }
+        const next = update((current) => ({ ...current, edges: [...current.edges, edge] }));
+        await canvasService.save(currentWorkspace, next);
+        await controlService.respond(requestId, {
+          result: { workspaceId: currentWorkspace, edge },
+        });
+      } catch (error) {
+        console.error(errorMessage(error));
+        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
+      }
+    };
+
+    const onDeleteEdge = async ({
+      requestId,
+      workspaceId: requestedWorkspace,
+      edgeId,
+    }: ControlDeleteEdgeRequest) => {
+      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+      if (!currentWorkspace) return;
+      const update = updateRef.current;
+      if (!update) {
+        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
+        return;
+      }
+      if (loadingRef.current) {
+        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
+        return;
+      }
+      if (!snapshotRef.current.edges.some((edge) => edge.id === edgeId)) {
+        await respondError(requestId, IPC_ERROR_CODES.invalidInput, "edge not found");
+        return;
+      }
+
+      try {
+        const next = update((current) => ({
+          ...current,
+          edges: current.edges.filter((edge) => edge.id !== edgeId),
+        }));
+        await canvasService.save(currentWorkspace, next);
+        await controlService.respond(requestId, {
+          result: { workspaceId: currentWorkspace, edgeId },
+        });
+      } catch (error) {
+        console.error(errorMessage(error));
+        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
+      }
+    };
+
     void Promise.all([
       controlService.onSnapshot(onSnapshot),
       controlService.onCreateTerminal((request) => void onCreateTerminal(request)),
+      controlService.onCreateEdge((request) => void onCreateEdge(request)),
+      controlService.onDeleteEdge((request) => void onDeleteEdge(request)),
     ])
       .then((stops) => {
         if (cancelled) stops.forEach((stop) => stop());

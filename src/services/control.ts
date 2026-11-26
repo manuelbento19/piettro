@@ -17,6 +17,23 @@ export interface ControlCreateTerminalRequest {
   };
 }
 
+export interface ControlCreateEdgeRequest {
+  requestId: string;
+  workspaceId: string;
+  params: {
+    source: string;
+    target: string;
+    sourceHandle?: string | null;
+    targetHandle?: string | null;
+  };
+}
+
+export interface ControlDeleteEdgeRequest {
+  requestId: string;
+  workspaceId: string;
+  edgeId: string;
+}
+
 export interface ControlErrorPayload {
   code: string;
   message: string;
@@ -43,6 +60,18 @@ export class ControlService {
 
   onCreateTerminal(handler: (request: ControlCreateTerminalRequest) => void): Promise<UnlistenFn> {
     return listen<ControlCreateTerminalRequest>("control:create-terminal", (event) =>
+      handler(event.payload),
+    );
+  }
+
+  onCreateEdge(handler: (request: ControlCreateEdgeRequest) => void): Promise<UnlistenFn> {
+    return listen<ControlCreateEdgeRequest>("control:create-edge", (event) =>
+      handler(event.payload),
+    );
+  }
+
+  onDeleteEdge(handler: (request: ControlDeleteEdgeRequest) => void): Promise<UnlistenFn> {
+    return listen<ControlDeleteEdgeRequest>("control:delete-edge", (event) =>
       handler(event.payload),
     );
   }

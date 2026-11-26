@@ -1,4 +1,12 @@
-import { Crosshair, MousePointer2, Plus, SquareTerminal, StickyNote } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Crosshair,
+  MousePointer2,
+  Plus,
+  SquareTerminal,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
 import {
   Background,
   Controls,
@@ -98,6 +106,7 @@ function CanvasBoard({
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
+  const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
   const [pending, setPending] = useState<{
     kind: "terminal" | "agent" | "note";
@@ -184,6 +193,45 @@ function CanvasBoard({
       updateEdges((current) => addEdge({ ...connection, id: generateRandomId() }, current));
     },
     [edges, getNodes, updateEdges],
+  );
+
+  const removeEdge = useCallback(
+    (edgeId: string) => {
+      updateEdges((current) => current.filter((edge) => edge.id !== edgeId));
+      setMenuEdgeId(null);
+    },
+    [updateEdges],
+  );
+
+  const reverseEdge = useCallback(
+    (edgeId: string) => {
+      updateEdges((current) => {
+        const target = current.find((edge) => edge.id === edgeId);
+        if (!target) return current;
+        const remaining = current.filter((edge) => edge.id !== edgeId);
+        if (
+          !CanvasRole.canConnect(
+            { source: target.target, target: target.source },
+            getNodes(),
+            remaining,
+          )
+        ) {
+          return current;
+        }
+        return [
+          ...remaining,
+          {
+            ...target,
+            source: target.target,
+            target: target.source,
+            sourceHandle: target.targetHandle,
+            targetHandle: target.sourceHandle,
+          },
+        ];
+      });
+      setMenuEdgeId(null);
+    },
+    [getNodes, updateEdges],
   );
 
   const add = (kind: CanvasNodeKind, at?: { x: number; y: number }, data?: CanvasNodeData) => {
@@ -302,12 +350,22 @@ function CanvasBoard({
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
+              setMenuEdgeId(null);
               updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
               updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
             }}
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
               setMenuNodeId(node.id);
+              setMenuEdgeId(null);
+            }}
+            onEdgeContextMenu={(event, edge) => {
+              event.preventDefault();
+              setMenuEdgeId(edge.id);
+              setMenuNodeId(null);
+              updateEdges((current) =>
+                current.map((item) => ({ ...item, selected: item.id === edge.id })),
+              );
             }}
             isValidConnection={(connection) => CanvasRole.canConnect(connection, getNodes(), edges)}
           >
@@ -347,7 +405,16 @@ function CanvasBoard({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
-        {menuNodeId ? (
+        {menuEdgeId ? (
+          <>
+            <ContextMenuItem onSelect={() => reverseEdge(menuEdgeId)}>
+              <ArrowLeftRight /> Reverse
+            </ContextMenuItem>
+            <ContextMenuItem variant="destructive" onSelect={() => removeEdge(menuEdgeId)}>
+              <Trash2 /> Delete edge
+            </ContextMenuItem>
+          </>
+        ) : menuNodeId ? (
           <>
             <ContextMenuItem onSelect={() => duplicate(menuNodeId)}>
               <Plus /> Duplicate

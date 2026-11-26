@@ -2,6 +2,7 @@ export const IPC_ERROR_CODES = {
   internal: "internal",
   noWorkspace: "no_workspace",
   sessionNotFound: "session_not_found",
+  invalidInput: "invalid_input",
   workspaceMismatch: "workspace_mismatch",
 } as const;
 

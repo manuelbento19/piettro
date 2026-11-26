@@ -21,20 +21,59 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@/lib/utils", () => ({ generateRandomId: () => "node-1" }));
 
 import { ControlBridge } from "@/components/layouts/control-bridge";
-import { createControlNode } from "@/lib/control";
+import { createControlEdge, createControlNode } from "@/lib/control";
+import { useCanvasStore } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 
 const empty: CanvasSnapshot = { nodes: [], edges: [] };
+const withNodes: CanvasSnapshot = {
+  nodes: [
+    { id: "a", type: "agent", position: { x: 0, y: 0 }, data: { title: "Agent" } },
+    { id: "b", type: "terminal", position: { x: 100, y: 0 }, data: { title: "Terminal" } },
+  ],
+  edges: [],
+};
 
-async function renderBridge() {
+async function renderBridge(snapshot: CanvasSnapshot = empty) {
+  const backend = {
+    nodes: snapshot.nodes.map((node, index) => ({
+      id: node.id,
+      kind: node.type,
+      title: null,
+      positionX: node.position.x,
+      positionY: node.position.y,
+      width: node.width ?? null,
+      height: node.height ?? null,
+      zIndex: index,
+      data: node.data,
+    })),
+    edges: snapshot.edges.map((edge) => ({
+      id: edge.id,
+      sourceId: edge.source,
+      targetId: edge.target,
+      sourceHandle: edge.sourceHandle ?? null,
+      targetHandle: edge.targetHandle ?? null,
+    })),
+  };
+  invokeMock.mockImplementation((command: string) => {
+    if (command === "canvas_load") return Promise.resolve(backend);
+    return Promise.resolve();
+  });
   render(createElement(ControlBridge, { workspaceId: "ws-1" }));
   await waitFor(() => expect(handlers.has("control:create-terminal")).toBe(true));
+  await waitFor(() => expect(handlers.has("control:create-edge")).toBe(true));
+  await waitFor(() => {
+    const loaded = useCanvasStore.getState()?.snapshots["ws-1"];
+    expect(loaded?.nodes.map((node) => node.id)).toEqual(snapshot.nodes.map((node) => node.id));
+    expect(loaded?.edges.map((edge) => edge.id)).toEqual(snapshot.edges.map((edge) => edge.id));
+  });
   await act(async () => {
     await Promise.resolve();
   });
 }
 
 beforeEach(() => {
+  useCanvasStore.setState({ snapshots: {} });
   invokeMock.mockReset();
   handlers.clear();
   invokeMock.mockImplementation((command: string) => {
@@ -71,6 +110,31 @@ describe("control canvas node", () => {
   it("accepts a custom terminal title", () => {
     const node = createControlNode({ name: " Logs " }, empty);
     expect(node.data.title).toBe("Logs");
+  });
+
+  it("creates an edge between connectable nodes", () => {
+    expect(
+      createControlEdge({ source: " a ", target: " b ", sourceHandle: " out " }, withNodes),
+    ).toEqual({
+      id: "node-1",
+      source: "a",
+      target: "b",
+      sourceHandle: "out",
+    });
+  });
+
+  it("rejects self loops, notes and duplicate edges", () => {
+    expect(createControlEdge({ source: "a", target: "a" }, withNodes)).toBeNull();
+    expect(createControlEdge({ source: "a", target: "note" }, withNodes)).toBeNull();
+    expect(
+      createControlEdge(
+        { source: "a", target: "b" },
+        {
+          ...withNodes,
+          edges: [{ id: "edge-1", source: "a", target: "b" }],
+        },
+      ),
+    ).toBeNull();
   });
 });
 
@@ -136,5 +200,65 @@ describe("control bridge", () => {
       }),
     );
     expect(invokeMock).not.toHaveBeenCalledWith("canvas_save", expect.anything());
+  });
+
+  it("persists created edges before answering the control client", async () => {
+    await renderBridge(withNodes);
+    const handler = handlers.get("control:create-edge");
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        payload: {
+          requestId: "req-edge",
+          workspaceId: "ws-1",
+          params: { source: "a", target: "b" },
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith(
+        "canvas_save",
+        expect.objectContaining({
+          workspaceId: "ws-1",
+          edges: [expect.objectContaining({ id: "node-1", sourceId: "a", targetId: "b" })],
+        }),
+      ),
+    );
+    expect(invokeMock).toHaveBeenCalledWith("control_respond", {
+      requestId: "req-edge",
+      result: {
+        workspaceId: "ws-1",
+        edge: { id: "node-1", source: "a", target: "b" },
+      },
+    });
+  });
+
+  it("persists deleted edges before answering the control client", async () => {
+    const snapshot: CanvasSnapshot = {
+      ...withNodes,
+      edges: [{ id: "edge-1", source: "a", target: "b" }],
+    };
+    await renderBridge(snapshot);
+    const handler = handlers.get("control:delete-edge");
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        payload: { requestId: "req-delete", workspaceId: "ws-1", edgeId: "edge-1" },
+      });
+    });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith(
+        "canvas_save",
+        expect.objectContaining({ workspaceId: "ws-1", edges: [] }),
+      ),
+    );
+    expect(invokeMock).toHaveBeenCalledWith("control_respond", {
+      requestId: "req-delete",
+      result: { workspaceId: "ws-1", edgeId: "edge-1" },
+    });
   });
 });
