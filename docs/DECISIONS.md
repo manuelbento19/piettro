@@ -69,7 +69,7 @@ external binary do Tauri.
 
 ## ADR-003 — Store compartilhada do canvas no frontend
 
-**Status:** Aceite
+**Status:** Aceite; F3 esclarece a cache derivada (ver ADR-006)
 
 ### Contexto
 
@@ -79,14 +79,16 @@ precisa da mesma visão que o utilizador vê.
 ### Decisão
 
 A store do frontend é a fonte única da verdade por workspace. SQLite persiste o
-mesmo estado. O backend não mantém uma cópia da topologia.
+mesmo estado. O backend pode manter apenas uma cache derivada da topologia,
+reconstruída a partir de snapshots; essa cache nunca autoriza mutações.
 
 ### Justificação
 
 - evita divergência entre UI e SQLite;
 - uma única implementação de operações de canvas;
 - o backend permanece pequeno e fácil de testar;
-- snapshots do control channel refletem exatamente o estado visível.
+- snapshots do control channel refletem exatamente o estado visível;
+- F3 substitui a frase "backend sem topologia": a cache é derivada e descartável.
 
 ### Consequências
 
@@ -130,7 +132,7 @@ SQLite.
 
 ## ADR-005 — Snapshot por request/response no control channel
 
-**Status:** Aceite
+**Status:** Aceite; F3 estende os eventos de mutação (ver ADR-006)
 
 ### Contexto
 
@@ -139,20 +141,59 @@ precisam de validar o workspace e observar o resultado da mutação.
 
 ### Decisão
 
-O backend emite `control:snapshot` ou `control:create-terminal` com um
-`requestId` e um `workspaceId`. O frontend responde por `control_respond` com
-o resultado ou erro. Ambos os lados validam o workspace; divergência produz
+O backend emite `control:snapshot`, `control:create-terminal`,
+`control:create-edge` ou `control:delete-edge` com um `requestId` e um
+`workspaceId`. O frontend responde por `control_respond` com o resultado ou
+erro. Ambos os lados validam o workspace; divergência produz
 `workspace_mismatch`.
 
 ### Justificação
 
 - mantém a store do frontend como autoridade;
 - permite validação dentro do timeout do canal;
-- evita uma segunda implementação do grafo no backend;
-- dá ao frontend oportunidade de recusar comandos fora do workspace aberto.
+- evita uma segunda implementação autoritativa do grafo no backend;
+- dá ao frontend oportunidade de recusar comandos fora do workspace aberto;
+- F3 substitui a frase "backend não conhece a topologia" pela cache derivada.
 
 ### Consequências
 
 - pedidos pendentes precisam de limpeza no shutdown;
 - timeout é necessário para respostas perdidas;
 - o frontend tem de incluir `workspaceId` em todas as respostas de topologia.
+
+---
+
+## ADR-006 — Grafo derivado e reconciliação de arestas
+
+**Status:** Aceite
+
+### Contexto
+
+F3 pede observação do grafo e edição de arestas pelo canal de controlo. ADR-003
+e ADR-005 afirmavam que o backend não guardava topologia. Essa formulação já não
+descreve o sistema depois de F3.
+
+### Decisão
+
+O backend mantém uma cache por workspace, reconstruída a partir de
+`control:snapshot`. A cache valida ids, extremos, self loops e duplicados, e
+expõe `edges`, `connect` e `disconnect`. `connect` e `disconnect` continuam a
+mutar primeiro a store do frontend e o SQLite; o backend apenas atualiza a
+cache depois da resposta bem-sucedida.
+
+Esta decisão substitui explicitamente as frases "backend sem topologia" e
+"backend não conhece a topologia" em ADR-003 e ADR-005.
+
+### Justificação
+
+- preserva a store do frontend como fonte autoritativa;
+- mantém uma única implementação das regras de conexão na UI;
+- permite ao CLI observar o grafo sem depender diretamente do SQLite;
+- deteta divergências entre cache e snapshot através da reconciliação.
+
+### Consequências
+
+- a cache é volátil e pode ser descartada sem perda de dados;
+- handles permanecem opacos e não são interpretados pelo backend;
+- o editor de arestas da canvas suporta apagar e inverter;
+- novas operações de topologia devem passar pelo bridge antes de atualizar a cache.
