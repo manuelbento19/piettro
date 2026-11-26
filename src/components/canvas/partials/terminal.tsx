@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
-import { errorMessage } from "@/lib/ipc";
+import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import { terminalService } from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
@@ -21,7 +21,7 @@ import { useThemeStore } from "@/stores/theme";
 import { FlowNode } from "@/types/canvas";
 import type { ResolvedTheme } from "@/lib/terminal-theme";
 import type { RoleSpec } from "@/types/agent";
-import type { SessionKind } from "@/types/terminal";
+import type { SessionKind, TerminalEvent } from "@/types/terminal";
 import type { WorkspaceIcon } from "@/types/workspace";
 
 import { NodeTitle } from "./node-title";
@@ -103,6 +103,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   };
 
   const stop = () => {
+    const sessionId = sessionIdRef.current;
+    sessionIdRef.current = null;
+    if (sessionId) void terminalService.kill(sessionId).catch(() => {});
     setStatus("stopped");
     setActive(false);
   };
@@ -181,47 +184,56 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
 
     let disposed = false;
     let sessionId: string | null = null;
+    let owned = false;
 
-    void terminalService
-      .start(
-        {
-          kind: sessionKind,
-          cols: terminal.cols,
-          rows: terminal.rows,
-          ...(provider ? { provider } : {}),
-          ...(config ? { config } : {}),
-          ...(launchRole ? { role: launchRole } : {}),
-          ...(workspacePath ? { cwd: workspacePath } : {}),
-          nodeId: id,
-        },
-        (event) => {
-          if (disposed) return;
-          switch (event.event) {
-            case "output":
-              terminal.write(new Uint8Array(event.data.bytes));
-              break;
-            case "exit": {
-              const detail =
-                event.data.code != null
-                  ? `code ${event.data.code}`
-                  : event.data.signal
-                    ? `signal ${event.data.signal}`
-                    : "unknown";
-              terminal.write(`\r\n\x1b[2m[process exited: ${detail}]\x1b[0m\r\n`);
-              sessionIdRef.current = null;
-              setStatus("exited");
-              setActive(false);
-              break;
-            }
-            case "error":
-              terminal.write(`\r\n\x1b[31m[error: ${event.data.message}]\x1b[0m\r\n`);
-              break;
-          }
-        },
-      )
+    const onEvent = (event: TerminalEvent) => {
+      if (disposed) return;
+      switch (event.event) {
+        case "output":
+          terminal.write(new Uint8Array(event.data.bytes));
+          break;
+        case "exit": {
+          const detail =
+            event.data.code != null
+              ? `code ${event.data.code}`
+              : event.data.signal
+                ? `signal ${event.data.signal}`
+                : "unknown";
+          terminal.write(`\r\n\x1b[2m[process exited: ${detail}]\x1b[0m\r\n`);
+          sessionIdRef.current = null;
+          setStatus("exited");
+          setActive(false);
+          break;
+        }
+        case "error":
+          terminal.write(`\r\n\x1b[31m[error: ${event.data.message}]\x1b[0m\r\n`);
+          break;
+      }
+    };
+
+    const connect = () =>
+      terminalService.attachByNode(id, onEvent).catch((error) => {
+        if (errorCode(error) !== IPC_ERROR_CODES.sessionNotFound) throw error;
+        owned = true;
+        return terminalService.start(
+          {
+            kind: sessionKind,
+            cols: terminal.cols,
+            rows: terminal.rows,
+            ...(provider ? { provider } : {}),
+            ...(config ? { config } : {}),
+            ...(launchRole ? { role: launchRole } : {}),
+            ...(workspacePath ? { cwd: workspacePath } : {}),
+            nodeId: id,
+          },
+          onEvent,
+        );
+      });
+
+    void connect()
       .then((info) => {
         if (disposed) {
-          void terminalService.kill(info.id).catch(() => {});
+          if (owned) void terminalService.kill(info.id).catch(() => {});
           return;
         }
         sessionId = info.id;
@@ -246,7 +258,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     return () => {
       disposed = true;
       sessionIdRef.current = null;
-      if (sessionId) void terminalService.kill(sessionId).catch(() => {});
+      if (sessionId && owned) void terminalService.kill(sessionId).catch(() => {});
     };
   }, [terminal, active, sessionKind, provider, config, launchRole, workspacePath, id]);
 

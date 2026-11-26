@@ -9,6 +9,12 @@ export class TerminalService {
     return invoke<SessionInfo>("terminal_start", { spec, onEvent: channel });
   }
 
+  attachByNode(nodeId: string, onEvent: (event: TerminalEvent) => void): Promise<SessionInfo> {
+    const channel = new Channel<TerminalEvent>();
+    channel.onmessage = onEvent;
+    return invoke<SessionInfo>("terminal_attach_by_node", { nodeId, onEvent: channel });
+  }
+
   write(sessionId: string, data: string): Promise<void> {
     return invoke("terminal_write", { sessionId, data });
   }
@@ -23,11 +29,6 @@ export class TerminalService {
 
   list(): Promise<SessionInfo[]> {
     return invoke<SessionInfo[]>("terminal_list");
-  }
-
-  async reapAll(): Promise<void> {
-    const sessions = await this.list();
-    await Promise.all(sessions.map((session) => this.kill(session.id).catch(() => {})));
   }
 }
 

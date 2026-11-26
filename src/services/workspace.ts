@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Workspace, WorkspaceColor, WorkspaceIcon } from "@/types/ipc";
+import type { Workspace, WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
 
 type CreateWorkspaceDTO = {
   name: string;

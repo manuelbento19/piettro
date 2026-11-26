@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react";
 
 import { useCanvas } from "@/hooks/use-canvas";
+import { IPC_ERROR_CODES, errorMessage } from "@/lib/ipc";
 import { createControlNode } from "@/lib/control";
-import { errorMessage } from "@/lib/ipc";
-import { controlService, type ControlCreateTerminalRequest } from "@/services/control";
+import {
+  controlService,
+  type ControlCreateTerminalRequest,
+  type ControlSnapshotRequest,
+} from "@/services/control";
+import { canvasService } from "@/services/canvas";
+import { EMPTY_CANVAS } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 
-type UpdateSnapshot = (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
+type UpdateSnapshot = (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => CanvasSnapshot;
 
 export function ControlBridge({ workspaceId }: { workspaceId: string | null }) {
-  useEffect(() => {
-    void controlService.setActiveWorkspace(workspaceId).catch((error) => {
-      console.error(errorMessage(error));
-    });
-  }, [workspaceId]);
-
   if (workspaceId) return <ActiveCanvasBridge workspaceId={workspaceId} />;
   return <ControlEvents workspaceId={null} snapshot={EMPTY_CANVAS} loading={false} />;
 }
@@ -58,20 +58,36 @@ function ControlEvents({
     let cancelled = false;
     let unlistens: Array<() => void> = [];
 
-    const respondError = (requestId: string, code: string, message: string) => {
-      void controlService
-        .respond(requestId, { error: { code, message } })
-        .catch((error) => console.error(errorMessage(error)));
+    const respondError = async (requestId: string, code: string, message: string) => {
+      try {
+        await controlService.respond(requestId, { error: { code, message } });
+      } catch (error) {
+        console.error(errorMessage(error));
+      }
     };
 
-    const onSnapshot = ({ requestId }: { requestId: string }) => {
+    const matchesWorkspace = (requestId: string, requestedWorkspace: string) => {
       const currentWorkspace = workspaceRef.current;
       if (!currentWorkspace) {
-        respondError(requestId, "no_workspace", "no workspace is open");
-        return;
+        void respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
+        return null;
       }
+      if (requestedWorkspace.trim() !== currentWorkspace) {
+        void respondError(
+          requestId,
+          IPC_ERROR_CODES.workspaceMismatch,
+          "the request workspace does not match the open workspace",
+        );
+        return null;
+      }
+      return currentWorkspace;
+    };
+
+    const onSnapshot = ({ requestId, workspaceId: requestedWorkspace }: ControlSnapshotRequest) => {
+      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+      if (!currentWorkspace) return;
       if (loadingRef.current) {
-        respondError(requestId, "internal", "the canvas is still loading");
+        void respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
         return;
       }
 
@@ -82,28 +98,39 @@ function ControlEvents({
         .catch((error) => console.error(errorMessage(error)));
     };
 
-    const onCreateTerminal = ({ requestId, params }: ControlCreateTerminalRequest) => {
-      const currentWorkspace = workspaceRef.current;
+    const onCreateTerminal = async ({
+      requestId,
+      workspaceId: requestedWorkspace,
+      params,
+    }: ControlCreateTerminalRequest) => {
+      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+      if (!currentWorkspace) return;
       const update = updateRef.current;
-      if (!currentWorkspace || !update) {
-        respondError(requestId, "no_workspace", "no workspace is open");
+      if (!update) {
+        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
         return;
       }
       if (loadingRef.current) {
-        respondError(requestId, "internal", "the canvas is still loading");
+        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
         return;
       }
 
-      const node = createControlNode(params, snapshotRef.current);
-      update((current) => ({ ...current, nodes: [...current.nodes, node] }));
-      void controlService
-        .respond(requestId, { result: { nodeId: node.id } })
-        .catch((error) => console.error(errorMessage(error)));
+      try {
+        const node = createControlNode(params, snapshotRef.current);
+        const next = update((current) => ({ ...current, nodes: [...current.nodes, node] }));
+        await canvasService.save(currentWorkspace, next);
+        await controlService.respond(requestId, {
+          result: { workspaceId: currentWorkspace, nodeId: node.id },
+        });
+      } catch (error) {
+        console.error(errorMessage(error));
+        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
+      }
     };
 
     void Promise.all([
       controlService.onSnapshot(onSnapshot),
-      controlService.onCreateTerminal(onCreateTerminal),
+      controlService.onCreateTerminal((request) => void onCreateTerminal(request)),
     ])
       .then((stops) => {
         if (cancelled) stops.forEach((stop) => stop());
@@ -119,5 +146,3 @@ function ControlEvents({
 
   return null;
 }
-
-const EMPTY_CANVAS: CanvasSnapshot = { nodes: [], edges: [] };

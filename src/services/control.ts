@@ -5,19 +5,15 @@ import type { CanvasSnapshot } from "@/types/canvas";
 
 export interface ControlSnapshotRequest {
   requestId: string;
+  workspaceId: string;
 }
 
 export interface ControlCreateTerminalRequest {
   requestId: string;
+  workspaceId: string;
   params: {
     provider?: string | null;
     name?: string | null;
-    roleName?: string | null;
-    roleText?: string | null;
-    model?: string | null;
-    agent?: string | null;
-    icon?: string | null;
-    accent?: string | null;
   };
 }
 
@@ -39,10 +35,6 @@ export interface ControlSnapshotResult {
 export class ControlService {
   respond(requestId: string, payload: ControlRespondPayload): Promise<void> {
     return invoke("control_respond", { requestId, ...payload });
-  }
-
-  setActiveWorkspace(workspaceId: string | null): Promise<void> {
-    return invoke("control_set_active_workspace", { workspaceId });
   }
 
   onSnapshot(handler: (request: ControlSnapshotRequest) => void): Promise<UnlistenFn> {

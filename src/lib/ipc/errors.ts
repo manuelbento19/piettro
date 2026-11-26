@@ -1,3 +1,10 @@
+export const IPC_ERROR_CODES = {
+  internal: "internal",
+  noWorkspace: "no_workspace",
+  sessionNotFound: "session_not_found",
+  workspaceMismatch: "workspace_mismatch",
+} as const;
+
 export interface IpcError {
   code: string;
   message: string;
@@ -12,6 +19,10 @@ export function isIpcError(value: unknown): value is IpcError {
     typeof (value as IpcError).code === "string" &&
     typeof (value as IpcError).message === "string"
   );
+}
+
+export function errorCode(value: unknown): string | null {
+  return isIpcError(value) ? value.code : null;
 }
 
 export function errorMessage(value: unknown): string {

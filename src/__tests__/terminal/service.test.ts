@@ -29,8 +29,6 @@ const session: SessionInfo = {
   nodeId: "node-1",
 };
 
-const secondSession: SessionInfo = { ...session, id: "session-2", nodeId: "node-2" };
-
 beforeEach(() => {
   invokeMock.mockReset();
   channels.length = 0;
@@ -83,17 +81,19 @@ describe("terminal service", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_list");
   });
 
-  it("reaps every live session, ignoring individual kill failures", async () => {
-    invokeMock.mockImplementation((command: string, args?: { sessionId?: string }) => {
-      if (command === "terminal_list") return Promise.resolve([session, secondSession]);
-      if (args?.sessionId === "session-1") return Promise.reject(new Error("already gone"));
-      return Promise.resolve(undefined);
+  it("attaches to a live session by node id and forwards events", async () => {
+    invokeMock.mockResolvedValue(session);
+    const onEvent = vi.fn<(event: TerminalEvent) => void>();
+
+    const info = await terminalService.attachByNode("node-1", onEvent);
+
+    expect(info).toBe(session);
+    expect(invokeMock).toHaveBeenCalledWith("terminal_attach_by_node", {
+      nodeId: "node-1",
+      onEvent: channels[0],
     });
 
-    await expect(terminalService.reapAll()).resolves.toBeUndefined();
-
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "terminal_list");
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_kill", { sessionId: "session-1" });
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "terminal_kill", { sessionId: "session-2" });
+    channels[0]?.onmessage?.({ event: "output", data: { bytes: [65] } });
+    expect(onEvent).toHaveBeenCalledWith({ event: "output", data: { bytes: [65] } });
   });
 });

@@ -41,7 +41,6 @@ import {
   toFlowNode,
 } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
-import { terminalService } from "@/services/terminal";
 import { workspaceService } from "@/services/workspace";
 import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
@@ -74,26 +73,8 @@ const nodeTypes = {
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
-  const [reapedId, setReapedId] = useState<string | null>(null);
-  const ready = reapedId === workspace.id;
 
-  useEffect(() => {
-    if (loading || ready) return;
-
-    let cancelled = false;
-    void terminalService
-      .reapAll()
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setReapedId(workspace.id);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace.id, loading, ready]);
-
-  if (loading || !ready) return null;
+  if (loading) return null;
 
   return (
     <WorkspacePathContext.Provider value={workspace.projectPath}>

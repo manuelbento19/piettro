@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -65,6 +65,15 @@ export function EditWorkspaceDialog({ workspace, children }: Props) {
     }
   };
 
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(workspace.id);
+      toast.success("Workspace ID copied");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
@@ -76,6 +85,25 @@ export function EditWorkspaceDialog({ workspace, children }: Props) {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <FormLabel>Workspace ID</FormLabel>
+              <div className="flex gap-2">
+                <Input readOnly value={workspace.id} className="py-5 font-mono text-xs" />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={copyId}
+                  aria-label="Copy workspace ID"
+                >
+                  <Copy />
+                  Copy
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Use this ID with the CLI, for example: piettro &lt;workspace-id&gt; nodes
+              </p>
+            </div>
+
             <FormField
               control={form.control}
               name="name"

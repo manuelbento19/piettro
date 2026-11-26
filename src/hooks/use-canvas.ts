@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { errorMessage } from "@/lib/ipc";
 import { canvasService } from "@/services/canvas";
-import { getSnapshot, updateSnapshotInState, useCanvasStore, withSnapshot } from "@/stores/canvas";
+import { getSnapshot, useCanvasStore, withSnapshot } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 
 interface Baseline {
@@ -111,7 +111,10 @@ export function useCanvas(workspaceId: string, options: { persist?: boolean } = 
 
   const updateSnapshot = useCallback(
     (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => {
-      setStateRef.current((prev) => updateSnapshotInState(prev, workspaceId, update));
+      const next = update(getSnapshot(useCanvasStore.getState(), workspaceId));
+      setStateRef.current((prev) => withSnapshot(prev, workspaceId, next));
+      snapshotRef.current = next;
+      return next;
     },
     [workspaceId],
   );
