@@ -17,6 +17,16 @@ enum Command {
         provider: Option<String>,
         name: Option<String>,
     },
+    Edges(String),
+    Connect {
+        workspace_id: String,
+        source: String,
+        target: String,
+    },
+    Disconnect {
+        workspace_id: String,
+        edge_id: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -44,6 +54,16 @@ fn run() -> CliResult<()> {
             provider,
             name,
         } => spawn(&workspace_id, provider, name),
+        Command::Edges(workspace_id) => edges(&workspace_id),
+        Command::Connect {
+            workspace_id,
+            source,
+            target,
+        } => connect(&workspace_id, &source, &target),
+        Command::Disconnect {
+            workspace_id,
+            edge_id,
+        } => disconnect(&workspace_id, &edge_id),
     }
 }
 
@@ -72,6 +92,28 @@ where
                         workspace_id: workspace_id.to_string(),
                         provider,
                         name,
+                    })
+                }
+                Some("edges") => {
+                    ensure_end(&mut args, "edges")?;
+                    Ok(Command::Edges(workspace_id.to_string()))
+                }
+                Some("connect") => {
+                    let source = require_arg(&mut args, "source")?;
+                    let target = require_arg(&mut args, "target")?;
+                    ensure_end(&mut args, "connect")?;
+                    Ok(Command::Connect {
+                        workspace_id: workspace_id.to_string(),
+                        source,
+                        target,
+                    })
+                }
+                Some("disconnect") => {
+                    let edge_id = require_arg(&mut args, "edge id")?;
+                    ensure_end(&mut args, "disconnect")?;
+                    Ok(Command::Disconnect {
+                        workspace_id: workspace_id.to_string(),
+                        edge_id,
                     })
                 }
                 Some(command) => Err(ClientError::Protocol(format!("unknown command: {command}"))),
@@ -136,6 +178,48 @@ fn spawn(workspace_id: &str, provider: Option<String>, name: Option<String>) -> 
     });
     let mut client = Client::from_env(workspace_id)?;
     print_json(client.request_ok(ControlCommand::CreateTerminal, params)?)
+}
+
+fn edges(workspace_id: &str) -> CliResult<()> {
+    let mut client = Client::from_env(workspace_id)?;
+    print_json(client.request_ok(ControlCommand::ListEdges, serde_json::Value::Null)?)
+}
+
+fn connect(workspace_id: &str, source: &str, target: &str) -> CliResult<()> {
+    let params = serde_json::json!({
+        "source": source,
+        "target": target,
+    });
+    let mut client = Client::from_env(workspace_id)?;
+    print_json(client.request_ok(ControlCommand::CreateEdge, params)?)
+}
+
+fn disconnect(workspace_id: &str, edge_id: &str) -> CliResult<()> {
+    let params = serde_json::json!({ "id": edge_id });
+    let mut client = Client::from_env(workspace_id)?;
+    print_json(client.request_ok(ControlCommand::DeleteEdge, params)?)
+}
+
+fn require_arg<I>(args: &mut I, label: &str) -> CliResult<String>
+where
+    I: Iterator<Item = String>,
+{
+    match args.next() {
+        Some(value) if !value.trim().is_empty() => Ok(value),
+        _ => Err(ClientError::Protocol(format!("{label} is required"))),
+    }
+}
+
+fn ensure_end<I>(args: &mut I, command: &str) -> CliResult<()>
+where
+    I: Iterator<Item = String>,
+{
+    match args.next() {
+        None => Ok(()),
+        Some(_) => Err(ClientError::Protocol(format!(
+            "unexpected argument to {command}"
+        ))),
+    }
 }
 
 fn require_value<I>(args: &mut I, flag: &str) -> CliResult<String>
@@ -211,8 +295,32 @@ mod tests {
     }
 
     #[test]
+    fn parses_graph_commands() {
+        assert_eq!(
+            parse_args(args(&["ws-1", "edges"])).unwrap(),
+            Command::Edges("ws-1".into())
+        );
+        assert_eq!(
+            parse_args(args(&["ws-1", "connect", "a", "b"])).unwrap(),
+            Command::Connect {
+                workspace_id: "ws-1".into(),
+                source: "a".into(),
+                target: "b".into(),
+            }
+        );
+        assert_eq!(
+            parse_args(args(&["ws-1", "disconnect", "edge-1"])).unwrap(),
+            Command::Disconnect {
+                workspace_id: "ws-1".into(),
+                edge_id: "edge-1".into(),
+            }
+        );
+    }
+
+    #[test]
     fn rejects_unknown_commands_and_options() {
-        assert!(parse_args(args(&["ws-1", "connect"])).is_err());
+        assert!(parse_args(args(&["ws-1", "bogus"])).is_err());
+        assert!(parse_args(args(&["ws-1", "connect", "a"])).is_err());
         assert!(parse_args(args(&["ws-1", "spawn", "--role", "x"])).is_err());
         assert!(parse_args(args(&[" ", "ping"])).is_err());
     }

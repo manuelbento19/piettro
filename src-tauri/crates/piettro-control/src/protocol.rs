@@ -16,6 +16,9 @@ pub enum ControlCommand {
     Ping,
     ListNodes,
     CreateTerminal,
+    ListEdges,
+    CreateEdge,
+    DeleteEdge,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +75,23 @@ pub struct CreateTerminalParams {
     pub name: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateEdgeParams {
+    pub source: String,
+    pub target: String,
+    #[serde(default)]
+    pub source_handle: Option<String>,
+    #[serde(default)]
+    pub target_handle: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteEdgeParams {
+    pub id: String,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct CommandBrief {
     pub command: &'static str,
@@ -96,6 +116,21 @@ pub const COMMANDS: &[CommandBrief] = &[
         description: "Create a terminal or agent node",
     },
     CommandBrief {
+        command: "edges",
+        usage: "piettro <workspace-id> edges",
+        description: "List reconciled graph edges",
+    },
+    CommandBrief {
+        command: "connect",
+        usage: "piettro <workspace-id> connect <source> <target>",
+        description: "Create an edge between two nodes",
+    },
+    CommandBrief {
+        command: "disconnect",
+        usage: "piettro <workspace-id> disconnect <edge-id>",
+        description: "Delete an edge by id",
+    },
+    CommandBrief {
         command: "help",
         usage: "piettro help",
         description: "Show this help text",
@@ -116,6 +151,9 @@ impl fmt::Display for ControlCommand {
             Self::Ping => "ping",
             Self::ListNodes => "list_nodes",
             Self::CreateTerminal => "create_terminal",
+            Self::ListEdges => "list_edges",
+            Self::CreateEdge => "create_edge",
+            Self::DeleteEdge => "delete_edge",
         };
         formatter.write_str(command)
     }
@@ -156,9 +194,33 @@ mod tests {
             "command": "create_terminal",
         }))
         .expect("valid request");
+        let edges: ControlRequest = serde_json::from_value(serde_json::json!({
+            "token": "t",
+            "id": "req-1",
+            "workspaceId": "ws-1",
+            "command": "list_edges",
+        }))
+        .expect("valid request");
+        let connect: ControlRequest = serde_json::from_value(serde_json::json!({
+            "token": "t",
+            "id": "req-1",
+            "workspaceId": "ws-1",
+            "command": "create_edge",
+        }))
+        .expect("valid request");
+        let disconnect: ControlRequest = serde_json::from_value(serde_json::json!({
+            "token": "t",
+            "id": "req-1",
+            "workspaceId": "ws-1",
+            "command": "delete_edge",
+        }))
+        .expect("valid request");
 
         assert_eq!(list.command, ControlCommand::ListNodes);
         assert_eq!(spawn.command, ControlCommand::CreateTerminal);
+        assert_eq!(edges.command, ControlCommand::ListEdges);
+        assert_eq!(connect.command, ControlCommand::CreateEdge);
+        assert_eq!(disconnect.command, ControlCommand::DeleteEdge);
     }
 
     #[test]
@@ -175,7 +237,7 @@ mod tests {
             "token": "t",
             "id": "req-1",
             "workspaceId": "ws-1",
-            "command": "connect",
+            "command": "unknown",
         }));
         assert!(result.is_err());
     }
