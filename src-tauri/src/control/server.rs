@@ -16,7 +16,7 @@ use piettro_control::transport::{
 };
 use piettro_control::{ControlCommand, ControlError, Endpoint, transport};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 use uuid::Uuid;
 
 use crate::domain::agent_preset::validate_provider;
@@ -28,6 +28,8 @@ const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const SNAPSHOT_EVENT: &str = "control:snapshot";
 const CREATE_TERMINAL_EVENT: &str = "control:create-terminal";
 const MAX_NAME_LEN: usize = 80;
+
+type EmitterFn = Box<dyn Fn(&str, Value) -> Result<(), String> + Send + Sync>;
 
 pub struct AppControl {
     inner: Option<Inner>,
@@ -43,7 +45,7 @@ struct Inner {
 }
 
 struct Context {
-    app: Option<AppHandle>,
+    emitter: Option<EmitterFn>,
     terminals: TerminalManager,
     workspaces: WorkspaceRepo,
     pending: Mutex<HashMap<String, Pending>>,
@@ -59,15 +61,20 @@ struct FrontendResponse {
 }
 
 impl AppControl {
-    pub fn start(
+    pub fn start<R: Runtime>(
         data_dir: &Path,
-        app: Option<AppHandle>,
+        app: Option<AppHandle<R>>,
         terminals: TerminalManager,
         workspaces: WorkspaceRepo,
     ) -> Self {
         let endpoint = endpoint_for(data_dir);
         let token = new_token();
         terminals.set_control_env(&endpoint.to_string(), &token, &cli_path());
+        let emitter = app.map(|app| {
+            Box::new(move |event: &str, payload: Value| {
+                app.emit(event, payload).map_err(|error| error.to_string())
+            }) as EmitterFn
+        });
 
         let listener = match transport::bind(&endpoint) {
             Ok(listener) => listener,
@@ -84,7 +91,7 @@ impl AppControl {
         }
 
         let context = Arc::new(Context {
-            app,
+            emitter,
             terminals,
             workspaces,
             pending: Mutex::new(HashMap::new()),
@@ -186,11 +193,11 @@ impl Context {
     }
 
     fn emit(&self, event: &str, payload: Value) -> Result<(), String> {
-        let app = self
-            .app
+        let emitter = self
+            .emitter
             .as_ref()
             .ok_or_else(|| "control bridge unavailable".to_string())?;
-        app.emit(event, payload).map_err(|error| error.to_string())
+        emitter(event, payload)
     }
 
     fn request_frontend_with<F>(
@@ -686,7 +693,7 @@ mod tests {
             )
             .unwrap();
         let context = Context {
-            app: None,
+            emitter: None,
             terminals: TerminalManager::new(),
             workspaces,
             pending: Mutex::new(HashMap::new()),
@@ -698,7 +705,8 @@ mod tests {
     fn ping_round_trips_over_the_control_channel() {
         let dir = test_dir();
         let workspaces = WorkspaceRepo::new(Db::open_in_memory().unwrap());
-        let control = AppControl::start(&dir, None, TerminalManager::new(), workspaces);
+        let control =
+            AppControl::start::<tauri::Wry>(&dir, None, TerminalManager::new(), workspaces);
         assert!(control.enabled());
 
         let endpoint = control.endpoint().unwrap().clone();
@@ -861,6 +869,150 @@ mod tests {
 
         assert_eq!(error.code, "timeout");
         assert!(context.pending.lock().unwrap().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn smoke_control_channel_with_two_sessions() {
+        use std::sync::{Arc, Mutex};
+
+        use piettro_control::ClientError;
+        use rusqlite::params;
+        use tauri::Listener;
+
+        let dir = test_dir();
+        let workspace_id = "13436201-63de-4216-a92e-c717c1c72799".to_string();
+        let project_path = std::env::current_dir().unwrap();
+        let db = Db::open_in_memory().unwrap();
+        db.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO workspaces (id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color) VALUES (?1, 'Smoke', ?2, 0, 0, 1, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z', NULL, NULL)",
+                params![workspace_id, project_path.to_string_lossy()],
+            )
+            .map_err(|error| AppError::Db(error.to_string()))?;
+            Ok(())
+        })
+        .unwrap();
+        let workspaces = WorkspaceRepo::new(db);
+        let terminals = TerminalManager::new();
+
+        let app = tauri::test::mock_app();
+        let handle = app.handle().clone();
+        let control_slot: Arc<Mutex<Option<AppControl>>> = Arc::new(Mutex::new(None));
+        let nodes: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+
+        let slot = control_slot.clone();
+        let workspace = workspace_id.clone();
+        let shared_nodes = nodes.clone();
+        let _snapshot_listener = handle.listen("control:snapshot", move |event| {
+            let payload: Value = serde_json::from_str(event.payload()).unwrap();
+            let request_id = payload["requestId"].as_str().unwrap();
+            let snapshot_nodes = shared_nodes.lock().unwrap().clone();
+            let guard = slot.lock().unwrap();
+            if let Some(control) = guard.as_ref() {
+                control.respond(
+                    request_id,
+                    Some(json!({
+                        "workspaceId": workspace,
+                        "snapshot": { "nodes": snapshot_nodes, "edges": [] },
+                    })),
+                    None,
+                );
+            }
+        });
+
+        let slot = control_slot.clone();
+        let workspace = workspace_id.clone();
+        let shared_nodes = nodes.clone();
+        let _create_listener = handle.listen("control:create-terminal", move |event| {
+            let payload: Value = serde_json::from_str(event.payload()).unwrap();
+            let request_id = payload["requestId"].as_str().unwrap();
+            let node_id = format!("node-{}", shared_nodes.lock().unwrap().len() + 1);
+            shared_nodes.lock().unwrap().push(json!({
+                "id": node_id,
+                "type": "terminal",
+                "name": payload["name"].clone(),
+            }));
+            let guard = slot.lock().unwrap();
+            if let Some(control) = guard.as_ref() {
+                control.respond(
+                    request_id,
+                    Some(json!({ "workspaceId": workspace, "nodeId": node_id })),
+                    None,
+                );
+            }
+        });
+
+        let control = AppControl::start(&dir, Some(handle.clone()), terminals.clone(), workspaces);
+        *control_slot.lock().unwrap() = Some(control);
+        let endpoint = control_slot
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .endpoint()
+            .unwrap()
+            .clone();
+        let token = control_slot
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .token()
+            .unwrap()
+            .to_string();
+
+        let mut client = Client::connect(&endpoint, token.clone(), &workspace_id).unwrap();
+        let ping = client.ping().unwrap();
+        assert_eq!(ping["app"], "piettro");
+
+        let initial_nodes = client
+            .request_ok(ControlCommand::ListNodes, Value::Null)
+            .unwrap();
+        assert!(initial_nodes.as_array().unwrap().is_empty());
+
+        let first = client
+            .request_ok(
+                ControlCommand::CreateTerminal,
+                json!({ "provider": Value::Null, "name": "Agente A" }),
+            )
+            .unwrap();
+        let second = client
+            .request_ok(
+                ControlCommand::CreateTerminal,
+                json!({ "provider": Value::Null, "name": "Agente B" }),
+            )
+            .unwrap();
+        let first_node_id = first["nodeId"].as_str().unwrap().to_string();
+        let second_node_id = second["nodeId"].as_str().unwrap().to_string();
+        let first_session_id = first["sessionId"].as_str().unwrap().to_string();
+        let second_session_id = second["sessionId"].as_str().unwrap().to_string();
+        assert_ne!(first_node_id, second_node_id);
+        assert_ne!(first_session_id, second_session_id);
+
+        let listed = client
+            .request_ok(ControlCommand::ListNodes, Value::Null)
+            .unwrap();
+        let listed = listed.as_array().unwrap();
+        assert_eq!(listed.len(), 2);
+        let sessions: Vec<&str> = listed
+            .iter()
+            .filter_map(|node| node["sessionId"].as_str())
+            .collect();
+        assert!(sessions.contains(&first_session_id.as_str()));
+        assert!(sessions.contains(&second_session_id.as_str()));
+
+        let mut mismatch =
+            Client::connect(&endpoint, token, "00000000-0000-0000-0000-000000000000").unwrap();
+        let error = mismatch
+            .request_ok(ControlCommand::ListNodes, Value::Null)
+            .unwrap_err();
+        assert!(
+            matches!(error, ClientError::Remote { ref code, .. } if code == "workspace_mismatch")
+        );
+
+        terminals.shutdown_all();
+        control_slot.lock().unwrap().take().unwrap().shutdown();
         let _ = fs::remove_dir_all(&dir);
     }
 }
