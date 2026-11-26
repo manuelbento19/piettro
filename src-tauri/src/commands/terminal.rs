@@ -44,6 +44,15 @@ pub fn terminal_kill(state: State<'_, AppState>, session_id: String) -> AppResul
     state.terminals.kill(&session_id)
 }
 
+#[tauri::command]
+pub fn terminal_attach_by_node(
+    state: State<'_, AppState>,
+    node_id: String,
+    on_event: Channel<TerminalEvent>,
+) -> AppResult<SessionInfo> {
+    state.terminals.attach_by_node(&node_id, Arc::new(on_event))
+}
+
 /// List live sessions.
 #[tauri::command]
 pub fn terminal_list(state: State<'_, AppState>) -> Vec<SessionInfo> {

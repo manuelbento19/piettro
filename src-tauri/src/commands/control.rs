@@ -20,8 +20,3 @@ pub fn control_respond(
         "unknown or expired control request".into(),
     ))
 }
-
-#[tauri::command]
-pub fn control_set_active_workspace(state: State<'_, AppControl>, workspace_id: Option<String>) {
-    state.set_active_workspace(workspace_id);
-}

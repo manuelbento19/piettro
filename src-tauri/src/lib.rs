@@ -15,7 +15,6 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -30,6 +29,7 @@ pub fn run() {
                 &data_dir,
                 Some(app.handle().clone()),
                 state.terminals.clone(),
+                state.workspaces.clone(),
             );
             app.manage(state);
             app.manage(control);
@@ -57,8 +57,8 @@ pub fn run() {
             commands::terminal::terminal_resize,
             commands::terminal::terminal_kill,
             commands::terminal::terminal_list,
+            commands::terminal::terminal_attach_by_node,
             commands::control::control_respond,
-            commands::control::control_set_active_workspace,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Piettro")

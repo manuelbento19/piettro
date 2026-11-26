@@ -1,10 +1,13 @@
 use std::io::Write;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use portable_pty::{ChildKiller, MasterPty, PtySize};
 
 use crate::errors::{AppError, AppResult};
 use crate::terminal::SessionInfo;
+use crate::terminal::events::TerminalSink;
+
+const OUTPUT_BUFFER_LIMIT: usize = 64 * 1024;
 
 /// A live terminal session. Handles are never persisted.
 pub struct TerminalSession {
@@ -13,6 +16,8 @@ pub struct TerminalSession {
     writer: Mutex<Box<dyn Write + Send>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     pid: u32,
+    sinks: Mutex<Vec<Arc<dyn TerminalSink>>>,
+    output_buffer: Mutex<Vec<u8>>,
 }
 
 impl TerminalSession {
@@ -22,6 +27,7 @@ impl TerminalSession {
         writer: Box<dyn Write + Send>,
         killer: Box<dyn ChildKiller + Send + Sync>,
         pid: u32,
+        sink: Arc<dyn TerminalSink>,
     ) -> Self {
         Self {
             info,
@@ -29,6 +35,52 @@ impl TerminalSession {
             writer: Mutex::new(writer),
             killer: Mutex::new(killer),
             pid,
+            sinks: Mutex::new(vec![sink]),
+            output_buffer: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn attach(&self, sink: Arc<dyn TerminalSink>) {
+        let replay = self
+            .output_buffer
+            .lock()
+            .map(|buffer| buffer.clone())
+            .unwrap_or_default();
+        if !replay.is_empty() {
+            sink.output(&replay);
+        }
+        if let Ok(mut sinks) = self.sinks.lock() {
+            sinks.push(sink);
+        }
+    }
+
+    pub fn emit_output(&self, bytes: &[u8]) {
+        if let Ok(mut buffer) = self.output_buffer.lock() {
+            buffer.extend_from_slice(bytes);
+            if buffer.len() > OUTPUT_BUFFER_LIMIT {
+                let excess = buffer.len() - OUTPUT_BUFFER_LIMIT;
+                buffer.drain(..excess);
+            }
+        }
+        self.each_sink(|sink| sink.output(bytes));
+    }
+
+    pub fn emit_exit(&self, code: Option<i32>, signal: Option<String>) {
+        self.each_sink(|sink| sink.exit(code, signal.clone()));
+    }
+
+    pub fn emit_error(&self, message: &str) {
+        self.each_sink(|sink| sink.error(message));
+    }
+
+    fn each_sink(&self, emit: impl Fn(&Arc<dyn TerminalSink>)) {
+        let sinks = self
+            .sinks
+            .lock()
+            .map(|sinks| sinks.clone())
+            .unwrap_or_default();
+        for sink in sinks {
+            emit(&sink);
         }
     }
 

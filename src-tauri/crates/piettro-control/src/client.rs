@@ -26,26 +26,32 @@ pub enum ClientError {
 pub struct Client {
     reader: BufReader<interprocess::local_socket::prelude::LocalSocketStream>,
     token: String,
+    workspace_id: String,
     next_id: u64,
 }
 
 impl Client {
-    pub fn connect(endpoint: &Endpoint, token: impl Into<String>) -> Result<Self, ClientError> {
+    pub fn connect(
+        endpoint: &Endpoint,
+        token: impl Into<String>,
+        workspace_id: impl Into<String>,
+    ) -> Result<Self, ClientError> {
         let stream = transport::connect(endpoint)?;
         Ok(Self {
             reader: BufReader::new(stream),
             token: token.into(),
+            workspace_id: workspace_id.into(),
             next_id: 1,
         })
     }
 
-    pub fn from_env() -> Result<Self, ClientError> {
+    pub fn from_env(workspace_id: impl Into<String>) -> Result<Self, ClientError> {
         let endpoint: Endpoint = std::env::var(ENV_ENDPOINT)
             .map_err(|_| ClientError::MissingEnv { name: ENV_ENDPOINT })?
             .parse()?;
         let token =
             std::env::var(ENV_TOKEN).map_err(|_| ClientError::MissingEnv { name: ENV_TOKEN })?;
-        Self::connect(&endpoint, token)
+        Self::connect(&endpoint, token, workspace_id)
     }
 
     pub fn request(
@@ -59,6 +65,7 @@ impl Client {
         let request = ControlRequest {
             token: self.token.clone(),
             id: id.clone(),
+            workspace_id: self.workspace_id.clone(),
             command,
             params,
         };
@@ -135,14 +142,15 @@ mod tests {
             let mut reader = BufReader::new(stream);
             let mut line = String::new();
             reader.read_line(&mut line).unwrap();
-            let response = ControlResponse::error("cli-1", "invalid_input", "target is required");
+            let response =
+                ControlResponse::error("cli-1".into(), "invalid_input", "target is required");
             let mut payload = serde_json::to_string(&response).unwrap();
             payload.push('\n');
             reader.get_mut().write_all(payload.as_bytes()).unwrap();
             reader.get_mut().flush().unwrap();
         });
 
-        let mut client = Client::connect(&server_endpoint, "token").unwrap();
+        let mut client = Client::connect(&server_endpoint, "token", "ws-1").unwrap();
         let error = client.ping().unwrap_err();
         assert!(matches!(error, ClientError::Remote { ref code, .. } if code == "invalid_input"));
 
@@ -151,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn client_sends_token_and_request_id() {
+    fn client_sends_token_workspace_and_request_id() {
         let endpoint = crate::transport::test_endpoint();
         let listener = transport::bind(&endpoint).unwrap();
         let server_endpoint = endpoint.clone();
@@ -164,17 +172,18 @@ mod tests {
             let request: ControlRequest = serde_json::from_str(&line).unwrap();
             assert_eq!(request.token, "secret");
             assert_eq!(request.id, "cli-1");
+            assert_eq!(request.workspace_id, "ws-1");
             assert_eq!(request.command, ControlCommand::Ping);
             assert_eq!(request.params, json!(null));
 
-            let response = ControlResponse::ok("cli-1", json!({ "pong": true }));
+            let response = ControlResponse::ok("cli-1".into(), json!({ "pong": true }));
             let mut payload = serde_json::to_string(&response).unwrap();
             payload.push('\n');
             reader.get_mut().write_all(payload.as_bytes()).unwrap();
             reader.get_mut().flush().unwrap();
         });
 
-        let mut client = Client::connect(&server_endpoint, "secret").unwrap();
+        let mut client = Client::connect(&server_endpoint, "secret", "ws-1").unwrap();
         let result = client.ping().unwrap();
         assert_eq!(result, json!({ "pong": true }));
 

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rusqlite::params;
@@ -214,6 +214,22 @@ impl WorkspaceRepo {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
             Ok(())
+        })
+    }
+
+    pub fn path_for(&self, id: &str) -> AppResult<PathBuf> {
+        self.db.with_conn(|conn| {
+            conn.query_row(
+                "SELECT project_path FROM workspaces WHERE id = ?1",
+                [id],
+                |row| row.get::<_, String>(0).map(PathBuf::from),
+            )
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => {
+                    AppError::NotFound("workspace not found".into())
+                }
+                other => AppError::Db(other.to_string()),
+            })
         })
     }
 

@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -19,17 +19,15 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
-use crate::domain::agent_preset::{AgentLaunchConfig, validate_config, validate_provider};
+use crate::domain::agent_preset::validate_provider;
 use crate::errors::AppError;
-use crate::terminal::TerminalManager;
+use crate::repositories::workspace::WorkspaceRepo;
+use crate::terminal::{SessionKind, TerminalManager, TerminalSpec};
 
 const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const SNAPSHOT_EVENT: &str = "control:snapshot";
 const CREATE_TERMINAL_EVENT: &str = "control:create-terminal";
 const MAX_NAME_LEN: usize = 80;
-const MAX_ROLE_NAME_LEN: usize = 60;
-const MAX_ROLE_TEXT_LEN: usize = 8_000;
-const MAX_STYLE_LEN: usize = 40;
 
 pub struct AppControl {
     inner: Option<Inner>,
@@ -47,9 +45,8 @@ struct Inner {
 struct Context {
     app: Option<AppHandle>,
     terminals: TerminalManager,
+    workspaces: WorkspaceRepo,
     pending: Mutex<HashMap<String, Pending>>,
-    #[allow(dead_code)]
-    active_workspace: Mutex<Option<String>>,
 }
 
 struct Pending {
@@ -62,10 +59,14 @@ struct FrontendResponse {
 }
 
 impl AppControl {
-    pub fn start(data_dir: &Path, app: Option<AppHandle>, terminals: TerminalManager) -> Self {
+    pub fn start(
+        data_dir: &Path,
+        app: Option<AppHandle>,
+        terminals: TerminalManager,
+        workspaces: WorkspaceRepo,
+    ) -> Self {
         let endpoint = endpoint_for(data_dir);
         let token = new_token();
-        crate::logging::register_secret(&token);
         terminals.set_control_env(&endpoint.to_string(), &token, &cli_path());
 
         let listener = match transport::bind(&endpoint) {
@@ -85,8 +86,8 @@ impl AppControl {
         let context = Arc::new(Context {
             app,
             terminals,
+            workspaces,
             pending: Mutex::new(HashMap::new()),
-            active_workspace: Mutex::new(None),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = stop.clone();
@@ -132,39 +133,15 @@ impl AppControl {
         self.inner.as_ref().map(|inner| inner.token.as_str())
     }
 
-    pub fn set_active_workspace(&self, workspace_id: Option<String>) {
-        let Some(inner) = self.inner.as_ref() else {
-            return;
-        };
-        if let Ok(mut active) = inner.context.active_workspace.lock() {
-            *active = workspace_id;
-        }
-    }
-
     pub fn respond(
         &self,
         request_id: &str,
         result: Option<Value>,
         error: Option<ControlError>,
     ) -> bool {
-        let Some(inner) = self.inner.as_ref() else {
-            return false;
-        };
-
-        let pending = inner
-            .context
-            .pending
-            .lock()
-            .ok()
-            .and_then(|mut pending| pending.remove(request_id));
-
-        match pending {
-            Some(pending) => pending
-                .sender
-                .send(FrontendResponse { result, error })
-                .is_ok(),
-            None => false,
-        }
+        self.inner
+            .as_ref()
+            .is_some_and(|inner| inner.context.respond(request_id, result, error))
     }
 
     pub fn shutdown(&self) {
@@ -187,17 +164,33 @@ impl Drop for AppControl {
 }
 
 impl Context {
-    fn request_frontend(&self, event: &str, payload: Value) -> Result<Value, ControlError> {
+    fn respond(
+        &self,
+        request_id: &str,
+        result: Option<Value>,
+        error: Option<ControlError>,
+    ) -> bool {
+        let pending = self
+            .pending
+            .lock()
+            .ok()
+            .and_then(|mut pending| pending.remove(request_id));
+
+        match pending {
+            Some(pending) => pending
+                .sender
+                .send(FrontendResponse { result, error })
+                .is_ok(),
+            None => false,
+        }
+    }
+
+    fn emit(&self, event: &str, payload: Value) -> Result<(), String> {
         let app = self
             .app
             .as_ref()
-            .ok_or_else(|| internal_error("control bridge unavailable"))?;
-        self.request_frontend_with(
-            event,
-            payload,
-            Duration::from_secs(CANVAS_TIMEOUT_SECS),
-            |event, payload| app.emit(event, payload).map_err(|error| error.to_string()),
-        )
+            .ok_or_else(|| "control bridge unavailable".to_string())?;
+        app.emit(event, payload).map_err(|error| error.to_string())
     }
 
     fn request_frontend_with<F>(
@@ -272,10 +265,10 @@ fn endpoint_for(data_dir: &Path) -> Endpoint {
         Endpoint::unix(data_dir.join("control.sock"))
     }
 
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
         let _ = data_dir;
-        Endpoint::pipe(format!(r"\\.\pipe\piettro-{}", Uuid::new_v4().simple()))
+        Endpoint::unix("piettro-control.disabled")
     }
 }
 
@@ -291,26 +284,20 @@ fn cli_path() -> PathBuf {
     }
 
     let cli_name = if cfg!(windows) {
-        "piettro-cli.exe"
-    } else {
-        "piettro-cli"
-    };
-    let fallback_name = if cfg!(windows) {
         "piettro.exe"
     } else {
         "piettro"
     };
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut candidates = vec![
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("binaries")
-            .join(cli_name),
+        manifest.join("target").join("debug").join(cli_name),
+        manifest.join("target").join("release").join(cli_name),
     ];
     if let Some(parent) = std::env::current_exe()
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf))
     {
         candidates.push(parent.join(cli_name));
-        candidates.push(parent.join(fallback_name));
     }
     for candidate in candidates {
         if candidate.is_file() {
@@ -318,7 +305,7 @@ fn cli_path() -> PathBuf {
         }
     }
 
-    PathBuf::from(fallback_name)
+    PathBuf::from(cli_name)
 }
 
 fn serve(
@@ -355,11 +342,15 @@ fn handle_connection(stream: LocalSocketStream, token: String, context: Arc<Cont
 
     loop {
         let mut line = String::new();
-        match reader.read_line(&mut line) {
+        let read = {
+            let mut limited = BufReader::new((&mut reader).take((MAX_REQUEST_BYTES + 1) as u64));
+            limited.read_line(&mut line)
+        };
+        match read {
             Ok(0) => return,
             Ok(_) if line.len() > MAX_REQUEST_BYTES => {
                 let response = ControlResponse::error(
-                    "",
+                    String::new(),
                     "payload_too_large",
                     format!("request exceeds {MAX_REQUEST_BYTES} bytes"),
                 );
@@ -367,6 +358,10 @@ fn handle_connection(stream: LocalSocketStream, token: String, context: Arc<Cont
                 return;
             }
             Ok(_) => {}
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                thread::sleep(ACCEPT_POLL_INTERVAL);
+                continue;
+            }
             Err(error) => {
                 log::debug!("control connection read failed: {error}");
                 return;
@@ -375,7 +370,7 @@ fn handle_connection(stream: LocalSocketStream, token: String, context: Arc<Cont
 
         let response = match serde_json::from_str::<ControlRequest>(&line) {
             Ok(request) => dispatch(&request, &token, Some(&context)),
-            Err(error) => ControlResponse::error("", "bad_request", error.to_string()),
+            Err(error) => ControlResponse::error(String::new(), "bad_request", error.to_string()),
         };
 
         if write_response(&mut reader, &response).is_err() {
@@ -399,6 +394,13 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
     if !constant_time_eq(request.token.as_bytes(), token.as_bytes()) {
         return ControlResponse::error(request.id.clone(), "unauthorized", "invalid control token");
     }
+    if request.workspace_id.trim().is_empty() {
+        return ControlResponse::error(
+            request.id.clone(),
+            "invalid_input",
+            "workspace id is required",
+        );
+    }
 
     match request.command {
         ControlCommand::Ping => ControlResponse::ok(
@@ -411,17 +413,38 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
                 ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
             }
         },
-        ControlCommand::CreateTerminal => create_terminal(context, request),
-        command => ControlResponse::error(
-            request.id.clone(),
-            "unsupported",
-            format!("{command:?} is not implemented yet"),
-        ),
+        ControlCommand::CreateTerminal => {
+            if let Err(error) = validated_create_params(&request.params) {
+                return control_error_response(request, error);
+            }
+            match context {
+                Some(context) => create_terminal(context, request),
+                None => ControlResponse::error(
+                    request.id.clone(),
+                    "internal",
+                    "control bridge unavailable",
+                ),
+            }
+        }
     }
 }
 
 fn list_nodes(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let value = match context.request_frontend(SNAPSHOT_EVENT, json!({})) {
+    list_nodes_with(context, request, |event, payload| {
+        context.emit(event, payload)
+    })
+}
+
+fn list_nodes_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let value = match context.request_frontend_with(
+        SNAPSHOT_EVENT,
+        json!({ "workspaceId": request.workspace_id }),
+        Duration::from_secs(CANVAS_TIMEOUT_SECS),
+        emit,
+    ) {
         Ok(value) => value,
         Err(error) => {
             return ControlResponse {
@@ -436,6 +459,9 @@ fn list_nodes(context: &Context, request: &ControlRequest) -> ControlResponse {
     let workspace_id = value.get("workspaceId").and_then(Value::as_str);
     if workspace_id.is_none_or(str::is_empty) {
         return ControlResponse::error(request.id.clone(), "no_workspace", "no workspace is open");
+    }
+    if workspace_id != Some(request.workspace_id.as_str()) {
+        return workspace_mismatch(request);
     }
 
     let Some(nodes) = value
@@ -465,18 +491,19 @@ fn list_nodes(context: &Context, request: &ControlRequest) -> ControlResponse {
     ControlResponse::ok(request.id.clone(), json!(result))
 }
 
-fn create_terminal(context: Option<&Context>, request: &ControlRequest) -> ControlResponse {
+fn create_terminal(context: &Context, request: &ControlRequest) -> ControlResponse {
+    create_terminal_with(context, request, |event, payload| {
+        context.emit(event, payload)
+    })
+}
+
+fn create_terminal_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
     let params = match validated_create_params(&request.params) {
         Ok(params) => params,
         Err(error) => return control_error_response(request, error),
-    };
-
-    let Some(context) = context else {
-        return ControlResponse::error(
-            request.id.clone(),
-            "internal",
-            "control bridge unavailable",
-        );
     };
 
     if context.terminals.list().len() >= MAX_SESSIONS {
@@ -487,7 +514,18 @@ fn create_terminal(context: Option<&Context>, request: &ControlRequest) -> Contr
         );
     }
 
-    let value = match context.request_frontend(CREATE_TERMINAL_EVENT, params) {
+    let provider = params.provider.clone();
+    let payload = json!({
+        "provider": provider,
+        "name": params.name,
+        "workspaceId": request.workspace_id,
+    });
+    let value = match context.request_frontend_with(
+        CREATE_TERMINAL_EVENT,
+        payload,
+        Duration::from_secs(CANVAS_TIMEOUT_SECS),
+        emit,
+    ) {
         Ok(value) => value,
         Err(error) => {
             return ControlResponse {
@@ -499,6 +537,11 @@ fn create_terminal(context: Option<&Context>, request: &ControlRequest) -> Contr
         }
     };
 
+    let workspace_id = value.get("workspaceId").and_then(Value::as_str);
+    if workspace_id != Some(request.workspace_id.as_str()) {
+        return workspace_mismatch(request);
+    }
+
     let Some(node_id) = value.get("nodeId").and_then(Value::as_str) else {
         return ControlResponse::error(
             request.id.clone(),
@@ -507,14 +550,36 @@ fn create_terminal(context: Option<&Context>, request: &ControlRequest) -> Contr
         );
     };
 
-    let mut result = json!({ "nodeId": node_id });
-    if let Some(session) = context.terminals.find_by_node(node_id) {
-        result["sessionId"] = json!(session.id);
-    }
-    ControlResponse::ok(request.id.clone(), result)
+    let cwd = match context.workspaces.path_for(&request.workspace_id) {
+        Ok(cwd) => cwd,
+        Err(error) => return control_error_response(request, error),
+    };
+    let spec = TerminalSpec {
+        kind: if provider.is_some() {
+            SessionKind::Agent
+        } else {
+            SessionKind::Shell
+        },
+        provider,
+        config: None,
+        role: None,
+        cwd: Some(cwd.to_string_lossy().into_owned()),
+        node_id: Some(node_id.to_string()),
+        cols: 80,
+        rows: 24,
+    };
+    let session = match context.terminals.start(&spec, Arc::new(())) {
+        Ok(session) => session,
+        Err(error) => return control_error_response(request, error),
+    };
+
+    ControlResponse::ok(
+        request.id.clone(),
+        json!({ "nodeId": node_id, "sessionId": session.id }),
+    )
 }
 
-fn validated_create_params(params: &Value) -> Result<Value, AppError> {
+fn validated_create_params(params: &Value) -> Result<CreateTerminalParams, AppError> {
     let params: CreateTerminalParams = serde_json::from_value(params.clone())
         .map_err(|error| AppError::InvalidInput(error.to_string()))?;
 
@@ -525,51 +590,9 @@ fn validated_create_params(params: &Value) -> Result<Value, AppError> {
         .filter(|value| !value.is_empty())
         .map(validate_provider)
         .transpose()?;
-    let config = validate_config(&AgentLaunchConfig {
-        model: params.model.clone(),
-        agent: params.agent.clone(),
-    })?;
-
     let name = validate_text("name", params.name.as_deref(), MAX_NAME_LEN)?;
-    let role_name = validate_text("roleName", params.role_name.as_deref(), MAX_ROLE_NAME_LEN)?;
-    let role_text = validate_text("roleText", params.role_text.as_deref(), MAX_ROLE_TEXT_LEN)?;
-    let icon = validate_text("icon", params.icon.as_deref(), MAX_STYLE_LEN)?;
-    let accent = validate_text("accent", params.accent.as_deref(), MAX_STYLE_LEN)?;
 
-    if let Some(icon) = &icon
-        && ![
-            "folder",
-            "code",
-            "globe",
-            "rocket",
-            "flask-conical",
-            "book-open",
-            "terminal",
-            "layers",
-        ]
-        .contains(&icon.as_str())
-    {
-        return Err(AppError::InvalidInput(format!("unknown icon: {icon}")));
-    }
-    if let Some(accent) = &accent
-        && ![
-            "cobalt", "violet", "emerald", "teal", "amber", "rose", "sky", "slate",
-        ]
-        .contains(&accent.as_str())
-    {
-        return Err(AppError::InvalidInput(format!("unknown accent: {accent}")));
-    }
-
-    Ok(json!({
-        "provider": provider,
-        "name": name,
-        "roleName": role_name,
-        "roleText": role_text,
-        "model": config.model,
-        "agent": config.agent,
-        "icon": icon,
-        "accent": accent,
-    }))
+    Ok(CreateTerminalParams { provider, name })
 }
 
 fn validate_text(field: &str, value: Option<&str>, max: usize) -> Result<Option<String>, AppError> {
@@ -596,6 +619,14 @@ fn validate_text(field: &str, value: Option<&str>, max: usize) -> Result<Option<
     Ok(Some(trimmed.to_string()))
 }
 
+fn workspace_mismatch(request: &ControlRequest) -> ControlResponse {
+    ControlResponse::error(
+        request.id.clone(),
+        "workspace_mismatch",
+        "the request workspace does not match the open workspace",
+    )
+}
+
 fn control_error_response(request: &ControlRequest, error: AppError) -> ControlResponse {
     ControlResponse::error(request.id.clone(), error.code(), error.to_string())
 }
@@ -615,10 +646,23 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::Path;
 
     use piettro_control::Client;
 
+    use crate::persistence::Db;
+
     use super::*;
+
+    fn request(command: ControlCommand, params: Value) -> ControlRequest {
+        ControlRequest {
+            token: "token".into(),
+            id: "req-1".into(),
+            workspace_id: "ws-1".into(),
+            command,
+            params,
+        }
+    }
 
     fn test_dir() -> std::path::PathBuf {
         #[cfg(unix)]
@@ -631,15 +675,35 @@ mod tests {
         path
     }
 
+    fn test_context(root: &Path) -> (Context, String) {
+        let workspaces = WorkspaceRepo::new(Db::open_in_memory().unwrap());
+        let workspace = workspaces
+            .create(
+                "Test".into(),
+                root.to_string_lossy().into_owned(),
+                None,
+                None,
+            )
+            .unwrap();
+        let context = Context {
+            app: None,
+            terminals: TerminalManager::new(),
+            workspaces,
+            pending: Mutex::new(HashMap::new()),
+        };
+        (context, workspace.id)
+    }
+
     #[test]
     fn ping_round_trips_over_the_control_channel() {
         let dir = test_dir();
-        let control = AppControl::start(&dir, None, TerminalManager::new());
+        let workspaces = WorkspaceRepo::new(Db::open_in_memory().unwrap());
+        let control = AppControl::start(&dir, None, TerminalManager::new(), workspaces);
         assert!(control.enabled());
 
         let endpoint = control.endpoint().unwrap().clone();
         let token = control.token().unwrap().to_string();
-        let mut client = Client::connect(&endpoint, token).unwrap();
+        let mut client = Client::connect(&endpoint, token, "ws-1").unwrap();
         let result = client.ping().unwrap();
         assert_eq!(result["app"], "piettro");
         assert!(
@@ -654,41 +718,24 @@ mod tests {
 
     #[test]
     fn dispatch_checks_the_token() {
-        let request = ControlRequest {
-            token: "wrong".into(),
-            id: "req-1".into(),
-            command: ControlCommand::Ping,
-            params: serde_json::Value::Null,
-        };
-
+        let request = request(ControlCommand::Ping, Value::Null);
         let response = dispatch(&request, "right", None);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "unauthorized");
     }
 
     #[test]
-    fn unimplemented_commands_are_reported() {
-        let request = ControlRequest {
-            token: "token".into(),
-            id: "req-1".into(),
-            command: ControlCommand::ListTerminals,
-            params: serde_json::Value::Null,
-        };
-
+    fn dispatch_requires_a_workspace_id() {
+        let mut request = request(ControlCommand::Ping, Value::Null);
+        request.workspace_id = " ".into();
         let response = dispatch(&request, "token", None);
         assert!(!response.ok);
-        assert_eq!(response.error.unwrap().code, "unsupported");
+        assert_eq!(response.error.unwrap().code, "invalid_input");
     }
 
     #[test]
     fn list_nodes_requires_an_app_bridge() {
-        let request = ControlRequest {
-            token: "token".into(),
-            id: "req-1".into(),
-            command: ControlCommand::ListNodes,
-            params: serde_json::Value::Null,
-        };
-
+        let request = request(ControlCommand::ListNodes, Value::Null);
         let response = dispatch(&request, "token", None);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "internal");
@@ -696,40 +743,112 @@ mod tests {
 
     #[test]
     fn spawn_rejects_an_unknown_provider() {
-        let request = ControlRequest {
-            token: "token".into(),
-            id: "req-1".into(),
-            command: ControlCommand::CreateTerminal,
-            params: json!({ "provider": "not-a-provider" }),
-        };
-
+        let request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": "not-a-provider" }),
+        );
         let response = dispatch(&request, "token", None);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
     }
 
     #[test]
-    fn spawn_rejects_unsafe_model_arguments() {
-        let request = ControlRequest {
-            token: "token".into(),
-            id: "req-1".into(),
-            command: ControlCommand::CreateTerminal,
-            params: json!({ "provider": "opencode", "model": "--unsafe" }),
-        };
-
+    fn spawn_rejects_an_oversized_name() {
+        let request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": "opencode", "name": "x".repeat(MAX_NAME_LEN + 1) }),
+        );
         let response = dispatch(&request, "token", None);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
+    }
+
+    #[test]
+    fn spawn_starts_a_session_and_returns_its_id() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": null, "name": "smoke" }),
+        );
+        request.workspace_id = workspace_id;
+        let context_ref = &context;
+        let request_ref = &request;
+
+        let response = create_terminal_with(context_ref, request_ref, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({
+                    "workspaceId": request_ref.workspace_id,
+                    "nodeId": "node-1",
+                })),
+                None,
+            );
+            Ok(())
+        });
+
+        assert!(response.ok, "{:?}", response.error);
+        let result = response.result.unwrap();
+        assert_eq!(result["nodeId"], "node-1");
+        let session_id = result["sessionId"].as_str().unwrap();
+        let session = context.terminals.find_by_node("node-1").unwrap();
+        assert_eq!(session.id, session_id);
+        context.terminals.kill(session_id).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn spawn_rejects_a_workspace_mismatch() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(ControlCommand::CreateTerminal, json!({}));
+        request.workspace_id = workspace_id;
+        let context_ref = &context;
+
+        let response = create_terminal_with(context_ref, &request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": "other", "nodeId": "node-mismatch" })),
+                None,
+            );
+            Ok(())
+        });
+
+        assert!(!response.ok);
+        assert_eq!(response.error.unwrap().code, "workspace_mismatch");
+        assert!(context.terminals.list().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_nodes_rejects_a_workspace_mismatch() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(ControlCommand::ListNodes, Value::Null);
+        request.workspace_id = workspace_id;
+        let context_ref = &context;
+
+        let response = list_nodes_with(context_ref, &request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": "other", "snapshot": { "nodes": [], "edges": [] } })),
+                None,
+            );
+            Ok(())
+        });
+
+        assert!(!response.ok);
+        assert_eq!(response.error.unwrap().code, "workspace_mismatch");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn spawn_times_out_when_the_canvas_does_not_answer() {
-        let context = Context {
-            app: None,
-            terminals: TerminalManager::new(),
-            pending: Mutex::new(HashMap::new()),
-            active_workspace: Mutex::new(None),
-        };
+        let dir = test_dir();
+        let (context, _) = test_context(&dir);
 
         let error = context
             .request_frontend_with(
@@ -742,5 +861,6 @@ mod tests {
 
         assert_eq!(error.code, "timeout");
         assert!(context.pending.lock().unwrap().is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

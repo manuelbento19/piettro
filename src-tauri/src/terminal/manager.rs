@@ -3,9 +3,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use piettro_control::protocol::{
-    ENV_CAPABILITIES, ENV_CLI, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN, capability_brief,
-};
+use piettro_control::protocol::{ENV_CLI, ENV_ENDPOINT, ENV_TOKEN};
 use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use uuid::Uuid;
 
@@ -34,7 +32,6 @@ impl TerminalManager {
         env.insert(ENV_ENDPOINT.into(), endpoint.into());
         env.insert(ENV_TOKEN.into(), token.into());
         env.insert(ENV_CLI.into(), cli.to_string_lossy().into_owned());
-        env.insert(ENV_CAPABILITIES.into(), capability_brief());
     }
 
     /// Spawn a new PTY session and begin streaming its output to `sink`.
@@ -79,7 +76,6 @@ impl TerminalManager {
             command.env(key, value);
         }
         drop(shared_env);
-        command.env(ENV_SESSION, &id);
         for arg in &args {
             command.arg(arg);
         }
@@ -111,6 +107,7 @@ impl TerminalManager {
             writer,
             killer,
             pid,
+            sink,
         ));
 
         // Register before starting the reader thread so an immediate exit cannot
@@ -118,9 +115,9 @@ impl TerminalManager {
         self.sessions
             .lock()
             .map_err(|_| spawn_err("session registry lock poisoned"))?
-            .insert(id.clone(), session);
+            .insert(id.clone(), session.clone());
 
-        self.spawn_reader(id, reader, child, sink);
+        self.spawn_reader(id, reader, child, session);
         Ok(info)
     }
 
@@ -129,7 +126,7 @@ impl TerminalManager {
         id: String,
         mut reader: Box<dyn Read + Send>,
         mut child: Box<dyn Child + Send + Sync>,
-        sink: Arc<dyn TerminalSink>,
+        session: Arc<TerminalSession>,
     ) {
         let manager = self.clone();
         std::thread::spawn(move || {
@@ -137,9 +134,9 @@ impl TerminalManager {
             loop {
                 match reader.read(&mut buffer) {
                     Ok(0) => break,
-                    Ok(read) => sink.output(&buffer[..read]),
+                    Ok(read) => session.emit_output(&buffer[..read]),
                     Err(error) => {
-                        sink.error(&error.to_string());
+                        session.emit_error(&error.to_string());
                         break;
                     }
                 }
@@ -153,7 +150,7 @@ impl TerminalManager {
                 Err(_) => (None, None),
             };
 
-            sink.exit(code, signal);
+            session.emit_exit(code, signal);
             manager.remove(&id);
         });
     }
@@ -200,12 +197,29 @@ impl TerminalManager {
 
     /// Return the live session attached to a canvas node, if any.
     pub fn find_by_node(&self, node_id: &str) -> Option<SessionInfo> {
+        self.session_by_node(node_id)
+            .map(|session| session.info.clone())
+    }
+
+    pub fn attach_by_node(
+        &self,
+        node_id: &str,
+        sink: Arc<dyn TerminalSink>,
+    ) -> AppResult<SessionInfo> {
+        let session = self
+            .session_by_node(node_id)
+            .ok_or_else(|| AppError::SessionNotFound(node_id.to_string()))?;
+        session.attach(sink);
+        Ok(session.info.clone())
+    }
+
+    fn session_by_node(&self, node_id: &str) -> Option<Arc<TerminalSession>> {
         self.sessions.lock().ok().and_then(|sessions| {
             sessions
                 .values()
                 .filter(|session| session.info.node_id.as_deref() == Some(node_id))
                 .min_by_key(|session| session.info.id.clone())
-                .map(|session| session.info.clone())
+                .cloned()
         })
     }
 
@@ -503,6 +517,45 @@ mod tests {
             || manager.find_by_node("node-1").is_none(),
             Duration::from_secs(5)
         ));
+    }
+
+    #[test]
+    fn attached_sink_receives_replay_and_live_output() {
+        let manager = TerminalManager::new();
+        let first = Arc::new(Collector::default());
+        let mut spec = shell_spec();
+        spec.node_id = Some("node-attach".into());
+
+        let info = manager
+            .start(&spec, first.clone())
+            .expect("session should start");
+        manager
+            .write(
+                &info.id,
+                b"printf 'BEFORE\\n'; read line; printf 'AFTER\\n'; exit 0\n",
+            )
+            .unwrap();
+        assert!(wait_until(
+            || first.output().contains("BEFORE"),
+            Duration::from_secs(5)
+        ));
+
+        let second = Arc::new(Collector::default());
+        let attached = manager
+            .attach_by_node("node-attach", second.clone())
+            .expect("attach should succeed");
+        assert_eq!(attached.id, info.id);
+        assert!(wait_until(
+            || second.output().contains("BEFORE"),
+            Duration::from_secs(5)
+        ));
+
+        manager.write(&info.id, b"resume\n").unwrap();
+        assert!(wait_until(
+            || second.output().contains("AFTER") && first.output().contains("AFTER"),
+            Duration::from_secs(10)
+        ));
+        assert!(wait_until(|| second.exited(), Duration::from_secs(5)));
     }
 
     #[test]

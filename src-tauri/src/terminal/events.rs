@@ -46,3 +46,11 @@ impl TerminalSink for Channel<TerminalEvent> {
         });
     }
 }
+
+impl TerminalSink for () {
+    fn output(&self, _bytes: &[u8]) {}
+
+    fn exit(&self, _code: Option<i32>, _signal: Option<String>) {}
+
+    fn error(&self, _message: &str) {}
+}
