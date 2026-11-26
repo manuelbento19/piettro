@@ -75,6 +75,8 @@ jobs:
 
       - name: Rust tests
         working-directory: src-tauri
+        env:
+          RUST_TEST_THREADS: 1
         run: cargo test --workspace
 
       - name: Build

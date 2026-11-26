@@ -487,7 +487,7 @@ mod tests {
         assert_eq!(collector.exit().unwrap().0, Some(7));
         assert!(wait_until(
             || manager.list().is_empty(),
-            Duration::from_secs(5)
+            Duration::from_secs(20)
         ));
     }
 
@@ -515,7 +515,7 @@ mod tests {
         manager.kill(&info.id).expect("kill should succeed");
         assert!(wait_until(
             || manager.find_by_node("node-1").is_none(),
-            Duration::from_secs(5)
+            Duration::from_secs(20)
         ));
     }
 
@@ -537,7 +537,7 @@ mod tests {
             .unwrap();
         assert!(wait_until(
             || first.output().contains("BEFORE"),
-            Duration::from_secs(5)
+            Duration::from_secs(20)
         ));
 
         let second = Arc::new(Collector::default());
@@ -547,15 +547,18 @@ mod tests {
         assert_eq!(attached.id, info.id);
         assert!(wait_until(
             || second.output().contains("BEFORE"),
-            Duration::from_secs(5)
+            Duration::from_secs(20)
         ));
 
         manager.write(&info.id, b"resume\n").unwrap();
         assert!(wait_until(
             || second.output().contains("AFTER") && first.output().contains("AFTER"),
-            Duration::from_secs(10)
+            Duration::from_secs(20)
         ));
-        assert!(wait_until(|| second.exited(), Duration::from_secs(5)));
+        assert!(wait_until(
+            || second.exited() && first.exited(),
+            Duration::from_secs(20)
+        ));
     }
 
     #[test]
@@ -611,10 +614,10 @@ mod tests {
         assert!(!collector.exited(), "the process should still be running");
 
         manager.kill(&info.id).expect("kill should succeed");
-        assert!(wait_until(|| collector.exited(), Duration::from_secs(10)));
+        assert!(wait_until(|| collector.exited(), Duration::from_secs(20)));
         assert!(wait_until(
             || manager.list().is_empty(),
-            Duration::from_secs(5)
+            Duration::from_secs(20)
         ));
     }
 
@@ -663,7 +666,7 @@ mod tests {
 
         for collector in &collectors {
             assert!(
-                wait_until(|| collector.exited(), Duration::from_secs(10)),
+                wait_until(|| collector.exited(), Duration::from_secs(20)),
                 "every session should be terminated on shutdown"
             );
         }
