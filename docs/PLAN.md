@@ -1,364 +1,200 @@
-# Piettro — Plano de Implementação
+# Piettro — Rewrite Plan
 
-> **Status:** Aprovado em 2026-11-16  
-> **Foco atual:** F3 — `connect` + `disconnect` (com pendências de validação F1/F2)  
-> **Referência:** `/Users/manuelbento/Projects/Hobby/piettro` (read-only)  
-> **Produto:** este repositório
+> **Status:** MVP enxuto
+> **Atualizado:** 2026-11-26
+> **Implementado:** F0, F1 e F2
+> **Adiado:** F3-F6
 
-## 1. Contexto
+## Objetivo
 
-`~/Projects/Hobby/piettro` é a referência comportamental. O rewrite em
-`~/Projects/Hobby/opensource/piettro` é o produto novo: deve alcançar paridade
-funcional onde faz sentido, mas pode e deve divergir para corrigir fraquezas de
-arquitetura, segurança, estado e distribuição.
+Substituir a arquitetura anterior por um canal de controlo local, simples e
+auditável, que permita a um agente externo observar e criar nós no canvas de um
+workspace específico.
 
-O trabalho é incremental. Cada fatia entrega backend, frontend, testes, smoke
-manual e documentação, mantendo a aplicação executável ao fim de cada etapa.
+O MVP usa a store do frontend como fonte da verdade e mantém o SQLite apenas
+como camada de persistência. O backend não conhece a topologia do canvas: ele
+pede um snapshot ao frontend e valida a resposta.
 
-## 2. Objetivo
+## Escopo do MVP
 
-Concluir o baseline do Piettro com:
+- canal local `piettro-control`, com Unix socket em `$APP_DATA/control.sock`;
+- token por execução, nunca persistido e nunca escrito nos logs;
+- CLI de trabalho `piettro` com `ping`, `nodes` e `spawn`;
+- workspace id explícito em todos os comandos que usam o canal;
+- eventos de snapshot e criação de terminal no frontend;
+- associação entre `node_id` do canvas e sessão PTY viva;
+- env nas sessões: endpoint, token e caminho do CLI;
+- UI mostra e copia o workspace id;
+- limites simples de payload, sessões e timeout de canvas;
+- CI em um único sistema operativo.
 
-- paridade funcional M8 do control channel;
-- canvas e notes com uma única fonte de estado;
-- control channel real em macOS, Windows e Linux;
-- CLI `piettro` dedicada e empacotada;
-- segurança, limites e shutdown equivalentes ou melhores que a referência;
-- CI, documentação e release reproduzíveis.
+## Não é objetivo deste MVP
 
-## 3. Não-objetivos do baseline
+- `connect`, `disconnect`, mensagens, inbox, replies ou notas persistidas;
+- inferência do workspace ativo a partir do frontend;
+- lógica de edges no backend;
+- capabilities dinâmicas ou terminais fantasma;
+- ACL/named pipe no Windows;
+- empacotamento do CLI como external binary;
+- redaction configurável de segredos nos logs;
+- matriz multiplataforma de CI.
 
-- M9 completo (`neighbors`, multi-hop, binding explícito de sessão).
-- Rede, colaboração remota ou sincronização entre máquinas.
-- Execução arbitrária de binários a partir do canvas ou do control channel.
-- Persistência de credenciais, tokens ou estado runtime de sessões.
+## Decisões centrais
 
-## 4. Decisões fechadas
+1. **Store única por workspace.** `useCanvasStore` é a fonte autoritativa de
+   nodes, edges, viewport e estado de seleção. SQLite persiste os mesmos dados.
+2. **Backend sem topologia.** O servidor de controlo não duplica o grafo; pede
+   `control:snapshot` e trabalha sobre a resposta do frontend.
+3. **Workspace explícito.** Cada pedido carrega `workspaceId`. O frontend
+   compara com o workspace aberto e responde `workspace_mismatch` quando não
+   corresponde.
+4. **Token curto.** O token nasce com o processo, é publicado só por env e é
+   comparado em tempo constante. Nada é gravado em disco.
+5. **Sessões ligadas nós.** O backend guarda apenas `node_id -> sessão`. O
+   `sessionId` não é persistido no canvas nem no SQLite.
+6. **CLI separado.** O binário `piettro` mantém stdout, stderr e exit codes
+   convencionais. Neste MVP ele não é empacotado como sidecar.
 
-| Tema | Decisão |
+## Arquitetura
+
+```text
+agente / terminal
+  |
+  | piettro <workspace-id> <command>
+  v
+piettro-cli  -- Unix socket + token -->  piettro-control (Rust)
+                                           |
+                                           | tauri emit("control:snapshot")
+                                           | tauri emit("control:create-terminal")
+                                           v
+                                      ControlBridge (React)
+                                           |
+                                           v
+                                      useCanvasStore + SQLite
+```
+
+O servidor de controlo também é dono do `TerminalManager`. Quando o frontend
+confirma a criação de um nó com `autoStart`, o backend inicia a PTY e devolve
+`sessionId` junto com o `nodeId`.
+
+## Contrato do CLI
+
+Forma geral:
+
+```text
+piettro <workspace-id> <command> [options]
+```
+
+Comandos:
+
+| Comando | Resultado |
 | --- | --- |
-| Construção | Fatias verticais |
-| Referência | Oráculo de comportamento, não template |
-| Plataformas | macOS, Windows e Linux no primeiro release |
-| Notes | Baseline oficial |
-| Estado do canvas | Store compartilhado no frontend |
-| CLI | Sidecar `piettro` dedicado |
-| Windows | Named pipe |
-| Transporte | Abstração local; Unix socket e named pipe |
-| Vínculo sessão/nó | Backend, via `node_id`; sem `sessionId` persistido |
-| Estado para control | Snapshot atual da store do frontend |
+| `piettro help` | Ajuda e uso geral |
+| `piettro version` | Versão do CLI |
+| `piettro <workspace-id> ping` | `{ app, version }` |
+| `piettro <workspace-id> nodes` | `Node[]` com `sessionId` quando a sessão está viva |
+| `piettro <workspace-id> spawn [--provider <name>] [--name <title>]` | `{ nodeId, sessionId }` |
 
-As decisões técnicas estão detalhadas em [`DECISIONS.md`](./DECISIONS.md).
+O workspace id é sempre o primeiro argumento. O comando `nodes` devolve o
+snapshot filtrado pelo frontend; o comando `spawn` cria um nó no canvas e inicia
+a PTY no backend antes de responder.
 
-## 5. Arquitetura alvo
+## Protocolo
 
-### 5.1 Backend
-
-- Extrair a crate partilhada `piettro-control` com protocolo, cliente e
-  transporte local.
-- Criar o sidecar `piettro-cli` como binário próprio.
-- Manter o servidor e a bridge do canvas em `src-tauri/src/control/`.
-- Adicionar `TerminalManager::find_by_node(node_id)`.
-- Manter o control server no estado da aplicação e encerrá-lo no `Exit`.
-- Não persistir `sessionId` no canvas.
-
-### 5.2 Frontend
-
-- `useCanvasStore` é a fonte única por workspace.
-- `CanvasBoard` passa a aplicar alterações à store, em vez de manter cópia
-  autoritária em `useNodesState`/`useEdgesState`.
-- `ControlBridge` vive no `AppShell`, não em `CanvasView`.
-- `CanvasPage`, `NotesPage` e `NoteDetailPage` leem a mesma store.
-- O workspace ativo é anunciado ao backend pelo shell.
-
-### 5.3 CLI
-
-- Binário `piettro` com stdout, stderr e exit codes normais.
-- Descoberta por `PIETTRO_CLI` e `PATH`.
-- Empacotado como sidecar/external binary do Tauri.
-- Sem re-entry do binário GUI da aplicação.
-
-### 5.4 Transporte
-
-- Endpoint transport-agnóstico em `PIETTRO_CONTROL_ENDPOINT`.
-- macOS/Linux: Unix domain socket em diretório privado da aplicação.
-- Windows: named pipe `\\.\pipe\piettro-<run>` com ACL restrita.
-- Implementação inicial com `interprocess::local_socket`, atrás de uma seam
-  pequena para permitir substituição.
-- Token por execução, comparado em tempo constante.
-- Unix socket com permissão `0600`.
-- Remoção de socket/pipe residual no arranque e no shutdown.
-
-### 5.5 Invariantes
-
-1. A store do frontend é a fonte da verdade do canvas em execução.
-2. O SQLite é a cópia durável, não a fonte de estado para control.
-3. Sessões vivas são estado runtime do backend.
-4. `sessionId` nunca é gravado no canvas.
-5. Toda mutação de canvas vinda do control passa pela bridge do frontend.
-6. Notes e canvas não podem manter cópias divergentes.
-7. Toda resposta de control tem `requestId`, sucesso/erro e timeout.
-8. Nenhum comando aceita executável arbitrário.
-
-## 6. Contrato do control channel
-
-### 6.1 Wire format
-
-- Uma requisição por linha, JSON com terminador `\n`.
-- Requisição:
+Pedido:
 
 ```json
 {
-  "token": "<per-run-token>",
-  "id": "<client-request-id>",
-  "command": "<snake_case>",
+  "token": "...",
+  "id": "req-1",
+  "workspaceId": "ws-1",
+  "command": "list_nodes",
   "params": {}
 }
 ```
 
-- Resposta:
+Resposta de sucesso:
 
 ```json
 {
-  "id": "<client-request-id>",
+  "id": "req-1",
   "ok": true,
-  "result": {}
+  "result": {},
+  "error": null
 }
 ```
 
-- Erro:
+Resposta de erro:
 
 ```json
 {
-  "id": "<client-request-id>",
+  "id": "req-1",
   "ok": false,
-  "error": {
-    "code": "invalid_input",
-    "message": "..."
-  }
+  "result": null,
+  "error": { "code": "workspace_mismatch", "message": "..." }
 }
 ```
 
-- Linhas malformadas recebem `bad_request`; respostas tardias de pedidos
-  expirados são descartadas.
+Códigos de erro do MVP: `bad_request`, `payload_too_large`, `unauthorized`,
+`invalid_input`, `workspace_mismatch`, `no_workspace`, `timeout`,
+`limit_exceeded`, `internal`.
 
-### 6.2 Comandos
+## Ambiente das sessões
 
-| CLI | Comando | Resultado |
-| --- | --- | --- |
-| `piettro ping` | `ping` | `{ app, version }` |
-| `piettro terminals` | `list_terminals` | `SessionInfo[]` |
-| `piettro nodes` | `list_nodes` | `Node[]` com `sessionId` quando viva |
-| `piettro spawn [opções]` | `create_terminal` | `{ nodeId, sessionId? }` |
-| `piettro connect <source> <target>` | `connect` | `{ source, target }` |
-| `piettro disconnect <source> <target>` | `disconnect` | `{ source, target }` |
-| `piettro tell <session> <message>` | `tell` | `{ messageId, reply? }` |
-| `piettro inbox` | `inbox` | `Message[]` |
-| `piettro reply <message-id> <message>` | `reply` | `{ ok: true }` |
-| `piettro note list` | `note_list` | `NoteSummary[]` |
-| `piettro note get <id>` | `note_get` | `Note` |
-| `piettro note set <id> <content>` | `note_set` | `Note` |
-| `piettro note new [opções]` | `note_create` | `{ nodeId, note }` |
-
-`spawn` aceita `--provider`, `--name`, `--role-name`, `--role-text`, `--model`,
-`--agent`, `--icon` e `--accent`. `model` e `agent` são validados por
-`agent_preset::validate_config` antes de chegar ao provider.
-
-`tell` aceita `--wait`. O alvo tem de ser uma sessão de agente viva e ligada ao
-remetente por uma edge do workspace ativo.
-
-### 6.3 Eventos Tauri
-
-| Evento | Direção | Payload |
-| --- | --- | --- |
-| `control:snapshot` | backend → frontend | `{ requestId }` |
-| `control:create-terminal` | backend → frontend | `{ requestId, params }` |
-| `control:connect` | backend → frontend | `{ requestId, source, target }` |
-| `control:disconnect` | backend → frontend | `{ requestId, source, target }` |
-| `control:note` | backend → frontend | `{ requestId, op, params }` |
-| `control_respond` | frontend → backend | `{ requestId, result?, error? }` |
-| `control_set_active_workspace` | frontend → backend | `{ workspaceId }` |
-
-`control:snapshot` devolve nodes e edges atuais da store. O backend usa-o para
-`list_nodes` e para o gate de topologia de `tell`, sem depender do debounce do
-save.
-
-### 6.4 Códigos de erro
-
-| Código | Significado |
+| Variável | Finalidade |
 | --- | --- |
-| `unauthorized` | Token ausente ou inválido |
-| `bad_request` | JSON ou payload inválido |
-| `invalid_input` | Campo inválido ou fora dos limites |
-| `not_found` | Nó, nota ou workspace inexistente |
-| `session_not_found` | Sessão não está viva |
-| `not_connected` | Sem edge entre remetente e alvo |
-| `no_workspace` | Operação exige workspace/canvas aberto |
-| `timeout` | Sem resposta do canvas ou do agente |
-| `limit_exceeded` | Limite de sessões, inbox ou payload |
-| `transport_error` | Falha de socket/pipe |
-| `internal` | Falha inesperada |
+| `PIETTRO_CONTROL_ENDPOINT` | Endereço opaco do socket local |
+| `PIETTRO_CONTROL_TOKEN` | Token de curta duração para o CLI |
+| `PIETTRO_CLI` | Caminho do binário `piettro` |
 
-### 6.5 Limites e timeouts
+O frontend não recebe o token. O workspace id é mostrado na UI para que o
+utilizador ou o agente saiba qual valor passar ao CLI.
 
-| Limite | Valor |
-| --- | --- |
-| Linha de request | 128 KiB |
-| Mensagem de `tell` | 8 KiB |
-| Conteúdo de note | 32 KiB |
-| Inbox por sessão | 64 mensagens |
-| Sessões vivas | 16 |
-| Conexões de control concorrentes | 16 |
-| Resposta do canvas | 30 s |
-| `tell --wait` | 60 s |
+## Segurança
 
-## 7. Roadmap por fatias
+- socket criado com permissão `0600`;
+- endpoint removido no shutdown;
+- token gerado por `Uuid`, mantido em memória e comparado em tempo constante;
+- pedidos limitados a `MAX_REQUEST_BYTES`;
+- spawn limitado a `MAX_SESSIONS`;
+- nó criado só depois de o frontend confirmar o workspace;
+- argumentos de spawn limitados a provider e nome;
+- logs sem segredos e com ficheiro `0600`.
 
-### F0 — Contrato e ADRs
+## Estado atual
 
-- [x] Definir estratégia, escopo e plataformas.
-- [x] Definir contrato de comandos, eventos, erros, limites e timeouts.
-- [x] Registar ADRs de transporte, store, sidecar, sessão e snapshot.
-- [x] Criar este plano.
+- [x] Extrair `piettro-control` e criar o binário `piettro`.
+- [x] Servidor de controlo local com token e shutdown limpo.
+- [x] Ponte React para snapshot e criação de terminal.
+- [x] `ping`, `nodes` e `spawn` com workspace id explícito.
+- [x] Validação de workspace no frontend e no backend.
+- [x] Spawn com PTY iniciada no backend e `sessionId` determinístico.
+- [x] Anexação da UI a sessões existentes pelo `node_id`.
+- [x] Persistência do spawn fora da rota do canvas.
+- [x] Remoção do reap ao abrir o canvas.
+- [x] Remoção de connect/disconnect, mensagens, notas e capabilities.
+- [x] Remoção de opener, sidecar e matriz multiplataforma de CI.
+- [ ] Smoke test manual com dois agentes no mesmo workspace.
+- [ ] QA de packaging e instalação sem external binary.
 
-**Aceite:** contrato e ADRs aprovados; nenhuma feature de control implementada
-antes desta base.
+## Fase posterior
 
-### F1 — Fundação e CI
+- F3: grafo no backend com reconciliação e editor de arestas.
+- F4: sync de notas e attached nodes.
+- F5: mensageria entre sessões com inbox e reply.
+- F6: hardening multiplataforma, incluindo named pipe no Windows.
+- F7: QA multiplataforma e distribuição.
 
-- [x] Extrair `piettro-control` e criar o sidecar `piettro-cli` mínimo.
-- [x] Implementar transporte Unix + named pipe atrás da mesma abstração.
-- [x] Implementar token, endpoint, permissões e lifecycle.
-- [x] Adicionar lookup `node_id → sessão` ao `TerminalManager`.
-- [x] Adicionar o binário público `piettro` (target `piettro` no workspace
-      Cargo).
-- [x] Migrar o canvas para store compartilhado.
-- [x] Criar `ControlBridge` persistente no `AppShell`.
-- [x] Adicionar logger com redaction, CSP inicial e capabilities mínimas.
-- [ ] Criar CI macOS/Windows/Linux com fmt, clippy, test, typecheck, lint,
-      testes frontend e build. O workflow existe, mas ainda não correu no
-      GitHub.
+## Verificação
 
-> **Estado:** `ping` validado em Unix; `ControlBridge`, snapshot para
-> `list_nodes` e store única ligados. Logger com redaction, CSP inicial e
-> sidecar de dev ativos. Named pipe compila, mas faltam validação em Windows e
-> primeira execução verde do CI.
-
-**Aceite:** `ping` funciona via Unix socket e named pipe; store é a fonte única;
-CI verde nas três plataformas.
-
-### F2 — `spawn` + `nodes`
-
-- [x] Evento de criação mediado pela store.
-- [x] Injeção de env e capability brief nas sessões.
-- [x] `spawn` com provider, role, model/agent, título, ícone e cor.
-- [x] `nodes` combina snapshot da store com sessões vivas por `node_id`.
-- [ ] Sidecar empacotado em modo dev nas três plataformas. Script e
-      `externalBin` prontos; validado em macOS.
-- [x] Testes de pedido inválido, provider inválido, timeout, sessão morta e
-      reload sem duplicação.
-
-**Aceite:** um agente cria um nó, o nó aparece uma vez, e `nodes` mostra a sessão
-viva sem persistir `sessionId`.
-
-### F3 — `connect` + `disconnect`
-
-- [ ] Mutação de edges na store com as mesmas regras da UI.
-- [ ] Gate de topologia reutilizável para operações seguintes.
-- [ ] Testes de self-loop, duplicata, tipo inválido, nó inexistente e workspace
-      sem canvas.
-
-**Aceite:** agente cria/remove edges e o grafo permanece íntegro em canvas e
-notes.
-
-### F4 — `notes`
-
-- [ ] `note list|get|set|new`.
-- [ ] Operações sobre a mesma store usada por `/notes`.
-- [ ] Persistência imediata após mutação de control.
-- [ ] Testes de concorrência, conteúdo grande, título, cor e nó inexistente.
-
-**Aceite:** alterações feitas pelo agente aparecem na UI; alterações na UI
-aparecem no control.
-
-### F5 — `tell` + `inbox` + `reply`
-
-- [ ] Escrita no PTY do agente alvo com CR.
-- [ ] Mailbox com limite por sessão.
-- [ ] `reply` e `tell --wait` com timeout de 60 s.
-- [ ] Gate por edges atuais via `control:snapshot`.
-- [ ] Recusar shell como alvo; apenas agentes.
-- [ ] Testes com dois agentes falsos e fluxo real.
-
-**Aceite:** agentes conectados conversam; desconectados recebem
-`not_connected`; `--wait` bloqueia e recebe resposta.
-
-### F6 — Hardening
-
-- [ ] Redaction de token, env e params nos logs.
-- [ ] CSP restritiva e capabilities mínimas.
-- [ ] Permissões Unix `0600`; ACL restrita no named pipe.
-- [ ] Limites de sessões, mensagens, notas, inbox, linha e conexões.
-- [ ] Shutdown limpo de socket/pipe, pedidos pendentes e sidecar.
-- [ ] Testes de abuso, timeout, payload grande, token errado e encerramento.
-
-### F7 — QA multiplataforma
-
-- [ ] Matriz manual em macOS, Windows e Linux.
-- [ ] OpenCode, Codex e Claude quando disponíveis.
-- [ ] Fluxos completos: spawn → connect → tell → reply; notes; reload; troca de
-      workspace.
-- [ ] Testes com agente falso no CI.
-- [ ] Smoke de instalação e arranque em cada plataforma.
-
-### F8 — Packaging e release
-
-- [ ] Sidecar incluído nos bundles macOS, Windows e Linux.
-- [ ] Resolução de caminhos do sidecar por plataforma.
-- [ ] Assinatura/notarização macOS quando houver credenciais.
-- [ ] Instaladores Windows e pacotes Linux.
-- [ ] Release workflow, metadados, licença e CHANGELOG.
-- [ ] Documentar limitações reais de cada plataforma.
-
-### F9 — Docs finais
-
-- [ ] README, PRD, ARCHITECTURE, DATA-MODEL, ROADMAP, DECISIONS, CONTRIBUTING e
-      RELEASE.
-- [ ] Atualizar docs do control channel e do CLI.
-- [ ] Release audit final.
-
-## 8. Quality gates
-
-Cada fatia só termina quando:
-
-- `cargo fmt --check` passa.
-- `cargo clippy --all-targets -- -D warnings` passa.
-- `cargo test` passa.
-- `pnpm typecheck` passa.
-- `pnpm lint` passa.
-- `pnpm test` passa.
-- `pnpm build` passa.
-- Smoke manual da fatia foi feito.
-- Docs e ADRs afetados foram atualizados.
-- Nenhum warning novo foi introduzido.
-
-`pnpm format` global não é gate enquanto houver falha pré-existente; usar Prettier
-direcionado aos ficheiros alterados.
-
-## 9. Riscos
-
-| Risco | Mitigação |
-| --- | --- |
-| ACL do named pipe no Windows | Spike em F1; fallback documentado via ADR |
-| Packaging do sidecar nos três bundles | Empacotar e testar cedo em F1/F2 |
-| Migração do `CanvasBoard` para store controlada | Testes de canvas e notes antes de control |
-| Concorrência UI ↔ control | Store única, mutações serializadas e persistência explícita |
-| Notarização macOS e packaging Linux | Workflow de release separado e documentado |
-| Divergência do reference | Testes de contrato e ADRs para cada divergência |
-| Agentes reais no CI | Agente falso que invoca o CLI; matriz real manual |
-
-## 10. Change control
-
-- Mudanças de contrato exigem atualização deste plano e de um ADR.
-- Mudanças de arquitetura exigem ADR novo ou revisão do ADR afetado.
-- Commits são pequenos, separados por concern e só são feitos quando pedidos.
+```bash
+cd src-tauri
+cargo fmt --all
+cargo clippy --offline --workspace --all-targets -- -D warnings
+cargo test --offline --workspace
+cd ..
+pnpm typecheck
+pnpm lint
+pnpm test
+CI=1 pnpm tauri build --debug --no-bundle --ci
+```
