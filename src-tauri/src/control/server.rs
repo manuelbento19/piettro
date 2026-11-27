@@ -454,19 +454,12 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
                 ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
             }
         },
-        ControlCommand::CreateTerminal => {
-            if let Err(error) = validated_create_params(&request.params) {
-                return control_error_response(request, error);
+        ControlCommand::CreateTerminal => match context {
+            Some(context) => create_terminal(context, request),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
             }
-            match context {
-                Some(context) => create_terminal(context, request),
-                None => ControlResponse::error(
-                    request.id.clone(),
-                    "internal",
-                    "control bridge unavailable",
-                ),
-            }
-        }
+        },
         ControlCommand::ListEdges => match context {
             Some(context) => list_edges(context, request),
             None => {
@@ -494,19 +487,12 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
         ControlCommand::NoteList
         | ControlCommand::NoteGet
         | ControlCommand::NoteSet
-        | ControlCommand::NoteCreate => {
-            if let Err(error) = note_payload(request) {
-                return control_failure(request, error);
+        | ControlCommand::NoteCreate => match context {
+            Some(context) => notes(context, request),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
             }
-            match context {
-                Some(context) => notes(context, request),
-                None => ControlResponse::error(
-                    request.id.clone(),
-                    "internal",
-                    "control bridge unavailable",
-                ),
-            }
-        }
+        },
         ControlCommand::Tell => match context {
             Some(context) => tell_with(context, request, |event, payload| {
                 context.emit(event, payload)
@@ -1000,6 +986,15 @@ fn validate_note_bytes(field: &str, value: &str, max: usize) -> Result<(), Contr
     Ok(())
 }
 
+fn session_id_or_env(value: Option<&str>, missing: &str) -> Result<String, ControlError> {
+    let session_id = value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| env::var(ENV_SESSION).ok());
+    session_id.ok_or_else(|| invalid_input(missing))
+}
+
 fn tell_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
 where
     F: FnOnce(&str, Value) -> Result<(), String>,
@@ -1012,18 +1007,12 @@ where
         Ok(body) => body,
         Err(error) => return control_failure(request, error),
     };
-    let from_id = params
-        .from
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .or_else(|| env::var(ENV_SESSION).ok());
-    let Some(from_id) = from_id else {
-        return control_failure(
-            request,
-            invalid_input("the sender session id is missing; set PIETTRO_SESSION_ID"),
-        );
+    let from_id = match session_id_or_env(
+        params.from.as_deref(),
+        "the sender session id is missing; set PIETTRO_SESSION_ID",
+    ) {
+        Ok(session_id) => session_id,
+        Err(error) => return control_failure(request, error),
     };
     let from = match resolve_session(context, &from_id, &request.workspace_id) {
         Ok(session) => session,
@@ -1095,18 +1084,12 @@ fn inbox(context: &Context, request: &ControlRequest) -> ControlResponse {
         Ok(params) => params,
         Err(error) => return control_failure(request, invalid_input(error.to_string())),
     };
-    let session_id = params
-        .session
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .or_else(|| env::var(ENV_SESSION).ok());
-    let Some(session_id) = session_id else {
-        return control_failure(
-            request,
-            invalid_input("the session id is missing; set PIETTRO_SESSION_ID"),
-        );
+    let session_id = match session_id_or_env(
+        params.session.as_deref(),
+        "the session id is missing; set PIETTRO_SESSION_ID",
+    ) {
+        Ok(session_id) => session_id,
+        Err(error) => return control_failure(request, error),
     };
     let session = match resolve_session(context, &session_id, &request.workspace_id) {
         Ok(session) => session,
@@ -1485,24 +1468,32 @@ mod tests {
 
     #[test]
     fn spawn_rejects_an_unknown_provider() {
-        let request = request(
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(
             ControlCommand::CreateTerminal,
             json!({ "provider": "not-a-provider" }),
         );
-        let response = dispatch(&request, "token", None);
+        request.workspace_id = workspace_id;
+        let response = dispatch(&request, "token", Some(&context));
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn spawn_rejects_an_oversized_name() {
-        let request = request(
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(
             ControlCommand::CreateTerminal,
             json!({ "provider": "opencode", "name": "x".repeat(MAX_NAME_LEN + 1) }),
         );
-        let response = dispatch(&request, "token", None);
+        request.workspace_id = workspace_id;
+        let response = dispatch(&request, "token", Some(&context));
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1588,7 +1579,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_times_out_when_the_canvas_does_not_answer() {
+    fn request_frontend_times_out_when_no_one_answers() {
         let dir = test_dir();
         let (context, _) = test_context(&dir);
 
@@ -1660,13 +1651,17 @@ mod tests {
 
     #[test]
     fn note_set_rejects_an_oversized_body() {
-        let request = request(
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(
             ControlCommand::NoteSet,
             json!({ "id": "note-1", "content": "x".repeat(MAX_NOTE_BYTES + 1) }),
         );
-        let response = dispatch(&request, "token", None);
+        request.workspace_id = workspace_id;
+        let response = dispatch(&request, "token", Some(&context));
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
