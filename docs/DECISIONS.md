@@ -24,7 +24,7 @@ no shutdown. Windows fica fora deste MVP.
 
 - não abre portas nem exige firewall;
 - a ACL é simples e auditável;
-- cobre macOS e Linux, onde o desenvolvimento e o CI do MVP acontecem;
+- cobre macOS e Linux no desenvolvimento; o CI do MVP roda apenas em Ubuntu;
 - adiar named pipes evita código de ACL e testes de Windows sem validação.
 
 ### Consequências
@@ -59,17 +59,16 @@ Neste MVP o binário não é empacotado como external binary do Tauri.
 
 ### Consequências
 
-- releases distribuem o CLI ao lado do binário da app, sem `externalBin`;
-- `PIETTRO_CLI` pode sobrepor o caminho encontrado ao lado da app;
 - o CLI é compilado como membro do workspace antes de dev/build;
-- o `PIETTRO_CLI` aponta para o executável de desenvolvimento;
+- o runtime procura o CLI em `target/debug`, `target/release` ou ao lado do executável da app;
+- `PIETTRO_CLI` pode sobrepor qualquer um desses caminhos, sem `externalBin`;
 - a compatibilidade CLI/protocolo continua a exigir versionamento conjunto.
 
 ---
 
 ## ADR-003 — Store compartilhada do canvas no frontend
 
-**Status:** Aceite; F3 esclarece a cache derivada (ver ADR-006)
+**Status:** Aceite
 
 ### Contexto
 
@@ -88,7 +87,6 @@ reconstruída a partir de snapshots; essa cache nunca autoriza mutações.
 - uma única implementação de operações de canvas;
 - o backend permanece pequeno e fácil de testar;
 - snapshots do control channel refletem exatamente o estado visível;
-- F3 substitui a frase "backend sem topologia": a cache é derivada e descartável.
 
 ### Consequências
 
@@ -132,12 +130,12 @@ SQLite.
 
 ## ADR-005 — Snapshot por request/response no control channel
 
-**Status:** Aceite; F3 estende os eventos de mutação (ver ADR-006)
+**Status:** Aceite
 
 ### Contexto
 
-O backend não conhece a topologia do canvas. Ainda assim, `nodes` e `spawn`
-precisam de validar o workspace e observar o resultado da mutação.
+O backend não é autoridade sobre a topologia do canvas. Ainda assim, `nodes` e
+`spawn` precisam de validar o workspace e observar o resultado da mutação.
 
 ### Decisão
 
@@ -153,7 +151,6 @@ erro. Ambos os lados validam o workspace; divergência produz
 - permite validação dentro do timeout do canal;
 - evita uma segunda implementação autoritativa do grafo no backend;
 - dá ao frontend oportunidade de recusar comandos fora do workspace aberto;
-- F3 substitui a frase "backend não conhece a topologia" pela cache derivada.
 
 ### Consequências
 
@@ -169,9 +166,8 @@ erro. Ambos os lados validam o workspace; divergência produz
 
 ### Contexto
 
-F3 pede observação do grafo e edição de arestas pelo canal de controlo. ADR-003
-e ADR-005 afirmavam que o backend não guardava topologia. Essa formulação já não
-descreve o sistema depois de F3.
+O canal de controlo precisa de observar o grafo e editar arestas sem transferir
+autoridade para o backend.
 
 ### Decisão
 
@@ -180,9 +176,6 @@ O backend mantém uma cache por workspace, reconstruída a partir de
 expõe `edges`, `connect` e `disconnect`. `connect` e `disconnect` continuam a
 mutar primeiro a store do frontend e o SQLite; o backend apenas atualiza a
 cache depois da resposta bem-sucedida.
-
-Esta decisão substitui explicitamente as frases "backend sem topologia" e
-"backend não conhece a topologia" em ADR-003 e ADR-005.
 
 ### Justificação
 

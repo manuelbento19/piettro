@@ -123,9 +123,10 @@ Comandos:
 | `piettro <workspace-id> inbox` | Mensagens pendentes da sessão |
 | `piettro <workspace-id> reply <message-id> <message>` | Reply enviado |
 
-O workspace id é sempre o primeiro argumento. O comando `nodes` devolve o
-snapshot filtrado pelo frontend; o comando `spawn` cria um nó no canvas e inicia
-a PTY no backend antes de responder.
+Para comandos do canal, o workspace id é o primeiro argumento; `help` e
+`version` não o exigem. O comando `nodes` devolve o snapshot filtrado pelo
+frontend; o comando `spawn` cria um nó no canvas e inicia a PTY no backend antes
+de responder.
 
 ## Protocolo
 
@@ -180,8 +181,9 @@ Códigos de erro do MVP: `bad_request`, `payload_too_large`, `unauthorized`,
 O frontend não recebe o token. O workspace id é mostrado na UI para que o
 utilizador ou o agente saiba qual valor passar ao CLI.
 
-Em release, o CLI é distribuído ao lado do binário da aplicação. A variável
-`PIETTRO_CLI` pode sobrepor esse caminho sem exigir `externalBin`.
+O CLI é compilado como membro do workspace e localizado em `target/debug`,
+`target/release` ou ao lado do executável da aplicação. A variável `PIETTRO_CLI`
+pode sobrepor esse caminho; não há `externalBin`.
 
 ## Segurança
 
@@ -227,13 +229,12 @@ Em release, o CLI é distribuído ao lado do binário da aplicação. A variáve
 
 ```bash
 cd src-tauri
-cargo fmt --all
-cargo clippy --offline --workspace --all-targets -- -D warnings
-RUST_TEST_THREADS=1 cargo test --offline --workspace
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+RUST_TEST_THREADS=1 cargo test --workspace
 cd ..
-pnpm format
 pnpm typecheck
 pnpm lint
 pnpm test
-CI=true pnpm tauri build --debug --no-bundle --ci
+pnpm tauri build --no-bundle
 ```
