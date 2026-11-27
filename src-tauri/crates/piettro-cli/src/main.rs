@@ -1,241 +1,267 @@
 use std::env;
 use std::process::ExitCode;
 
-use piettro_control::protocol::{COMMANDS, capability_brief};
-use piettro_control::{Client, ClientError, ControlCommand};
-
-type CliResult<T> = Result<T, ClientError>;
-
-#[derive(Debug, PartialEq, Eq)]
-enum Command {
-    Help,
-    Version,
-    Ping(String),
-    Nodes(String),
-    Spawn {
-        workspace_id: String,
-        provider: Option<String>,
-        name: Option<String>,
-    },
-    Edges(String),
-    Connect {
-        workspace_id: String,
-        source: String,
-        target: String,
-    },
-    Disconnect {
-        workspace_id: String,
-        edge_id: String,
-    },
-}
+use piettro_control::protocol::{COMMANDS, ENV_SESSION};
+use piettro_control::{Client, ControlCommand, Endpoint};
+use serde_json::{Value, json};
 
 fn main() -> ExitCode {
-    if let Err(error) = run() {
-        eprintln!("piettro: {error}");
-        return ExitCode::FAILURE;
+    match run() {
+        Ok(Some(output)) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&output).unwrap_or(Value::Null.to_string())
+            );
+            ExitCode::SUCCESS
+        }
+        Ok(None) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
     }
-    ExitCode::SUCCESS
 }
 
-fn run() -> CliResult<()> {
-    match parse_args(env::args().skip(1))? {
-        Command::Help => {
+fn run() -> Result<Option<Value>, String> {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let first = match args.first() {
+        Some(arg) => arg.as_str(),
+        None => {
             print_help();
-            Ok(())
+            return Ok(None);
         }
-        Command::Version => {
-            println!("piettro {}", env!("CARGO_PKG_VERSION"));
-            Ok(())
+    };
+
+    if matches!(first, "help" | "--help" | "-h") {
+        print_help();
+        return Ok(None);
+    }
+    if matches!(first, "version" | "--version" | "-V") {
+        println!("piettro {}", env!("CARGO_PKG_VERSION"));
+        return Ok(None);
+    }
+
+    let workspace = first.to_string();
+    let command = match args.get(1) {
+        Some(command) => command.as_str(),
+        None => {
+            print_help();
+            return Ok(None);
         }
-        Command::Ping(workspace_id) => ping(&workspace_id),
-        Command::Nodes(workspace_id) => nodes(&workspace_id),
-        Command::Spawn {
-            workspace_id,
-            provider,
-            name,
-        } => spawn(&workspace_id, provider, name),
-        Command::Edges(workspace_id) => edges(&workspace_id),
-        Command::Connect {
-            workspace_id,
-            source,
-            target,
-        } => connect(&workspace_id, &source, &target),
-        Command::Disconnect {
-            workspace_id,
-            edge_id,
-        } => disconnect(&workspace_id, &edge_id),
+    };
+    if matches!(command, "help" | "--help" | "-h") {
+        print_help();
+        return Ok(None);
+    }
+    let rest = &args[2..];
+    let endpoint = env::var("PIETTRO_CONTROL_ENDPOINT")
+        .map_err(|_| "PIETTRO_CONTROL_ENDPOINT is not set".to_string())?;
+    let token = env::var("PIETTRO_CONTROL_TOKEN")
+        .map_err(|_| "PIETTRO_CONTROL_TOKEN is not set".to_string())?;
+    let endpoint: Endpoint = endpoint
+        .parse::<Endpoint>()
+        .map_err(|error| error.to_string())?;
+    let mut client =
+        Client::connect(&endpoint, token, &workspace).map_err(|error| error.to_string())?;
+
+    let (control, params) = match command {
+        "ping" => (ControlCommand::Ping, json!({})),
+        "terminals" => (ControlCommand::ListTerminals, json!({})),
+        "nodes" => (ControlCommand::ListNodes, json!({})),
+        "spawn" => route_spawn(rest)?,
+        "edges" => (ControlCommand::ListEdges, json!({})),
+        "connect" => {
+            let source = rest
+                .first()
+                .ok_or_else(|| usage("connect <source> <target>"))?;
+            let target = rest
+                .get(1)
+                .ok_or_else(|| usage("connect <source> <target>"))?;
+            (
+                ControlCommand::CreateEdge,
+                json!({ "source": source, "target": target }),
+            )
+        }
+        "disconnect" => {
+            let id = rest.first().ok_or_else(|| usage("disconnect <edge-id>"))?;
+            (ControlCommand::DeleteEdge, json!({ "id": id }))
+        }
+        "note" => route_note(rest)?,
+        "tell" => route_tell(rest)?,
+        "inbox" => (
+            ControlCommand::Inbox,
+            json!({ "session": env::var(ENV_SESSION).ok() }),
+        ),
+        "reply" => route_reply(rest)?,
+        "help" | "--help" | "-h" => {
+            print_help();
+            return Ok(None);
+        }
+        other => return Err(format!("unknown command: {other}")),
+    };
+
+    let response = client
+        .request(control, params)
+        .map_err(|error| error.to_string())?;
+    if response.ok {
+        Ok(Some(response.result.unwrap_or(Value::Null)))
+    } else {
+        let error = response.error.unwrap_or(piettro_control::ControlError {
+            code: "internal".to_string(),
+            message: "unknown error".to_string(),
+        });
+        Err(format!("{}: {}", error.code, error.message))
     }
 }
 
-fn parse_args<I>(args: I) -> CliResult<Command>
-where
-    I: IntoIterator<Item = String>,
-{
-    let mut args = args.into_iter();
-    let first = args.next();
-
-    match first.as_deref() {
-        None | Some("help") | Some("--help") | Some("-h") => Ok(Command::Help),
-        Some("version") | Some("--version") | Some("-V") => Ok(Command::Version),
-        Some(workspace_id) => {
-            let workspace_id = workspace_id.trim();
-            if workspace_id.is_empty() {
-                return Err(ClientError::Protocol("a workspace id is required".into()));
-            }
-
-            match args.next().as_deref() {
-                Some("ping") => Ok(Command::Ping(workspace_id.to_string())),
-                Some("nodes") => Ok(Command::Nodes(workspace_id.to_string())),
-                Some("spawn") => {
-                    let (provider, name) = parse_spawn_args(&mut args)?;
-                    Ok(Command::Spawn {
-                        workspace_id: workspace_id.to_string(),
-                        provider,
-                        name,
-                    })
-                }
-                Some("edges") => {
-                    ensure_end(&mut args, "edges")?;
-                    Ok(Command::Edges(workspace_id.to_string()))
-                }
-                Some("connect") => {
-                    let source = require_arg(&mut args, "source")?;
-                    let target = require_arg(&mut args, "target")?;
-                    ensure_end(&mut args, "connect")?;
-                    Ok(Command::Connect {
-                        workspace_id: workspace_id.to_string(),
-                        source,
-                        target,
-                    })
-                }
-                Some("disconnect") => {
-                    let edge_id = require_arg(&mut args, "edge id")?;
-                    ensure_end(&mut args, "disconnect")?;
-                    Ok(Command::Disconnect {
-                        workspace_id: workspace_id.to_string(),
-                        edge_id,
-                    })
-                }
-                Some(command) => Err(ClientError::Protocol(format!("unknown command: {command}"))),
-                None => Err(ClientError::Protocol(
-                    "a command is required after the workspace id".into(),
-                )),
-            }
-        }
-    }
-}
-
-fn parse_spawn_args<I>(args: &mut I) -> CliResult<(Option<String>, Option<String>)>
-where
-    I: Iterator<Item = String>,
-{
+fn route_spawn(args: &[String]) -> Result<(ControlCommand, Value), String> {
     let mut provider = None;
     let mut name = None;
-
-    while let Some(flag) = args.next() {
-        match flag.as_str() {
-            "--provider" => provider = Some(require_value(args, "--provider")?),
-            "--name" => name = Some(require_value(args, "--name")?),
-            other => {
-                return Err(ClientError::Protocol(format!(
-                    "unknown spawn option: {other}"
-                )));
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--provider" => {
+                provider = Some(
+                    args.get(index + 1)
+                        .ok_or_else(|| usage("spawn --provider <name>"))?
+                        .clone(),
+                );
+                index += 2;
             }
+            "--name" => {
+                name = Some(
+                    args.get(index + 1)
+                        .ok_or_else(|| usage("spawn --name <title>"))?
+                        .clone(),
+                );
+                index += 2;
+            }
+            other => return Err(format!("unknown spawn option: {other}")),
         }
     }
+    Ok((
+        ControlCommand::CreateTerminal,
+        json!({ "provider": provider, "name": name }),
+    ))
+}
 
-    Ok((provider, name))
+fn route_note(args: &[String]) -> Result<(ControlCommand, Value), String> {
+    let subcommand = args.first().map(String::as_str).unwrap_or("list");
+    match subcommand {
+        "list" => Ok((ControlCommand::NoteList, json!({}))),
+        "get" => {
+            let id = args.get(1).ok_or_else(|| usage("note get <id>"))?;
+            Ok((ControlCommand::NoteGet, json!({ "id": id })))
+        }
+        "set" => {
+            let id = args
+                .get(1)
+                .ok_or_else(|| usage("note set <id> <content>"))?;
+            let content = args[2..].join(" ").trim().to_string();
+            if content.is_empty() {
+                return Err(usage("note set <id> <content>"));
+            }
+            Ok((
+                ControlCommand::NoteSet,
+                json!({ "id": id, "content": content }),
+            ))
+        }
+        "new" => {
+            let mut title = None;
+            let mut color = None;
+            let mut content = None;
+            let mut index = 1;
+            while index < args.len() {
+                match args[index].as_str() {
+                    "--title" => {
+                        title = Some(
+                            args.get(index + 1)
+                                .ok_or_else(|| usage("note new --title <title>"))?
+                                .clone(),
+                        );
+                        index += 2;
+                    }
+                    "--color" => {
+                        color = Some(
+                            args.get(index + 1)
+                                .ok_or_else(|| usage("note new --color <color>"))?
+                                .clone(),
+                        );
+                        index += 2;
+                    }
+                    "--content" => {
+                        content = Some(
+                            args.get(index + 1)
+                                .ok_or_else(|| usage("note new --content <content>"))?
+                                .clone(),
+                        );
+                        index += 2;
+                    }
+                    other => return Err(format!("unknown note new option: {other}")),
+                }
+            }
+            Ok((
+                ControlCommand::NoteCreate,
+                json!({ "title": title, "color": color, "content": content }),
+            ))
+        }
+        other => Err(format!("unknown note subcommand: {other}")),
+    }
+}
+
+fn route_tell(args: &[String]) -> Result<(ControlCommand, Value), String> {
+    let mut wait = false;
+    let mut words = args.to_vec();
+    if words.last().map(String::as_str) == Some("--wait") {
+        wait = true;
+        words.pop();
+    }
+    let target = words
+        .first()
+        .ok_or_else(|| usage("tell <id> <message> [--wait]"))?;
+    let message = words[1..].join(" ").trim().to_string();
+    if message.is_empty() {
+        return Err(usage("tell <id> <message> [--wait]"));
+    }
+    Ok((
+        ControlCommand::Tell,
+        json!({
+            "target": target,
+            "message": message,
+            "from": env::var(ENV_SESSION).ok(),
+            "wait": wait,
+        }),
+    ))
+}
+
+fn route_reply(args: &[String]) -> Result<(ControlCommand, Value), String> {
+    let id = args
+        .first()
+        .ok_or_else(|| usage("reply <message-id> <message>"))?;
+    let message = args[1..].join(" ").trim().to_string();
+    if message.is_empty() {
+        return Err(usage("reply <message-id> <message>"));
+    }
+    Ok((
+        ControlCommand::Reply,
+        json!({
+            "id": id,
+            "message": message,
+            "from": env::var(ENV_SESSION).ok(),
+        }),
+    ))
+}
+
+fn usage(command: &str) -> String {
+    format!("usage: piettro <workspace-id> {command}")
 }
 
 fn print_help() {
-    println!("piettro — control a local Piettro workspace");
-    println!();
-    println!("Usage: piettro <workspace-id> <command> [options]");
-    println!();
-    println!("Commands:");
+    println!("piettro control CLI");
     for brief in COMMANDS {
-        println!("  {:<72} {}", brief.usage, brief.description);
+        println!("  {}", brief.usage);
+        println!("      {}", brief.description);
     }
-    println!();
-    println!("Capabilities:");
-    println!("{}", capability_brief());
-}
-
-fn ping(workspace_id: &str) -> CliResult<()> {
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.ping()?)
-}
-
-fn nodes(workspace_id: &str) -> CliResult<()> {
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.request_ok(ControlCommand::ListNodes, serde_json::Value::Null)?)
-}
-
-fn spawn(workspace_id: &str, provider: Option<String>, name: Option<String>) -> CliResult<()> {
-    let params = serde_json::json!({
-        "provider": provider,
-        "name": name,
-    });
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.request_ok(ControlCommand::CreateTerminal, params)?)
-}
-
-fn edges(workspace_id: &str) -> CliResult<()> {
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.request_ok(ControlCommand::ListEdges, serde_json::Value::Null)?)
-}
-
-fn connect(workspace_id: &str, source: &str, target: &str) -> CliResult<()> {
-    let params = serde_json::json!({
-        "source": source,
-        "target": target,
-    });
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.request_ok(ControlCommand::CreateEdge, params)?)
-}
-
-fn disconnect(workspace_id: &str, edge_id: &str) -> CliResult<()> {
-    let params = serde_json::json!({ "id": edge_id });
-    let mut client = Client::from_env(workspace_id)?;
-    print_json(client.request_ok(ControlCommand::DeleteEdge, params)?)
-}
-
-fn require_arg<I>(args: &mut I, label: &str) -> CliResult<String>
-where
-    I: Iterator<Item = String>,
-{
-    match args.next() {
-        Some(value) if !value.trim().is_empty() => Ok(value),
-        _ => Err(ClientError::Protocol(format!("{label} is required"))),
-    }
-}
-
-fn ensure_end<I>(args: &mut I, command: &str) -> CliResult<()>
-where
-    I: Iterator<Item = String>,
-{
-    match args.next() {
-        None => Ok(()),
-        Some(_) => Err(ClientError::Protocol(format!(
-            "unexpected argument to {command}"
-        ))),
-    }
-}
-
-fn require_value<I>(args: &mut I, flag: &str) -> CliResult<String>
-where
-    I: Iterator<Item = String>,
-{
-    match args.next() {
-        Some(value) if !value.trim().is_empty() => Ok(value),
-        _ => Err(ClientError::Protocol(format!("{flag} needs a value"))),
-    }
-}
-
-fn print_json(value: serde_json::Value) -> CliResult<()> {
-    let line = serde_json::to_string_pretty(&value)?;
-    println!("{line}");
-    Ok(())
 }
 
 #[cfg(test)]
@@ -243,92 +269,53 @@ mod tests {
     use super::*;
 
     fn args(values: &[&str]) -> Vec<String> {
-        values.iter().map(|value| (*value).to_string()).collect()
+        values.iter().map(|value| value.to_string()).collect()
     }
 
     #[test]
-    fn parses_ping_with_a_workspace_id() {
-        assert_eq!(
-            parse_args(args(&["ws-1", "ping"])).unwrap(),
-            Command::Ping("ws-1".into())
-        );
+    fn note_routes_cover_every_subcommand() {
+        let (list, params) = route_note(&args(&["list"])).unwrap();
+        assert_eq!(list, ControlCommand::NoteList);
+        assert_eq!(params, json!({}));
+
+        let (get, params) = route_note(&args(&["get", "note-1"])).unwrap();
+        assert_eq!(get, ControlCommand::NoteGet);
+        assert_eq!(params["id"], "note-1");
+
+        let (set, params) = route_note(&args(&["set", "note-1", "Ship", "F4"])).unwrap();
+        assert_eq!(set, ControlCommand::NoteSet);
+        assert_eq!(params["content"], "Ship F4");
+
+        let (create, params) = route_note(&args(&["new", "--title", "Roadmap"])).unwrap();
+        assert_eq!(create, ControlCommand::NoteCreate);
+        assert_eq!(params["title"], "Roadmap");
     }
 
     #[test]
-    fn parses_nodes_with_a_workspace_id() {
-        assert_eq!(
-            parse_args(args(&["ws-1", "nodes"])).unwrap(),
-            Command::Nodes("ws-1".into())
-        );
+    fn tell_accepts_wait_as_the_last_argument() {
+        let (command, params) =
+            route_tell(&args(&["session-2", "hello", "there", "--wait"])).unwrap();
+        assert_eq!(command, ControlCommand::Tell);
+        assert_eq!(params["target"], "session-2");
+        assert_eq!(params["message"], "hello there");
+        assert_eq!(params["wait"], true);
     }
 
     #[test]
-    fn parses_spawn_flags() {
-        assert_eq!(
-            parse_args(args(&[
-                "ws-1",
-                "spawn",
-                "--provider",
-                "opencode",
-                "--name",
-                "Reviewer",
-            ]))
-            .unwrap(),
-            Command::Spawn {
-                workspace_id: "ws-1".into(),
-                provider: Some("opencode".into()),
-                name: Some("Reviewer".into()),
-            }
-        );
+    fn reply_requires_an_id_and_a_body() {
+        assert!(route_reply(&args(&["msg-1"])).is_err());
+        let (command, params) = route_reply(&args(&["msg-1", "hi", "back"])).unwrap();
+        assert_eq!(command, ControlCommand::Reply);
+        assert_eq!(params["id"], "msg-1");
+        assert_eq!(params["message"], "hi back");
     }
 
     #[test]
-    fn parses_shell_spawn_without_flags() {
-        assert_eq!(
-            parse_args(args(&["ws-1", "spawn"])).unwrap(),
-            Command::Spawn {
-                workspace_id: "ws-1".into(),
-                provider: None,
-                name: None,
-            }
-        );
-    }
-
-    #[test]
-    fn parses_graph_commands() {
-        assert_eq!(
-            parse_args(args(&["ws-1", "edges"])).unwrap(),
-            Command::Edges("ws-1".into())
-        );
-        assert_eq!(
-            parse_args(args(&["ws-1", "connect", "a", "b"])).unwrap(),
-            Command::Connect {
-                workspace_id: "ws-1".into(),
-                source: "a".into(),
-                target: "b".into(),
-            }
-        );
-        assert_eq!(
-            parse_args(args(&["ws-1", "disconnect", "edge-1"])).unwrap(),
-            Command::Disconnect {
-                workspace_id: "ws-1".into(),
-                edge_id: "edge-1".into(),
-            }
-        );
-    }
-
-    #[test]
-    fn rejects_unknown_commands_and_options() {
-        assert!(parse_args(args(&["ws-1", "bogus"])).is_err());
-        assert!(parse_args(args(&["ws-1", "connect", "a"])).is_err());
-        assert!(parse_args(args(&["ws-1", "spawn", "--role", "x"])).is_err());
-        assert!(parse_args(args(&[" ", "ping"])).is_err());
-    }
-
-    #[test]
-    fn parses_help_and_version_without_a_workspace() {
-        assert_eq!(parse_args(args(&["help"])).unwrap(), Command::Help);
-        assert_eq!(parse_args(args(&["--version"])).unwrap(), Command::Version);
-        assert_eq!(parse_args(Vec::new()).unwrap(), Command::Help);
+    fn spawn_accepts_provider_and_name() {
+        let (command, params) =
+            route_spawn(&args(&["--provider", "opencode", "--name", "Reviewer"])).unwrap();
+        assert_eq!(command, ControlCommand::CreateTerminal);
+        assert_eq!(params["provider"], "opencode");
+        assert_eq!(params["name"], "Reviewer");
     }
 }
