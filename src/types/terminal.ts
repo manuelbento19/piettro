@@ -27,4 +27,5 @@ export interface SessionInfo {
   cols: number;
   rows: number;
   nodeId?: string;
+  workspaceId?: string;
 }

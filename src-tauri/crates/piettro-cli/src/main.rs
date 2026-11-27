@@ -100,18 +100,10 @@ fn run() -> Result<Option<Value>, String> {
         other => return Err(format!("unknown command: {other}")),
     };
 
-    let response = client
-        .request(control, params)
+    let result = client
+        .request_ok(control, params)
         .map_err(|error| error.to_string())?;
-    if response.ok {
-        Ok(Some(response.result.unwrap_or(Value::Null)))
-    } else {
-        let error = response.error.unwrap_or(piettro_control::ControlError {
-            code: "internal".to_string(),
-            message: "unknown error".to_string(),
-        });
-        Err(format!("{}: {}", error.code, error.message))
-    }
+    Ok(Some(result))
 }
 
 fn route_spawn(args: &[String]) -> Result<(ControlCommand, Value), String> {

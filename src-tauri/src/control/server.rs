@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -204,19 +204,16 @@ impl Context {
         result: Option<Value>,
         error: Option<ControlError>,
     ) -> bool {
-        let pending = self
-            .pending
-            .lock()
-            .ok()
-            .and_then(|mut pending| pending.remove(request_id));
-
-        match pending {
-            Some(pending) => pending
-                .sender
-                .send(FrontendResponse { result, error })
-                .is_ok(),
-            None => false,
-        }
+        let Ok(mut pending) = lock(&self.pending, "the control bridge is unavailable") else {
+            return false;
+        };
+        let Some(pending) = pending.remove(request_id) else {
+            return false;
+        };
+        pending
+            .sender
+            .send(FrontendResponse { result, error })
+            .is_ok()
     }
 
     fn emit(&self, event: &str, payload: Value) -> Result<(), String> {
@@ -241,10 +238,7 @@ impl Context {
         let (sender, receiver) = mpsc::channel();
 
         {
-            let mut pending = self
-                .pending
-                .lock()
-                .map_err(|_| internal_error("control bridge lock poisoned"))?;
+            let mut pending = lock(&self.pending, "the control bridge is unavailable")?;
             pending.insert(request_id.clone(), Pending { sender });
         }
 
@@ -255,7 +249,7 @@ impl Context {
         }
 
         if let Err(error) = emit(event, payload) {
-            if let Ok(mut pending) = self.pending.lock() {
+            if let Ok(mut pending) = lock(&self.pending, "the control bridge is unavailable") {
                 pending.remove(&request_id);
             }
             return Err(ControlError {
@@ -265,7 +259,7 @@ impl Context {
         }
 
         let response = receiver.recv_timeout(timeout);
-        if let Ok(mut pending) = self.pending.lock() {
+        if let Ok(mut pending) = lock(&self.pending, "the control bridge is unavailable") {
             pending.remove(&request_id);
         }
 
@@ -298,6 +292,12 @@ fn invalid_input(message: impl Into<String>) -> ControlError {
         code: "invalid_input".into(),
         message: message.into(),
     }
+}
+
+fn lock<'a, T>(mutex: &'a Mutex<T>, message: &str) -> Result<MutexGuard<'a, T>, ControlError> {
+    mutex
+        .lock()
+        .map_err(|_| internal_error(format!("{message}: lock poisoned")))
 }
 
 fn endpoint_for(data_dir: &Path) -> Endpoint {
@@ -410,7 +410,7 @@ fn handle_connection(stream: LocalSocketStream, token: String, context: Arc<Cont
         }
 
         let response = match serde_json::from_str::<ControlRequest>(&line) {
-            Ok(request) => dispatch(&request, &token, Some(&context)),
+            Ok(request) => dispatch(&request, &token, &context),
             Err(error) => ControlResponse::error(String::new(), "bad_request", error.to_string()),
         };
 
@@ -431,7 +431,7 @@ fn write_response(
     reader.get_mut().flush()
 }
 
-fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) -> ControlResponse {
+fn dispatch(request: &ControlRequest, token: &str, context: &Context) -> ControlResponse {
     if !constant_time_eq(request.token.as_bytes(), token.as_bytes()) {
         return ControlResponse::error(request.id.clone(), "unauthorized", "invalid control token");
     }
@@ -448,71 +448,21 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
             request.id.clone(),
             json!({ "app": "piettro", "version": env!("CARGO_PKG_VERSION") }),
         ),
-        ControlCommand::ListNodes => match context {
-            Some(context) => list_nodes(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::CreateTerminal => match context {
-            Some(context) => create_terminal(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::ListEdges => match context {
-            Some(context) => list_edges(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::CreateEdge => match context {
-            Some(context) => create_edge(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::DeleteEdge => match context {
-            Some(context) => delete_edge(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::ListTerminals => match context {
-            Some(context) => list_terminals(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
+        ControlCommand::ListNodes => list_nodes(context, request),
+        ControlCommand::CreateTerminal => create_terminal(context, request),
+        ControlCommand::ListEdges => list_edges(context, request),
+        ControlCommand::CreateEdge => create_edge(context, request),
+        ControlCommand::DeleteEdge => delete_edge(context, request),
+        ControlCommand::ListTerminals => list_terminals(context, request),
         ControlCommand::NoteList
         | ControlCommand::NoteGet
         | ControlCommand::NoteSet
-        | ControlCommand::NoteCreate => match context {
-            Some(context) => notes(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::Tell => match context {
-            Some(context) => tell_with(context, request, |event, payload| {
-                context.emit(event, payload)
-            }),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::Inbox => match context {
-            Some(context) => inbox(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
-        ControlCommand::Reply => match context {
-            Some(context) => reply(context, request),
-            None => {
-                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
-            }
-        },
+        | ControlCommand::NoteCreate => notes(context, request),
+        ControlCommand::Tell => tell_with(context, request, |event, payload| {
+            context.emit(event, payload)
+        }),
+        ControlCommand::Inbox => inbox(context, request),
+        ControlCommand::Reply => reply(context, request),
     }
 }
 
@@ -590,10 +540,7 @@ where
         .unwrap_or_default();
 
     let reconciliation = {
-        let mut graphs = context
-            .graphs
-            .lock()
-            .map_err(|_| internal_error("the graph cache is unavailable"))?;
+        let mut graphs = lock(&context.graphs, "the graph cache is unavailable")?;
         graph::reconcile(&mut graphs, &request.workspace_id, &nodes, &edges)?
     };
     if reconciliation.added > 0 || reconciliation.removed > 0 {
@@ -775,11 +722,9 @@ where
     };
 
     {
-        let mut graphs = match context.graphs.lock() {
+        let mut graphs = match lock(&context.graphs, "the graph cache is unavailable") {
             Ok(graphs) => graphs,
-            Err(_) => {
-                return control_failure(request, internal_error("the graph cache is unavailable"));
-            }
+            Err(error) => return control_failure(request, error),
         };
         if let Err(error) = graph::insert(&mut graphs, &request.workspace_id, edge.clone()) {
             return control_failure(request, error);
@@ -831,11 +776,9 @@ where
     };
 
     {
-        let mut graphs = match context.graphs.lock() {
+        let mut graphs = match lock(&context.graphs, "the graph cache is unavailable") {
             Ok(graphs) => graphs,
-            Err(_) => {
-                return control_failure(request, internal_error("the graph cache is unavailable"));
-            }
+            Err(error) => return control_failure(request, error),
         };
         graph::remove(&mut graphs, &request.workspace_id, &edge_id);
     }
@@ -1095,11 +1038,9 @@ fn inbox(context: &Context, request: &ControlRequest) -> ControlResponse {
         Ok(session) => session,
         Err(error) => return control_failure(request, error),
     };
-    let messages = match context.mailboxes.lock() {
+    let messages = match lock(&context.mailboxes, "the inbox is unavailable") {
         Ok(mut mailboxes) => mailboxes.remove(&session.id).unwrap_or_default(),
-        Err(_) => {
-            return control_failure(request, internal_error("the inbox is unavailable"));
-        }
+        Err(error) => return control_failure(request, error),
     };
     let messages: Vec<Value> = messages
         .into_iter()
@@ -1132,9 +1073,9 @@ fn reply(context: &Context, request: &ControlRequest) -> ControlResponse {
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    let mut waiters = match context.waiters.lock() {
+    let mut waiters = match lock(&context.waiters, "the waiters are unavailable") {
         Ok(waiters) => waiters,
-        Err(_) => return control_failure(request, internal_error("the waiters are unavailable")),
+        Err(error) => return control_failure(request, error),
     };
     let Some(waiter) = waiters.get(id) else {
         return control_failure(
@@ -1222,12 +1163,12 @@ fn ensure_connected(
     to: &crate::terminal::SessionInfo,
 ) -> Result<(), ControlError> {
     let (Some(from_node), Some(to_node)) = (from.node_id.as_deref(), to.node_id.as_deref()) else {
-        return Ok(());
+        return Err(ControlError {
+            code: "not_connected".into(),
+            message: "both sessions must be attached to canvas nodes before messaging".into(),
+        });
     };
-    let graphs = context
-        .graphs
-        .lock()
-        .map_err(|_| internal_error("the graph cache is unavailable"))?;
+    let graphs = lock(&context.graphs, "the graph cache is unavailable")?;
     if !graph::is_connected(&graphs, &request.workspace_id, from_node, to_node) {
         return Err(ControlError {
             code: "not_connected".into(),
@@ -1244,7 +1185,7 @@ fn register_waiter(
     recipient: &str,
 ) -> mpsc::Receiver<String> {
     let (sender, receiver) = mpsc::channel();
-    if let Ok(mut waiters) = context.waiters.lock() {
+    if let Ok(mut waiters) = lock(&context.waiters, "the waiters are unavailable") {
         waiters.insert(
             message_id.to_string(),
             Waiter {
@@ -1258,7 +1199,7 @@ fn register_waiter(
 }
 
 fn unregister_waiter(context: &Context, message_id: &str) {
-    if let Ok(mut waiters) = context.waiters.lock() {
+    if let Ok(mut waiters) = lock(&context.waiters, "the waiters are unavailable") {
         waiters.remove(message_id);
     }
 }
@@ -1289,7 +1230,7 @@ fn deliver_message(
         .write(target, &message_line(&message.text))
         .map_err(|error| internal_error(format!("could not deliver the message: {error}")))?;
 
-    if let Ok(mut mailboxes) = context.mailboxes.lock() {
+    if let Ok(mut mailboxes) = lock(&context.mailboxes, "the inbox is unavailable") {
         let inbox = mailboxes.entry(target.to_string()).or_default();
         inbox.push(message);
         if inbox.len() > MAX_INBOX {
@@ -1443,27 +1384,37 @@ mod tests {
 
     #[test]
     fn dispatch_checks_the_token() {
+        let dir = test_dir();
+        let (context, _) = test_context(&dir);
         let request = request(ControlCommand::Ping, Value::Null);
-        let response = dispatch(&request, "right", None);
+        let response = dispatch(&request, "right", &context);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "unauthorized");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn dispatch_requires_a_workspace_id() {
+        let dir = test_dir();
+        let (context, _) = test_context(&dir);
         let mut request = request(ControlCommand::Ping, Value::Null);
         request.workspace_id = " ".into();
-        let response = dispatch(&request, "token", None);
+        let response = dispatch(&request, "token", &context);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn list_nodes_requires_an_app_bridge() {
-        let request = request(ControlCommand::ListNodes, Value::Null);
-        let response = dispatch(&request, "token", None);
+    fn list_nodes_reports_a_missing_app_bridge() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let mut request = request(ControlCommand::ListNodes, Value::Null);
+        request.workspace_id = workspace_id;
+        let response = dispatch(&request, "token", &context);
         assert!(!response.ok);
-        assert_eq!(response.error.unwrap().code, "internal");
+        assert_eq!(response.error.unwrap().code, "transport_error");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1475,7 +1426,7 @@ mod tests {
             json!({ "provider": "not-a-provider" }),
         );
         request.workspace_id = workspace_id;
-        let response = dispatch(&request, "token", Some(&context));
+        let response = dispatch(&request, "token", &context);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
         let _ = fs::remove_dir_all(&dir);
@@ -1490,7 +1441,7 @@ mod tests {
             json!({ "provider": "opencode", "name": "x".repeat(MAX_NAME_LEN + 1) }),
         );
         request.workspace_id = workspace_id;
-        let response = dispatch(&request, "token", Some(&context));
+        let response = dispatch(&request, "token", &context);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
         let _ = fs::remove_dir_all(&dir);
@@ -1658,7 +1609,7 @@ mod tests {
             json!({ "id": "note-1", "content": "x".repeat(MAX_NOTE_BYTES + 1) }),
         );
         request.workspace_id = workspace_id;
-        let response = dispatch(&request, "token", Some(&context));
+        let response = dispatch(&request, "token", &context);
         assert!(!response.ok);
         assert_eq!(response.error.unwrap().code, "invalid_input");
         let _ = fs::remove_dir_all(&dir);
@@ -1907,6 +1858,27 @@ mod tests {
         assert_eq!(error.code, "workspace_mismatch");
 
         context.terminals.kill(&session_id).ok();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn messaging_requires_both_sessions_to_be_attached() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let session = crate::terminal::SessionInfo {
+            id: "session-1".into(),
+            kind: SessionKind::Agent.as_str().into(),
+            program: "test".into(),
+            cwd: dir.to_string_lossy().into_owned(),
+            cols: 80,
+            rows: 24,
+            node_id: None,
+            workspace_id: Some(workspace_id),
+        };
+        let request = request(ControlCommand::Tell, Value::Null);
+
+        let error = ensure_connected(&context, &request, &session, &session).unwrap_err();
+        assert_eq!(error.code, "not_connected");
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -165,6 +165,11 @@ pub struct CommandBrief {
 
 pub const COMMANDS: &[CommandBrief] = &[
     CommandBrief {
+        command: "version",
+        usage: "piettro version",
+        description: "Print the CLI version",
+    },
+    CommandBrief {
         command: "ping",
         usage: "piettro <workspace-id> ping",
         description: "Check whether the control channel is reachable",
