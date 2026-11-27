@@ -8,6 +8,7 @@ import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
 import { useWorkspacePath } from "@/components/canvas/workspace-path";
+import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
 import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
@@ -34,6 +35,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const { updateNodeData, deleteElements } = useReactFlow();
   const { state } = useAgentsStore();
   const workspacePath = useWorkspacePath();
+  const { workspace } = useWorkspaceOutlet();
   const [configOpen, setConfigOpen] = useState(false);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -225,6 +227,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             ...(launchRole ? { role: launchRole } : {}),
             ...(workspacePath ? { cwd: workspacePath } : {}),
             nodeId: id,
+            workspaceId: workspace.id,
           },
           onEvent,
         );
@@ -260,7 +263,17 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       sessionIdRef.current = null;
       if (sessionId && owned) void terminalService.kill(sessionId).catch(() => {});
     };
-  }, [terminal, active, sessionKind, provider, config, launchRole, workspacePath, id]);
+  }, [
+    terminal,
+    active,
+    sessionKind,
+    provider,
+    config,
+    launchRole,
+    workspacePath,
+    workspace.id,
+    id,
+  ]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
   const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];

@@ -6,8 +6,8 @@
 //! it picks them up automatically:
 //!
 //! ```text
-//! <workspace>/.piettro/agents/<slug>/AGENTS.md   (and CLAUDE.md for Claude Code)
-//! <workspace>/.piettro/agents/<slug>/role.json   (portable manifest)
+//! <workspace>/.piettro/agents/<slug>/AGENTS.md   (and CLAUDE.md always)
+//! <workspace>/.piettro/agents/<slug>/role.json   (portable manifest, when a role exists)
 //! ```
 //!
 //! The slug is derived from the role name and can never contain a path separator
@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
+use piettro_control::capability_brief;
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
@@ -93,32 +94,41 @@ fn document(role: &RoleSpec) -> String {
     format!("# Role: {name}\n\n{}\n", role.instructions.trim())
 }
 
-/// Write the role files under `workspace` and return the directory to run in.
-///
-/// `provider` selects the agent-specific entry point: Claude Code reads
-/// `CLAUDE.md`, everything else reads `AGENTS.md`. Both are written for Claude so
-/// the role also travels to other agents in the same directory.
-pub fn prepare(workspace: &Path, role: &RoleSpec, provider: Option<&str>) -> AppResult<PathBuf> {
-    validate(role)?;
-
-    let dir = workspace
-        .join(ROLE_ROOT)
-        .join("agents")
-        .join(slug(&role.name));
-    std::fs::create_dir_all(&dir)?;
-
-    let document = document(role);
-    std::fs::write(dir.join("AGENTS.md"), &document)?;
-    if provider == Some("claude") {
-        std::fs::write(dir.join("CLAUDE.md"), &document)?;
+/// Write the role and capability files under `workspace` and return the
+/// directory to run in. The brief is always injected so every agent knows how to
+/// use the control channel, even when no role was configured.
+pub fn prepare(
+    workspace: &Path,
+    role: Option<&RoleSpec>,
+    _provider: Option<&str>,
+) -> AppResult<PathBuf> {
+    if let Some(role) = role {
+        validate(role)?;
     }
 
-    let manifest = serde_json::json!({
-        "name": role.name.trim(),
-        "prompt": role.instructions.trim(),
-    });
-    let manifest = serde_json::to_vec_pretty(&manifest)?;
-    std::fs::write(dir.join("role.json"), manifest)?;
+    let dir = workspace.join(ROLE_ROOT).join("agents").join(
+        role.map(|role| slug(&role.name))
+            .unwrap_or_else(|| "default".into()),
+    );
+    std::fs::create_dir_all(&dir)?;
+
+    let mut document = role.map(document).unwrap_or_default();
+    if !document.is_empty() {
+        document.push('\n');
+    }
+    document.push_str(&capability_brief());
+    document.push('\n');
+    std::fs::write(dir.join("AGENTS.md"), &document)?;
+    std::fs::write(dir.join("CLAUDE.md"), &document)?;
+
+    if let Some(role) = role {
+        let manifest = serde_json::json!({
+            "name": role.name.trim(),
+            "prompt": role.instructions.trim(),
+        });
+        let manifest = serde_json::to_vec_pretty(&manifest)?;
+        std::fs::write(dir.join("role.json"), manifest)?;
+    }
 
     Ok(dir)
 }
@@ -188,7 +198,7 @@ mod tests {
 
         let dir = prepare(
             &workspace,
-            &role("Reviewer", "Review every diff."),
+            Some(&role("Reviewer", "Review every diff.")),
             Some("claude"),
         )
         .expect("role should be prepared");
@@ -205,6 +215,7 @@ mod tests {
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.contains("# Role: Reviewer"));
         assert!(agents.contains("Review every diff."));
+        assert!(agents.contains(&capability_brief()));
 
         let claude = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
         assert_eq!(claude, agents, "claude mirrors the AGENTS.md document");
@@ -217,18 +228,16 @@ mod tests {
     }
 
     #[test]
-    fn prepare_omits_claude_md_for_other_providers() {
+    fn prepare_injects_the_brief_without_a_role() {
         let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let dir = prepare(
-            &workspace,
-            &role("Coder", "Implement features."),
-            Some("codex"),
-        )
-        .unwrap();
-        assert!(dir.join("AGENTS.md").is_file());
-        assert!(!dir.join("CLAUDE.md").exists());
+        let dir = prepare(&workspace, None, Some("opencode")).unwrap();
+        let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+        assert!(agents.contains(&capability_brief()));
+        assert!(!agents.contains("# Role:"));
+        assert!(dir.join("CLAUDE.md").is_file());
+        assert!(!dir.join("role.json").exists());
 
         std::fs::remove_dir_all(&workspace).ok();
     }
@@ -238,7 +247,7 @@ mod tests {
         let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let err = prepare(&workspace, &role("Reviewer", "  "), Some("opencode")).unwrap_err();
+        let err = prepare(&workspace, Some(&role("Reviewer", "  ")), Some("opencode")).unwrap_err();
         assert_eq!(err.code(), "invalid_input");
         assert!(
             !workspace.join(ROLE_ROOT).exists(),

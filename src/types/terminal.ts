@@ -9,6 +9,7 @@ export interface TerminalSpec {
   role?: RoleSpec;
   cwd?: string;
   nodeId?: string;
+  workspaceId?: string;
   cols: number;
   rows: number;
 }

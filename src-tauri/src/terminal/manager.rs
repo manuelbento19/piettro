@@ -3,7 +3,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use piettro_control::protocol::{ENV_CLI, ENV_ENDPOINT, ENV_TOKEN};
+use piettro_control::protocol::{ENV_CLI, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN, ENV_WORKSPACE};
 use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use uuid::Uuid;
 
@@ -43,10 +43,9 @@ impl TerminalManager {
         let (cwd, cols, rows) = spec.validated()?;
         let (program, args) = resolve_launch(spec)?;
         let cwd = match spec.kind {
-            SessionKind::Agent => match spec.role.as_ref() {
-                Some(role) => crate::terminal::role::prepare(&cwd, role, spec.provider.as_deref())?,
-                None => cwd,
-            },
+            SessionKind::Agent => {
+                crate::terminal::role::prepare(&cwd, spec.role.as_ref(), spec.provider.as_deref())?
+            }
             SessionKind::Shell => cwd,
         };
 
@@ -63,6 +62,10 @@ impl TerminalManager {
 
         let mut command = CommandBuilder::new(&program);
         command.cwd(&cwd);
+        command.env(ENV_SESSION, &id);
+        if let Some(workspace) = spec.workspace_id.as_deref() {
+            command.env(ENV_WORKSPACE, workspace);
+        }
         if let Some(home) = home_dir() {
             command.env("HOME", &home);
         }
@@ -98,6 +101,7 @@ impl TerminalManager {
             cols,
             rows,
             node_id: spec.node_id.clone(),
+            workspace_id: spec.workspace_id.clone(),
         };
 
         let pid = child.process_id().unwrap_or(0);
@@ -193,6 +197,10 @@ impl TerminalManager {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    pub fn info(&self, id: &str) -> AppResult<SessionInfo> {
+        Ok(self.get(id)?.info.clone())
     }
 
     /// Return the live session attached to a canvas node, if any.
@@ -404,6 +412,7 @@ mod tests {
             role: None,
             cwd: Some(std::env::temp_dir().to_string_lossy().to_string()),
             node_id: None,
+            workspace_id: None,
             cols: 80,
             rows: 24,
         }
@@ -434,6 +443,7 @@ mod tests {
                 role: None,
                 cwd: None,
                 node_id: None,
+                workspace_id: None,
                 cols: 80,
                 rows: 24,
             };
@@ -453,6 +463,7 @@ mod tests {
             role: None,
             cwd: None,
             node_id: None,
+            workspace_id: None,
             cols: 80,
             rows: 24,
         };
