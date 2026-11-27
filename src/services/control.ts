@@ -1,8 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-import type { CanvasSnapshot } from "@/types/canvas";
-
 export interface ControlSnapshotRequest {
   requestId: string;
   workspaceId: string;
@@ -58,11 +56,6 @@ export interface ControlErrorPayload {
 export interface ControlRespondPayload {
   result?: unknown;
   error?: ControlErrorPayload;
-}
-
-export interface ControlSnapshotResult {
-  workspaceId: string;
-  snapshot: CanvasSnapshot;
 }
 
 export class ControlService {
