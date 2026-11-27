@@ -21,7 +21,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@/lib/utils", () => ({ generateRandomId: () => "node-1" }));
 
 import { ControlBridge } from "@/components/layouts/control-bridge";
-import { createControlEdge, createControlNode } from "@/lib/control";
+import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import { useCanvasStore } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 
@@ -135,6 +135,46 @@ describe("control canvas node", () => {
         },
       ),
     ).toBeNull();
+  });
+
+  it("creates and edits notes from control params", () => {
+    const created = applyControlNote(
+      "create",
+      { title: " Roadmap ", content: "Ship F4", color: "emerald" },
+      empty,
+    );
+    expect(created.changed).toBe(true);
+    expect(created.snapshot.nodes[0]).toMatchObject({
+      id: "node-1",
+      type: "note",
+      data: { title: "Roadmap", content: "Ship F4", color: "emerald" },
+    });
+
+    const updated = applyControlNote("set", { id: "node-1", content: "Ship F5" }, created.snapshot);
+    expect(updated.snapshot.nodes[0].data).toMatchObject({ content: "Ship F5" });
+  });
+
+  it("lists and reads notes without changing the snapshot", () => {
+    const snapshot: CanvasSnapshot = {
+      nodes: [
+        {
+          id: "note-1",
+          type: "note",
+          position: { x: 0, y: 0 },
+          data: { title: "Title", content: "Body", color: "slate" },
+        },
+      ],
+      edges: [],
+    };
+    const listed = applyControlNote("list", {}, snapshot);
+    expect(listed.changed).toBe(false);
+    expect(listed.result).toEqual([{ id: "note-1", title: "Title", content: "Body" }]);
+    expect(applyControlNote("get", { id: "note-1" }, snapshot).result).toEqual({
+      id: "note-1",
+      title: "Title",
+      content: "Body",
+    });
+    expect(applyControlNote("get", { id: "missing" }, snapshot).error).toBe("note not found");
   });
 });
 
@@ -259,6 +299,89 @@ describe("control bridge", () => {
     expect(invokeMock).toHaveBeenCalledWith("control_respond", {
       requestId: "req-delete",
       result: { workspaceId: "ws-1", edgeId: "edge-1" },
+    });
+  });
+
+  it("persists notes before answering the control client", async () => {
+    await renderBridge();
+    const handler = handlers.get("control:note");
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        payload: {
+          requestId: "req-note",
+          workspaceId: "ws-1",
+          op: "create",
+          params: { title: "Roadmap", content: "Ship F4", color: "slate" },
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith(
+        "canvas_save",
+        expect.objectContaining({
+          workspaceId: "ws-1",
+          nodes: [
+            expect.objectContaining({
+              id: "node-1",
+              kind: "note",
+              data: expect.objectContaining({ title: "Roadmap", content: "Ship F4" }),
+            }),
+          ],
+        }),
+      ),
+    );
+    expect(invokeMock).toHaveBeenCalledWith("control_respond", {
+      requestId: "req-note",
+      result: {
+        workspaceId: "ws-1",
+        note: { id: "node-1", title: "Roadmap", content: "Ship F4" },
+      },
+    });
+  });
+
+  it("applies back-to-back note events to the current store snapshot", async () => {
+    await renderBridge();
+    const handler = handlers.get("control:note");
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        payload: {
+          requestId: "req-note-create",
+          workspaceId: "ws-1",
+          op: "create",
+          params: { title: "Roadmap", content: "First", color: "slate" },
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith(
+        "control_respond",
+        expect.objectContaining({ requestId: "req-note-create" }),
+      ),
+    );
+
+    await act(async () => {
+      handler?.({
+        payload: {
+          requestId: "req-note-update",
+          workspaceId: "ws-1",
+          op: "set",
+          params: { id: "node-1", content: "Second" },
+        },
+      });
+      await Promise.resolve();
+    });
+
+    expect(invokeMock).toHaveBeenCalledWith("control_respond", {
+      requestId: "req-note-update",
+      result: {
+        workspaceId: "ws-1",
+        note: { id: "node-1", title: "Roadmap", content: "Second" },
+      },
     });
   });
 });

@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 
 import { useCanvas } from "@/hooks/use-canvas";
 import { IPC_ERROR_CODES, errorMessage } from "@/lib/ipc";
-import { createControlEdge, createControlNode } from "@/lib/control";
+import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import {
   controlService,
   type ControlCreateEdgeRequest,
   type ControlCreateTerminalRequest,
   type ControlDeleteEdgeRequest,
+  type ControlNoteRequest,
   type ControlSnapshotRequest,
 } from "@/services/control";
 import { canvasService } from "@/services/canvas";
@@ -200,11 +201,57 @@ function ControlEvents({
       }
     };
 
+    const onNote = async ({
+      requestId,
+      workspaceId: requestedWorkspace,
+      op,
+      params,
+    }: ControlNoteRequest) => {
+      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+      if (!currentWorkspace) return;
+      const update = updateRef.current;
+      if (!update) {
+        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
+        return;
+      }
+      if (loadingRef.current) {
+        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
+        return;
+      }
+
+      try {
+        let outcome: ReturnType<typeof applyControlNote> | undefined;
+        if (op === "list" || op === "get") {
+          outcome = applyControlNote(op, params, snapshotRef.current);
+        } else {
+          const next = update((current) => {
+            outcome = applyControlNote(op, params, current);
+            return outcome.snapshot;
+          });
+          await canvasService.save(currentWorkspace, next);
+        }
+        const applied = outcome ?? applyControlNote(op, params, snapshotRef.current);
+        if (applied.error) {
+          await respondError(requestId, IPC_ERROR_CODES.invalidInput, applied.error);
+          return;
+        }
+        const result =
+          op === "list"
+            ? { workspaceId: currentWorkspace, notes: applied.result }
+            : { workspaceId: currentWorkspace, note: applied.result };
+        await controlService.respond(requestId, { result });
+      } catch (error) {
+        console.error(errorMessage(error));
+        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
+      }
+    };
+
     void Promise.all([
       controlService.onSnapshot(onSnapshot),
       controlService.onCreateTerminal((request) => void onCreateTerminal(request)),
       controlService.onCreateEdge((request) => void onCreateEdge(request)),
       controlService.onDeleteEdge((request) => void onDeleteEdge(request)),
+      controlService.onNote((request) => void onNote(request)),
     ])
       .then((stops) => {
         if (cancelled) stops.forEach((stop) => stop());

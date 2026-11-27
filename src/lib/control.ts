@@ -1,7 +1,12 @@
-import { DEFAULT_SIZES } from "@/constants/canvas";
+import { DEFAULT_SIZES, NOTE_COLORS } from "@/constants/canvas";
 import { nextGridPosition } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
-import type { ControlCreateEdgeRequest, ControlCreateTerminalRequest } from "@/services/control";
+import type {
+  ControlCreateEdgeRequest,
+  ControlCreateTerminalRequest,
+  ControlNoteOperation,
+  ControlNoteParams,
+} from "@/services/control";
 import type { CanvasNodeData, CanvasSnapshot } from "@/types/canvas";
 
 export function createControlNode(
@@ -50,5 +55,86 @@ export function createControlEdge(
     target,
     ...(sourceHandle ? { sourceHandle } : {}),
     ...(targetHandle ? { targetHandle } : {}),
+  };
+}
+
+export interface ControlNoteOutcome {
+  snapshot: CanvasSnapshot;
+  result: unknown;
+  changed: boolean;
+  error?: string;
+}
+
+export interface ControlNote {
+  id: string;
+  title: string | null;
+  content: string;
+}
+
+function projectNote(node: CanvasSnapshot["nodes"][number]): ControlNote {
+  return {
+    id: node.id,
+    title: typeof node.data.title === "string" ? node.data.title : null,
+    content: typeof node.data.content === "string" ? node.data.content : "",
+  };
+}
+
+export function applyControlNote(
+  operation: ControlNoteOperation,
+  params: ControlNoteParams,
+  snapshot: CanvasSnapshot,
+): ControlNoteOutcome {
+  if (operation === "list") {
+    return {
+      snapshot,
+      result: snapshot.nodes.filter((node) => node.type === "note").map(projectNote),
+      changed: false,
+    };
+  }
+
+  if (operation === "get") {
+    const note = snapshot.nodes.find((node) => node.type === "note" && node.id === params.id);
+    if (!note) return { snapshot, result: null, changed: false, error: "note not found" };
+    return { snapshot, result: projectNote(note), changed: false };
+  }
+
+  if (operation === "set") {
+    const notes = snapshot.nodes.map((node) => {
+      if (node.type !== "note" || node.id !== params.id) return node;
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          content: params.content ?? "",
+          text: params.content ?? "",
+        },
+      };
+    });
+    const note = notes.find((node) => node.type === "note" && node.id === params.id);
+    if (!note) return { snapshot, result: null, changed: false, error: "note not found" };
+    return { snapshot: { ...snapshot, nodes: notes }, result: projectNote(note), changed: true };
+  }
+
+  const color = NOTE_COLORS.includes(params.color as (typeof NOTE_COLORS)[number])
+    ? (params.color as (typeof NOTE_COLORS)[number])
+    : "slate";
+  const data: CanvasNodeData = {
+    title: params.title?.trim() || "Note",
+    content: params.content ?? "",
+    color,
+  };
+  const size = DEFAULT_SIZES.note;
+  const note: CanvasSnapshot["nodes"][number] = {
+    id: generateRandomId(),
+    type: "note",
+    position: nextGridPosition(snapshot.nodes, { x: 320, y: 200 }),
+    data,
+    width: size.width,
+    height: size.height,
+  };
+  return {
+    snapshot: { ...snapshot, nodes: [...snapshot.nodes, note] },
+    result: projectNote(note),
+    changed: true,
   };
 }

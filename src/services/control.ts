@@ -34,6 +34,22 @@ export interface ControlDeleteEdgeRequest {
   edgeId: string;
 }
 
+export type ControlNoteOperation = "list" | "get" | "set" | "create";
+
+export interface ControlNoteParams {
+  id?: string;
+  content?: string | null;
+  title?: string | null;
+  color?: string | null;
+}
+
+export interface ControlNoteRequest {
+  requestId: string;
+  workspaceId: string;
+  op: ControlNoteOperation;
+  params: ControlNoteParams;
+}
+
 export interface ControlErrorPayload {
   code: string;
   message: string;
@@ -74,6 +90,10 @@ export class ControlService {
     return listen<ControlDeleteEdgeRequest>("control:delete-edge", (event) =>
       handler(event.payload),
     );
+  }
+
+  onNote(handler: (request: ControlNoteRequest) => void): Promise<UnlistenFn> {
+    return listen<ControlNoteRequest>("control:note", (event) => handler(event.payload));
   }
 }
 
