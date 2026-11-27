@@ -17,6 +17,15 @@ import type { CanvasSnapshot } from "@/types/canvas";
 
 type UpdateSnapshot = (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => CanvasSnapshot;
 
+class ControlBridgeError extends Error {
+  code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 export function ControlBridge({ workspaceId }: { workspaceId: string | null }) {
   if (workspaceId) return <ActiveCanvasBridge workspaceId={workspaceId} />;
   return <ControlEvents workspaceId={null} snapshot={EMPTY_CANVAS} loading={false} />;
@@ -86,172 +95,98 @@ function ControlEvents({
       return currentWorkspace;
     };
 
-    const onSnapshot = ({ requestId, workspaceId: requestedWorkspace }: ControlSnapshotRequest) => {
-      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
-      if (!currentWorkspace) return;
-      if (loadingRef.current) {
-        void respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
-        return;
-      }
-
-      void controlService
-        .respond(requestId, {
-          result: { workspaceId: currentWorkspace, snapshot: snapshotRef.current },
-        })
-        .catch((error) => console.error(errorMessage(error)));
-    };
-
-    const onCreateTerminal = async ({
-      requestId,
-      workspaceId: requestedWorkspace,
-      params,
-    }: ControlCreateTerminalRequest) => {
-      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
+    const withRequest = async <T extends { requestId: string; workspaceId: string }>(
+      request: T,
+      handler: (workspaceId: string, update: UpdateSnapshot) => Promise<Record<string, unknown>>,
+    ) => {
+      const currentWorkspace = matchesWorkspace(request.requestId, request.workspaceId);
       if (!currentWorkspace) return;
       const update = updateRef.current;
       if (!update) {
-        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
+        await respondError(request.requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
         return;
       }
       if (loadingRef.current) {
-        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
+        await respondError(request.requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
         return;
       }
 
       try {
-        const node = createControlNode(params, snapshotRef.current);
-        const next = update((current) => ({ ...current, nodes: [...current.nodes, node] }));
-        await canvasService.save(currentWorkspace, next);
-        await controlService.respond(requestId, {
-          result: { workspaceId: currentWorkspace, nodeId: node.id },
+        const result = await handler(currentWorkspace, update);
+        await controlService.respond(request.requestId, {
+          result: { workspaceId: currentWorkspace, ...result },
         });
       } catch (error) {
+        if (error instanceof ControlBridgeError) {
+          await respondError(request.requestId, error.code, error.message);
+          return;
+        }
         console.error(errorMessage(error));
-        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
+        await respondError(request.requestId, IPC_ERROR_CODES.internal, errorMessage(error));
       }
     };
 
-    const onCreateEdge = async ({
-      requestId,
-      workspaceId: requestedWorkspace,
-      params,
-    }: ControlCreateEdgeRequest) => {
-      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
-      if (!currentWorkspace) return;
-      const update = updateRef.current;
-      if (!update) {
-        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
-        return;
-      }
-      if (loadingRef.current) {
-        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
-        return;
-      }
+    const onSnapshot = (request: ControlSnapshotRequest) => {
+      void withRequest(request, async () => ({ snapshot: snapshotRef.current }));
+    };
 
-      try {
-        const edge = createControlEdge(params, snapshotRef.current);
+    const onCreateTerminal = (request: ControlCreateTerminalRequest) => {
+      void withRequest(request, async (currentWorkspace, update) => {
+        const node = createControlNode(request.params, snapshotRef.current);
+        const next = update((current) => ({ ...current, nodes: [...current.nodes, node] }));
+        await canvasService.save(currentWorkspace, next);
+        return { nodeId: node.id };
+      });
+    };
+
+    const onCreateEdge = (request: ControlCreateEdgeRequest) => {
+      void withRequest(request, async (currentWorkspace, update) => {
+        const edge = createControlEdge(request.params, snapshotRef.current);
         if (!edge) {
-          await respondError(requestId, IPC_ERROR_CODES.invalidInput, "invalid edge endpoints");
-          return;
+          throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, "invalid edge endpoints");
         }
         const next = update((current) => ({ ...current, edges: [...current.edges, edge] }));
         await canvasService.save(currentWorkspace, next);
-        await controlService.respond(requestId, {
-          result: { workspaceId: currentWorkspace, edge },
-        });
-      } catch (error) {
-        console.error(errorMessage(error));
-        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
-      }
+        return { edge };
+      });
     };
 
-    const onDeleteEdge = async ({
-      requestId,
-      workspaceId: requestedWorkspace,
-      edgeId,
-    }: ControlDeleteEdgeRequest) => {
-      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
-      if (!currentWorkspace) return;
-      const update = updateRef.current;
-      if (!update) {
-        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
-        return;
-      }
-      if (loadingRef.current) {
-        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
-        return;
-      }
-      if (!snapshotRef.current.edges.some((edge) => edge.id === edgeId)) {
-        await respondError(requestId, IPC_ERROR_CODES.invalidInput, "edge not found");
-        return;
-      }
-
-      try {
+    const onDeleteEdge = (request: ControlDeleteEdgeRequest) => {
+      void withRequest(request, async (currentWorkspace, update) => {
+        if (!snapshotRef.current.edges.some((edge) => edge.id === request.edgeId)) {
+          throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, "edge not found");
+        }
         const next = update((current) => ({
           ...current,
-          edges: current.edges.filter((edge) => edge.id !== edgeId),
+          edges: current.edges.filter((edge) => edge.id !== request.edgeId),
         }));
         await canvasService.save(currentWorkspace, next);
-        await controlService.respond(requestId, {
-          result: { workspaceId: currentWorkspace, edgeId },
-        });
-      } catch (error) {
-        console.error(errorMessage(error));
-        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
-      }
+        return { edgeId: request.edgeId };
+      });
     };
 
-    const onNote = async ({
-      requestId,
-      workspaceId: requestedWorkspace,
-      op,
-      params,
-    }: ControlNoteRequest) => {
-      const currentWorkspace = matchesWorkspace(requestId, requestedWorkspace);
-      if (!currentWorkspace) return;
-      const update = updateRef.current;
-      if (!update) {
-        await respondError(requestId, IPC_ERROR_CODES.noWorkspace, "no workspace is open");
-        return;
-      }
-      if (loadingRef.current) {
-        await respondError(requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
-        return;
-      }
-
-      try {
-        let outcome: ReturnType<typeof applyControlNote> | undefined;
-        if (op === "list" || op === "get") {
-          outcome = applyControlNote(op, params, snapshotRef.current);
-        } else {
-          const next = update((current) => {
-            outcome = applyControlNote(op, params, current);
-            return outcome.snapshot;
-          });
+    const onNote = (request: ControlNoteRequest) => {
+      void withRequest(request, async (currentWorkspace, update) => {
+        const outcome = applyControlNote(request.op, request.params, snapshotRef.current);
+        if (outcome.error) {
+          throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, outcome.error);
+        }
+        if (outcome.changed) {
+          const next = update(() => outcome.snapshot);
           await canvasService.save(currentWorkspace, next);
         }
-        const applied = outcome ?? applyControlNote(op, params, snapshotRef.current);
-        if (applied.error) {
-          await respondError(requestId, IPC_ERROR_CODES.invalidInput, applied.error);
-          return;
-        }
-        const result =
-          op === "list"
-            ? { workspaceId: currentWorkspace, notes: applied.result }
-            : { workspaceId: currentWorkspace, note: applied.result };
-        await controlService.respond(requestId, { result });
-      } catch (error) {
-        console.error(errorMessage(error));
-        await respondError(requestId, IPC_ERROR_CODES.internal, errorMessage(error));
-      }
+        return request.op === "list"
+          ? { notes: outcome.result }
+          : { note: outcome.result };
+      });
     };
 
     void Promise.all([
       controlService.onSnapshot(onSnapshot),
-      controlService.onCreateTerminal((request) => void onCreateTerminal(request)),
-      controlService.onCreateEdge((request) => void onCreateEdge(request)),
-      controlService.onDeleteEdge((request) => void onDeleteEdge(request)),
-      controlService.onNote((request) => void onNote(request)),
+      controlService.onCreateTerminal(onCreateTerminal),
+      controlService.onCreateEdge(onCreateEdge),
+      controlService.onDeleteEdge(onDeleteEdge),
+      controlService.onNote(onNote),
     ])
       .then((stops) => {
         if (cancelled) stops.forEach((stop) => stop());
