@@ -5,12 +5,13 @@ import { cn } from "cn";
 import { StickyNote } from "lucide-react";
 
 import { MarkdownEditor } from "@/components/markdown-editor";
+import { noteContent } from "@/lib/notes";
 
 import { NodeTitle } from "./node-title";
 
 export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
   const { updateNodeData } = useReactFlow();
-  const content = data.content ?? data.text ?? "";
+  const content = noteContent(data);
   const color = (data.color as string) ?? "slate";
 
   return (
@@ -48,7 +49,7 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
           value={content}
           autoFocus={content.length === 0}
           className="nodrag nowheel"
-          onChange={(value) => updateNodeData(id, { content: value, text: value })}
+          onChange={(value) => updateNodeData(id, { content: value })}
         />
       </div>
     </>

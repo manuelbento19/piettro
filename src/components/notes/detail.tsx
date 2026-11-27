@@ -7,7 +7,7 @@ import { MarkdownEditor } from "@/components/markdown-editor";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { type CanvasNote, getNote, noteColorClass, noteTitle } from "@/lib/notes";
+import { type CanvasNote, getNote, noteColorClass, noteContent, noteTitle } from "@/lib/notes";
 import type { CanvasSnapshot } from "@/types/canvas";
 
 export function NoteDetailPage() {
@@ -45,7 +45,7 @@ function NoteDetailContent({
   note: CanvasNote;
   updateSnapshot: (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
 }) {
-  const [content, setContent] = useState(note.data.content ?? note.data.text ?? "");
+  const [content, setContent] = useState(noteContent(note.data));
 
   const saveContent = useCallback(
     (value: string) => {
@@ -55,7 +55,7 @@ function NoteDetailContent({
           ...current,
           nodes: current.nodes.map((node) =>
             node.id === note.id
-              ? { ...node, data: { ...node.data, content: value, text: value } }
+              ? { ...node, data: { ...node.data, content: value } }
               : node,
           ),
         };

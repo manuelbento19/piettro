@@ -1,5 +1,5 @@
 import { NOTE_COLOR_CLASSES, NOTE_COLORS } from "@/constants/canvas";
-import type { CanvasSnapshot } from "@/types/canvas";
+import type { CanvasNodeData, CanvasSnapshot } from "@/types/canvas";
 
 export type CanvasNote = CanvasSnapshot["nodes"][number] & { type: "note" };
 
@@ -15,9 +15,12 @@ export function noteTitle(note: CanvasNote): string {
   return note.data.title?.trim() || "Untitled note";
 }
 
+export function noteContent(data: CanvasNodeData): string {
+  return data.content ?? data.text ?? "";
+}
+
 export function notePreview(note: CanvasNote, max = 160): string {
-  const content = note.data.content ?? note.data.text ?? "";
-  return content.replace(/\n+/g, " ").trim().slice(0, max);
+  return noteContent(note.data).replace(/\n+/g, " ").trim().slice(0, max);
 }
 
 export function noteColorClass(color: string | undefined): string {

@@ -63,4 +63,20 @@ describe("notes", () => {
     });
     expect(notePreview(legacy[0])).toBe("legacy");
   });
+
+  it("prefers canonical content when legacy text is also present", () => {
+    const note = getNotes({
+      nodes: [
+        {
+          id: "note-4",
+          type: "note",
+          position: { x: 0, y: 0 },
+          data: { content: "current", text: "legacy" },
+        },
+      ],
+      edges: [],
+    })[0];
+
+    expect(notePreview(note)).toBe("current");
+  });
 });

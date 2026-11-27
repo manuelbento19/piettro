@@ -106,7 +106,6 @@ export function applyControlNote(
         data: {
           ...node.data,
           content: params.content ?? "",
-          text: params.content ?? "",
         },
       };
     });
