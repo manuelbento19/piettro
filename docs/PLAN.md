@@ -1,39 +1,41 @@
 # Piettro — Rewrite Plan
 
-> **Status:** MVP enxuto + F3
-> **Atualizado:** 2026-11-26
-> **Implementado:** F0, F1, F2 e F3 (grafo derivado e editor de arestas)
-> **Adiado:** F4-F7
-> **Smoke:** canal e grafo validados headless; validação visual pendente
+> **Status:** MVP enxuto + F3 + F4 + F5
+> **Atualizado:** 2026-11-27
+> **Implementado:** F0-F5 (grafo, notas via CLI e mensageria entre sessões)
+> **Adiado:** F6-F7
+> **Smoke:** canal, grafo, notas e mensageria validados headless; validação visual pendente
 
 ## Objetivo
 
 Substituir a arquitetura anterior por um canal de controlo local, simples e
 auditável, que permita a um agente externo observar e criar nós e arestas no
-canvas de um workspace específico.
+canvas de um workspace específico, editar notas e coordenar agentes por
+mensagens.
 
-O MVP usa a store do frontend como fonte da verdade e mantém o SQLite apenas
-como camada de persistência. O backend pede snapshots ao frontend e mantém uma
-cache derivada do grafo para observação e reconciliação; essa cache não é
-autoritativa.
+O frontend continua a ser a fonte da verdade para canvas e notas; o SQLite é a
+camada de persistência. O backend pede snapshots ao frontend e mantém uma cache
+derivada do grafo para observação, reconciliação e gates de mensageria; essa
+cache não é autoritativa.
 
 ## Escopo do MVP
 
 - canal local `piettro-control`, com Unix socket em `$APP_DATA/control.sock`;
 - token por execução, nunca persistido e nunca escrito nos logs;
-- CLI de trabalho `piettro` com `ping`, `nodes`, `spawn`, `edges`, `connect` e
-  `disconnect`;
+- CLI de trabalho `piettro` com `ping`, `terminals`, `nodes`, `spawn`, `edges`,
+  `connect`, `disconnect`, `note`, `tell`, `inbox` e `reply`;
 - workspace id explícito em todos os comandos que usam o canal;
-- eventos de snapshot, criação de terminal e mutação de arestas no frontend;
+- eventos de snapshot, criação de terminal, arestas e notas no frontend;
 - associação entre `node_id` do canvas e sessão PTY viva;
-- env nas sessões: endpoint, token e caminho do CLI;
+- env nas sessões: endpoint, token, caminho do CLI e `PIETTRO_SESSION_ID`;
+- brief de capacidades escrito em `AGENTS.md` e `CLAUDE.md` das sessões de agente;
+- mensageria com `tell`, `inbox`, `reply`, `--wait` e gate por aresta;
 - UI mostra e copia o workspace id;
-- limites simples de payload, sessões e timeout de canvas;
+- limites simples de payload, sessões, mensagens, notas e timeout de canvas;
 - CI em um único sistema operativo.
 
 ## Não é objetivo deste MVP
 
-- mensagens, inbox, replies ou notas persistidas;
 - inferência do workspace ativo a partir do frontend;
 - autoridade da topologia no backend; a cache de arestas é derivada;
 - capabilities dinâmicas ou terminais fantasma;
@@ -61,6 +63,11 @@ autoritativa.
 7. **Arestas validadas em ambos os lados.** `createControlEdge` aplica as regras
    da canvas antes de persistir; o backend valida id, extremos, self loops e
    duplicados ao reconciliar o snapshot.
+8. **Notas mediadas pelo frontend.** `note list|get|set|new` gera um evento
+   `control:note`; a canvas aplica a mutação, persiste e só depois responde.
+9. **Mensageria por sessão viva.** `tell`, `inbox` e `reply` usam
+   `PIETTRO_SESSION_ID`, exigem uma aresta entre os nós das sessões e mantêm
+   mailboxes em memória por processo.
 
 ## Arquitetura
 
@@ -71,9 +78,12 @@ agente / terminal
   v
 piettro-cli  -- Unix socket + token -->  piettro-control (Rust)
                                            |
-                                           | tauri emit("control:snapshot")
-                                           | tauri emit("control:create-terminal")
-                                           v
+                                            | tauri emit("control:snapshot")
+                                            | tauri emit("control:create-terminal")
+                                            | tauri emit("control:create-edge")
+                                            | tauri emit("control:delete-edge")
+                                            | tauri emit("control:note")
+                                            v
                                       ControlBridge (React)
                                            |
                                            v
@@ -99,8 +109,19 @@ Comandos:
 | `piettro help` | Ajuda e uso geral |
 | `piettro version` | Versão do CLI |
 | `piettro <workspace-id> ping` | `{ app, version }` |
+| `piettro <workspace-id> terminals` | Sessões PTY vivas com `id` e `nodeId` |
 | `piettro <workspace-id> nodes` | `Node[]` com `sessionId` quando a sessão está viva |
 | `piettro <workspace-id> spawn [--provider <name>] [--name <title>]` | `{ nodeId, sessionId }` |
+| `piettro <workspace-id> edges` | Arestas reconciliadas do grafo |
+| `piettro <workspace-id> connect <source> <target>` | `{ edgeId }` |
+| `piettro <workspace-id> disconnect <edge-id>` | `{ edgeId }` |
+| `piettro <workspace-id> note list` | `Note[]` |
+| `piettro <workspace-id> note get <id>` | Nota encontrada |
+| `piettro <workspace-id> note set <id> <content>` | Nota atualizada |
+| `piettro <workspace-id> note new [--title <title>] [--color <color>] [--content <content>]` | Nota criada |
+| `piettro <workspace-id> tell <id> <message> [--wait]` | Mensagem enviada ou reply recebido |
+| `piettro <workspace-id> inbox` | Mensagens pendentes da sessão |
+| `piettro <workspace-id> reply <message-id> <message>` | Reply enviado |
 
 O workspace id é sempre o primeiro argumento. O comando `nodes` devolve o
 snapshot filtrado pelo frontend; o comando `spawn` cria um nó no canvas e inicia
@@ -143,8 +164,8 @@ Resposta de erro:
 ```
 
 Códigos de erro do MVP: `bad_request`, `payload_too_large`, `unauthorized`,
-`invalid_input`, `workspace_mismatch`, `no_workspace`, `timeout`,
-`limit_exceeded`, `internal`.
+`invalid_input`, `workspace_mismatch`, `no_workspace`, `session_not_found`,
+`not_connected`, `transport_error`, `timeout`, `limit_exceeded`, `internal`.
 
 ## Ambiente das sessões
 
@@ -153,6 +174,8 @@ Códigos de erro do MVP: `bad_request`, `payload_too_large`, `unauthorized`,
 | `PIETTRO_CONTROL_ENDPOINT` | Endereço opaco do socket local |
 | `PIETTRO_CONTROL_TOKEN` | Token de curta duração para o CLI |
 | `PIETTRO_CLI` | Caminho do binário `piettro` |
+| `PIETTRO_SESSION_ID` | Id da sessão PTY usado por `tell`, `inbox` e `reply` |
+| `PIETTRO_WORKSPACE_ID` | Workspace da sessão, passado explicitamente ao CLI |
 
 O frontend não recebe o token. O workspace id é mostrado na UI para que o
 utilizador ou o agente saiba qual valor passar ao CLI.
@@ -182,20 +205,21 @@ Em release, o CLI é distribuído ao lado do binário da aplicação. A variáve
 - [x] Anexação da UI a sessões existentes pelo `node_id`.
 - [x] Persistência do spawn fora da rota do canvas.
 - [x] Remoção do reap ao abrir o canvas.
-- [x] Remoção de mensagens, notas e capabilities.
 - [x] Remoção de opener, sidecar e matriz multiplataforma de CI.
 - [x] Smoke headless do canal com duas sessões PTY e workspace explícito.
 - [x] Cache derivada do grafo com reconciliação por snapshot.
 - [x] `edges`, `connect` e `disconnect` no CLI e no canal de controlo.
 - [x] Editor de arestas na canvas com apagar e inverter.
 - [x] Smoke headless do grafo com criação, listagem e remoção de aresta.
+- [x] Notas via CLI com `list`, `get`, `set` e `new` mediadas pela canvas.
+- [x] `PIETTRO_SESSION_ID` e brief de capacidades injetado em sessões de agente.
+- [x] Mensageria com `tell`, `inbox`, `reply`, `--wait` e gate por aresta.
+- [x] Smoke headless de notas e mensageria entre duas sessões conectadas.
 - [ ] Smoke manual com dois agentes no mesmo workspace.
 - [x] QA de release sem external binary, com CLI ao lado do binário da app.
 
 ## Fase posterior
 
-- F4: sync de notas e attached nodes.
-- F5: mensageria entre sessões com inbox e reply.
 - F6: hardening multiplataforma, incluindo named pipe no Windows.
 - F7: QA multiplataforma e distribuição.
 
