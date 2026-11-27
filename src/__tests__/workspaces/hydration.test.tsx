@@ -1,19 +1,21 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Workspace } from "@/types/workspace";
 
-const { listMock, getMock } = vi.hoisted(() => ({
+const { listMock, createMock, getMock, setActiveMock } = vi.hoisted(() => ({
   listMock: vi.fn(),
+  createMock: vi.fn(),
   getMock: vi.fn(),
+  setActiveMock: vi.fn(),
 }));
 
-vi.mock("@/services/workspace", () => ({ listWorkspaces: listMock }));
+vi.mock("@/services/workspace", () => ({ listWorkspaces: listMock, create: createMock }));
 
 vi.mock("@/services/settings", () => ({
   LAST_WORKSPACE_KEY: "lastOpenedWorkspaceId",
   get: getMock,
-  setActiveWorkspace: vi.fn(),
+  setActiveWorkspace: setActiveMock,
 }));
 
 function workspace(id: string): Workspace {
@@ -40,7 +42,10 @@ async function renderWorkspaces() {
 beforeEach(() => {
   vi.resetModules();
   listMock.mockReset();
+  createMock.mockReset();
   getMock.mockReset();
+  setActiveMock.mockReset();
+  setActiveMock.mockResolvedValue(undefined);
 });
 
 describe("workspace hydration", () => {
@@ -84,5 +89,29 @@ describe("workspace hydration", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toBe("database is locked");
     expect(result.current.workspaces).toEqual([]);
+  });
+
+  it("keeps a created workspace visible when another consumer mounts", async () => {
+    listMock
+      .mockResolvedValueOnce([workspace("ws-1")])
+      .mockResolvedValue([workspace("ws-1"), workspace("ws-2")]);
+    getMock.mockResolvedValue(null);
+    createMock.mockResolvedValue(workspace("ws-2"));
+
+    const { result } = await renderWorkspaces();
+    await waitFor(() => expect(result.current.workspaces).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.create("ws-2", "/tmp/ws-2");
+    });
+
+    expect(result.current.workspaces.map((item) => item.id)).toEqual(["ws-1", "ws-2"]);
+    expect(result.current.activeId).toBe("ws-2");
+    expect(setActiveMock).toHaveBeenCalledWith("ws-2");
+
+    const { result: second } = await renderWorkspaces();
+    await waitFor(() => expect(second.current.loading).toBe(false));
+    expect(second.current.workspaces.map((item) => item.id)).toEqual(["ws-1", "ws-2"]);
+    expect(second.current.activeId).toBe("ws-2");
   });
 });
