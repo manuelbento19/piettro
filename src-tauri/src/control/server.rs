@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::env;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +10,9 @@ use std::time::Duration;
 
 use piettro_control::protocol::{
     CANVAS_TIMEOUT_SECS, ControlRequest, ControlResponse, CreateEdgeParams, CreateTerminalParams,
-    DeleteEdgeParams, ENV_CLI, MAX_REQUEST_BYTES, MAX_SESSIONS,
+    DeleteEdgeParams, ENV_CLI, ENV_SESSION, InboxParams, MAX_INBOX, MAX_MESSAGE_BYTES,
+    MAX_NOTE_BYTES, MAX_NOTE_TITLE_CHARS, MAX_REQUEST_BYTES, MAX_SESSIONS, NoteCreateParams,
+    NoteIdParams, NoteSetParams, REPLY_TIMEOUT_SECS, ReplyParams, TellParams,
 };
 use piettro_control::transport::{
     Listener, ListenerNonblockingMode, LocalSocketListener, LocalSocketStream,
@@ -30,6 +33,7 @@ const SNAPSHOT_EVENT: &str = "control:snapshot";
 const CREATE_TERMINAL_EVENT: &str = "control:create-terminal";
 const CREATE_EDGE_EVENT: &str = "control:create-edge";
 const DELETE_EDGE_EVENT: &str = "control:delete-edge";
+const NOTE_EVENT: &str = "control:note";
 const MAX_NAME_LEN: usize = 80;
 
 type EmitterFn = Box<dyn Fn(&str, Value) -> Result<(), String> + Send + Sync>;
@@ -53,6 +57,21 @@ struct Context {
     workspaces: WorkspaceRepo,
     graphs: Mutex<GraphCache>,
     pending: Mutex<HashMap<String, Pending>>,
+    mailboxes: Mutex<HashMap<String, Vec<StoredMessage>>>,
+    waiters: Mutex<HashMap<String, Waiter>>,
+}
+
+struct Waiter {
+    workspace_id: String,
+    recipient: String,
+    sender: mpsc::Sender<String>,
+}
+
+#[derive(Debug, Clone)]
+struct StoredMessage {
+    id: String,
+    from: String,
+    text: String,
 }
 
 struct Pending {
@@ -100,6 +119,8 @@ impl AppControl {
             workspaces,
             graphs: Mutex::new(GraphCache::new()),
             pending: Mutex::new(HashMap::new()),
+            mailboxes: Mutex::new(HashMap::new()),
+            waiters: Mutex::new(HashMap::new()),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = stop.clone();
@@ -463,6 +484,48 @@ fn dispatch(request: &ControlRequest, token: &str, context: Option<&Context>) ->
                 ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
             }
         },
+        ControlCommand::ListTerminals => match context {
+            Some(context) => list_terminals(context, request),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
+            }
+        },
+        ControlCommand::NoteList
+        | ControlCommand::NoteGet
+        | ControlCommand::NoteSet
+        | ControlCommand::NoteCreate => {
+            if let Err(error) = note_payload(request) {
+                return control_failure(request, error);
+            }
+            match context {
+                Some(context) => notes(context, request),
+                None => ControlResponse::error(
+                    request.id.clone(),
+                    "internal",
+                    "control bridge unavailable",
+                ),
+            }
+        }
+        ControlCommand::Tell => match context {
+            Some(context) => tell_with(context, request, |event, payload| {
+                context.emit(event, payload)
+            }),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
+            }
+        },
+        ControlCommand::Inbox => match context {
+            Some(context) => inbox(context, request),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
+            }
+        },
+        ControlCommand::Reply => match context {
+            Some(context) => reply(context, request),
+            None => {
+                ControlResponse::error(request.id.clone(), "internal", "control bridge unavailable")
+            }
+        },
     }
 }
 
@@ -641,6 +704,7 @@ where
         role: None,
         cwd: Some(cwd.to_string_lossy().into_owned()),
         node_id: Some(node_id.to_string()),
+        workspace_id: Some(request.workspace_id.clone()),
         cols: 80,
         rows: 24,
     };
@@ -792,6 +856,466 @@ where
     ControlResponse::ok(request.id.clone(), json!({ "edgeId": edge_id }))
 }
 
+fn list_terminals(context: &Context, request: &ControlRequest) -> ControlResponse {
+    let mut sessions = context.terminals.list();
+    sessions.sort_by(|left, right| left.id.cmp(&right.id));
+    ControlResponse::ok(request.id.clone(), json!(sessions))
+}
+
+fn notes(context: &Context, request: &ControlRequest) -> ControlResponse {
+    notes_with(context, request, |event, payload| {
+        context.emit(event, payload)
+    })
+}
+
+fn notes_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let (operation, params) = match note_payload(request) {
+        Ok(payload) => payload,
+        Err(error) => return control_failure(request, error),
+    };
+    let payload = json!({
+        "workspaceId": request.workspace_id,
+        "op": operation,
+        "params": params,
+    });
+    let value = match context.request_frontend_with(
+        NOTE_EVENT,
+        payload,
+        Duration::from_secs(CANVAS_TIMEOUT_SECS),
+        emit,
+    ) {
+        Ok(value) => value,
+        Err(error) => return control_failure(request, error),
+    };
+
+    let workspace_id = value.get("workspaceId").and_then(Value::as_str);
+    if workspace_id != Some(request.workspace_id.as_str()) {
+        return workspace_mismatch(request);
+    }
+
+    let result = if request.command == ControlCommand::NoteList {
+        match value.get("notes").and_then(Value::as_array) {
+            Some(notes) => json!(notes),
+            None => {
+                return control_failure(
+                    request,
+                    invalid_input("the canvas returned invalid notes"),
+                );
+            }
+        }
+    } else {
+        match value.get("note").cloned() {
+            Some(note) => note,
+            None => {
+                return control_failure(request, invalid_input("the canvas returned no note"));
+            }
+        }
+    };
+
+    ControlResponse::ok(request.id.clone(), result)
+}
+
+fn note_payload(request: &ControlRequest) -> Result<(&'static str, Value), ControlError> {
+    match request.command {
+        ControlCommand::NoteList => Ok(("list", json!({}))),
+        ControlCommand::NoteGet => {
+            let params: NoteIdParams = serde_json::from_value(request.params.clone())
+                .map_err(|error| invalid_input(error.to_string()))?;
+            let id = params.id.trim();
+            if id.is_empty() {
+                return Err(invalid_input("note id is required"));
+            }
+            Ok(("get", json!({ "id": id })))
+        }
+        ControlCommand::NoteSet => {
+            let params: NoteSetParams = serde_json::from_value(request.params.clone())
+                .map_err(|error| invalid_input(error.to_string()))?;
+            let id = params.id.trim();
+            if id.is_empty() {
+                return Err(invalid_input("note id is required"));
+            }
+            validate_note_bytes("content", &params.content, MAX_NOTE_BYTES)?;
+            Ok(("set", json!({ "id": id, "content": params.content })))
+        }
+        ControlCommand::NoteCreate => {
+            let params: NoteCreateParams = serde_json::from_value(request.params.clone())
+                .map_err(|error| invalid_input(error.to_string()))?;
+            let title = validate_note_text("title", params.title.as_deref(), MAX_NOTE_TITLE_CHARS)?;
+            let color = validate_note_text("color", params.color.as_deref(), 64)?;
+            if let Some(content) = params.content.as_deref() {
+                validate_note_bytes("content", content, MAX_NOTE_BYTES)?;
+            }
+            Ok((
+                "create",
+                json!({ "title": title, "color": color, "content": params.content }),
+            ))
+        }
+        _ => Err(internal_error("unsupported note operation")),
+    }
+}
+
+fn validate_note_text(
+    field: &str,
+    value: Option<&str>,
+    max_chars: usize,
+) -> Result<Option<String>, ControlError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().count() > max_chars {
+        return Err(invalid_input(format!(
+            "{field} must be at most {max_chars} characters"
+        )));
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err(invalid_input(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+fn validate_note_bytes(field: &str, value: &str, max: usize) -> Result<(), ControlError> {
+    if value.len() > max {
+        return Err(invalid_input(format!(
+            "{field} must be at most {max} bytes"
+        )));
+    }
+    if value
+        .chars()
+        .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err(invalid_input(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(())
+}
+
+fn tell_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let params: TellParams = match serde_json::from_value(request.params.clone()) {
+        Ok(params) => params,
+        Err(error) => return control_failure(request, invalid_input(error.to_string())),
+    };
+    let body = match validated_message(&params.message) {
+        Ok(body) => body,
+        Err(error) => return control_failure(request, error),
+    };
+    let from_id = params
+        .from
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| env::var(ENV_SESSION).ok());
+    let Some(from_id) = from_id else {
+        return control_failure(
+            request,
+            invalid_input("the sender session id is missing; set PIETTRO_SESSION_ID"),
+        );
+    };
+    let from = match resolve_session(context, &from_id, &request.workspace_id) {
+        Ok(session) => session,
+        Err(error) => return control_failure(request, error),
+    };
+    let to = match resolve_session(context, &params.target, &request.workspace_id) {
+        Ok(session) => session,
+        Err(error) => return control_failure(request, error),
+    };
+    if let Err(error) = ensure_messagable(&to) {
+        return control_failure(request, error);
+    }
+    if from.id == to.id {
+        return control_failure(request, invalid_input("a session cannot message itself"));
+    }
+    if let Err(error) = request_snapshot(context, request, emit) {
+        return control_failure(request, error);
+    }
+    if let Err(error) = ensure_connected(context, request, &from, &to) {
+        return control_failure(request, error);
+    }
+
+    let message_id = Uuid::new_v4().to_string();
+    let message = StoredMessage {
+        id: message_id.clone(),
+        from: from.id.clone(),
+        text: body,
+    };
+    let receiver = if params.wait {
+        Some(register_waiter(
+            context,
+            &message_id,
+            &request.workspace_id,
+            &to.id,
+        ))
+    } else {
+        None
+    };
+    if let Err(error) = deliver_message(context, &to.id, message) {
+        if receiver.is_some() {
+            unregister_waiter(context, &message_id);
+        }
+        return control_failure(request, error);
+    }
+
+    let reply = if let Some(receiver) = receiver {
+        let result = receiver_recv(receiver);
+        unregister_waiter(context, &message_id);
+        match result {
+            Ok(reply) => reply,
+            Err(error) => return control_failure(request, error),
+        }
+    } else {
+        None
+    };
+    ControlResponse::ok(
+        request.id.clone(),
+        json!({
+            "id": message_id,
+            "target": params.target,
+            "delivered": true,
+            "reply": reply,
+        }),
+    )
+}
+
+fn inbox(context: &Context, request: &ControlRequest) -> ControlResponse {
+    let params: InboxParams = match serde_json::from_value(request.params.clone()) {
+        Ok(params) => params,
+        Err(error) => return control_failure(request, invalid_input(error.to_string())),
+    };
+    let session_id = params
+        .session
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| env::var(ENV_SESSION).ok());
+    let Some(session_id) = session_id else {
+        return control_failure(
+            request,
+            invalid_input("the session id is missing; set PIETTRO_SESSION_ID"),
+        );
+    };
+    let session = match resolve_session(context, &session_id, &request.workspace_id) {
+        Ok(session) => session,
+        Err(error) => return control_failure(request, error),
+    };
+    let messages = match context.mailboxes.lock() {
+        Ok(mut mailboxes) => mailboxes.remove(&session.id).unwrap_or_default(),
+        Err(_) => {
+            return control_failure(request, internal_error("the inbox is unavailable"));
+        }
+    };
+    let messages: Vec<Value> = messages
+        .into_iter()
+        .map(|message| {
+            json!({
+                "id": message.id,
+                "from": message.from,
+                "text": message.text,
+            })
+        })
+        .collect();
+    ControlResponse::ok(request.id.clone(), json!({ "messages": messages }))
+}
+
+fn reply(context: &Context, request: &ControlRequest) -> ControlResponse {
+    let params: ReplyParams = match serde_json::from_value(request.params.clone()) {
+        Ok(params) => params,
+        Err(error) => return control_failure(request, invalid_input(error.to_string())),
+    };
+    let id = params.id.trim();
+    if id.is_empty() {
+        return control_failure(request, invalid_input("the message id is missing"));
+    }
+    let body = match validated_message(&params.message) {
+        Ok(body) => body,
+        Err(error) => return control_failure(request, error),
+    };
+    let from = params
+        .from
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let mut waiters = match context.waiters.lock() {
+        Ok(waiters) => waiters,
+        Err(_) => return control_failure(request, internal_error("the waiters are unavailable")),
+    };
+    let Some(waiter) = waiters.get(id) else {
+        return control_failure(
+            request,
+            ControlError {
+                code: "no_pending_request".into(),
+                message: format!("no `tell --wait` is waiting for message {id}"),
+            },
+        );
+    };
+    if waiter.workspace_id != request.workspace_id {
+        return workspace_mismatch(request);
+    }
+    if from.is_some_and(|from| from != waiter.recipient) {
+        return control_failure(
+            request,
+            invalid_input("only the original recipient can reply"),
+        );
+    }
+    let waiter = waiters.remove(id).expect("the waiter was just checked");
+    let _ = waiter.sender.send(body);
+    ControlResponse::ok(request.id.clone(), json!({ "id": id, "replied": true }))
+}
+
+fn validated_message(message: &str) -> Result<String, ControlError> {
+    if message.trim().is_empty() {
+        return Err(invalid_input("message must not be empty"));
+    }
+    if message.len() > MAX_MESSAGE_BYTES {
+        return Err(invalid_input(format!(
+            "message must be at most {MAX_MESSAGE_BYTES} bytes"
+        )));
+    }
+    if message
+        .chars()
+        .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err(invalid_input("message must not contain control characters"));
+    }
+    Ok(message.to_string())
+}
+
+fn resolve_session(
+    context: &Context,
+    id: &str,
+    workspace_id: &str,
+) -> Result<crate::terminal::SessionInfo, ControlError> {
+    let id = id.trim();
+    if id.is_empty() {
+        return Err(invalid_input("a session id is required"));
+    }
+    let session = context
+        .terminals
+        .info(id)
+        .ok()
+        .or_else(|| context.terminals.find_by_node(id))
+        .ok_or_else(|| ControlError {
+            code: "session_not_found".into(),
+            message: format!("no live session matches {id}"),
+        })?;
+    if session
+        .workspace_id
+        .as_deref()
+        .is_some_and(|session_workspace| session_workspace != workspace_id)
+    {
+        return Err(ControlError {
+            code: "workspace_mismatch".into(),
+            message: "the session belongs to another workspace".into(),
+        });
+    }
+    Ok(session)
+}
+
+fn ensure_messagable(session: &crate::terminal::SessionInfo) -> Result<(), ControlError> {
+    if session.kind != SessionKind::Agent.as_str() {
+        return Err(invalid_input("only agent sessions can be messaged"));
+    }
+    Ok(())
+}
+
+fn ensure_connected(
+    context: &Context,
+    request: &ControlRequest,
+    from: &crate::terminal::SessionInfo,
+    to: &crate::terminal::SessionInfo,
+) -> Result<(), ControlError> {
+    let (Some(from_node), Some(to_node)) = (from.node_id.as_deref(), to.node_id.as_deref()) else {
+        return Ok(());
+    };
+    let graphs = context
+        .graphs
+        .lock()
+        .map_err(|_| internal_error("the graph cache is unavailable"))?;
+    if !graph::is_connected(&graphs, &request.workspace_id, from_node, to_node) {
+        return Err(ControlError {
+            code: "not_connected".into(),
+            message: "the nodes must be connected by an edge before messaging".into(),
+        });
+    }
+    Ok(())
+}
+
+fn register_waiter(
+    context: &Context,
+    message_id: &str,
+    workspace_id: &str,
+    recipient: &str,
+) -> mpsc::Receiver<String> {
+    let (sender, receiver) = mpsc::channel();
+    if let Ok(mut waiters) = context.waiters.lock() {
+        waiters.insert(
+            message_id.to_string(),
+            Waiter {
+                workspace_id: workspace_id.to_string(),
+                recipient: recipient.to_string(),
+                sender,
+            },
+        );
+    }
+    receiver
+}
+
+fn unregister_waiter(context: &Context, message_id: &str) {
+    if let Ok(mut waiters) = context.waiters.lock() {
+        waiters.remove(message_id);
+    }
+}
+
+fn receiver_recv(receiver: mpsc::Receiver<String>) -> Result<Option<String>, ControlError> {
+    match receiver.recv_timeout(Duration::from_secs(REPLY_TIMEOUT_SECS)) {
+        Ok(reply) => Ok(Some(reply)),
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        Err(RecvTimeoutError::Disconnected) => {
+            Err(internal_error("the reply channel disconnected"))
+        }
+    }
+}
+
+fn message_line(message: &str) -> Vec<u8> {
+    let mut bytes = message.as_bytes().to_vec();
+    bytes.push(b'\r');
+    bytes
+}
+
+fn deliver_message(
+    context: &Context,
+    target: &str,
+    message: StoredMessage,
+) -> Result<(), ControlError> {
+    context
+        .terminals
+        .write(target, &message_line(&message.text))
+        .map_err(|error| internal_error(format!("could not deliver the message: {error}")))?;
+
+    if let Ok(mut mailboxes) = context.mailboxes.lock() {
+        let inbox = mailboxes.entry(target.to_string()).or_default();
+        inbox.push(message);
+        if inbox.len() > MAX_INBOX {
+            inbox.remove(0);
+        }
+    }
+
+    Ok(())
+}
+
 fn validated_create_params(params: &Value) -> Result<CreateTerminalParams, AppError> {
     let params: CreateTerminalParams = serde_json::from_value(params.clone())
         .map_err(|error| AppError::InvalidInput(error.to_string()))?;
@@ -904,6 +1428,8 @@ mod tests {
             workspaces,
             graphs: Mutex::new(GraphCache::new()),
             pending: Mutex::new(HashMap::new()),
+            mailboxes: Mutex::new(HashMap::new()),
+            waiters: Mutex::new(HashMap::new()),
         };
         (context, workspace.id)
     }
@@ -1076,6 +1602,315 @@ mod tests {
 
         assert_eq!(error.code, "timeout");
         assert!(context.pending.lock().unwrap().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn note_commands_round_trip_through_the_bridge() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let note = json!({
+            "id": "note-1",
+            "title": "Title",
+            "content": "Body",
+        });
+        let context_ref = &context;
+
+        let mut list_request = request(ControlCommand::NoteList, Value::Null);
+        list_request.workspace_id = workspace_id.clone();
+        let listed = notes_with(context_ref, &list_request, |_, payload| {
+            assert_eq!(payload["op"], "list");
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "notes": [note.clone()] })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(listed.ok, "{:?}", listed.error);
+        assert_eq!(listed.result.unwrap()[0]["id"], "note-1");
+
+        let mut set_request = request(
+            ControlCommand::NoteSet,
+            json!({ "id": "note-1", "content": "Updated" }),
+        );
+        set_request.workspace_id = workspace_id.clone();
+        let updated_note = json!({
+            "id": "note-1",
+            "title": "Title",
+            "content": "Updated",
+        });
+        let updated = notes_with(context_ref, &set_request, |_, payload| {
+            assert_eq!(payload["op"], "set");
+            assert_eq!(payload["params"]["content"], "Updated");
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "note": updated_note.clone() })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(updated.ok, "{:?}", updated.error);
+        assert_eq!(updated.result.unwrap()["content"], "Updated");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn note_set_rejects_an_oversized_body() {
+        let request = request(
+            ControlCommand::NoteSet,
+            json!({ "id": "note-1", "content": "x".repeat(MAX_NOTE_BYTES + 1) }),
+        );
+        let response = dispatch(&request, "token", None);
+        assert!(!response.ok);
+        assert_eq!(response.error.unwrap().code, "invalid_input");
+    }
+
+    #[test]
+    fn tell_refuses_a_shell_target() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let context_ref = &context;
+        let mut create_request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": null, "name": "Shell" }),
+        );
+        create_request.workspace_id = workspace_id.clone();
+        let response = create_terminal_with(context_ref, &create_request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "nodeId": "node-1" })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(response.ok, "{:?}", response.error);
+        let session_id = response.result.unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let mut tell_request = request(
+            ControlCommand::Tell,
+            json!({
+                "target": session_id,
+                "from": session_id,
+                "message": "hello",
+            }),
+        );
+        tell_request.workspace_id = workspace_id;
+        let response = tell_with(context_ref, &tell_request, |_, _| Ok(()));
+        assert!(!response.ok, "{:?}", response.result);
+        assert_eq!(response.error.unwrap().code, "invalid_input");
+
+        context.terminals.kill(&session_id).ok();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let context_ref = &context;
+        let provider = crate::agents::provider("opencode").expect("a known provider");
+        if provider.resolve_program().is_err() {
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let mut first_request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": "opencode", "name": "A" }),
+        );
+        first_request.workspace_id = workspace_id.clone();
+        let first = create_terminal_with(context_ref, &first_request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "nodeId": "node-1" })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(first.ok, "{:?}", first.error);
+
+        let mut second_request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": "opencode", "name": "B" }),
+        );
+        second_request.workspace_id = workspace_id.clone();
+        let second = create_terminal_with(context_ref, &second_request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "nodeId": "node-2" })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(second.ok, "{:?}", second.error);
+
+        let first_session = first.result.unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let second_session = second.result.unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let mut tell_request = request(
+            ControlCommand::Tell,
+            json!({
+                "target": second_session,
+                "from": first_session,
+                "message": "hello",
+            }),
+        );
+        tell_request.workspace_id = workspace_id.clone();
+        let sent = tell_with(context_ref, &tell_request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({
+                    "workspaceId": workspace_id.clone(),
+                    "snapshot": {
+                        "nodes": [
+                            { "id": "node-1", "type": "terminal" },
+                            { "id": "node-2", "type": "terminal" },
+                        ],
+                        "edges": [{ "id": "edge-1", "source": "node-1", "target": "node-2" }],
+                    },
+                })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(sent.ok, "{:?}", sent.error);
+        let message_id = sent.result.unwrap()["id"].as_str().unwrap().to_string();
+
+        let mut inbox_request = request(
+            ControlCommand::Inbox,
+            json!({ "session": second_session.clone() }),
+        );
+        inbox_request.workspace_id = workspace_id.clone();
+        let received = inbox(&context, &inbox_request);
+        assert!(received.ok, "{:?}", received.error);
+        let received = received.result.unwrap();
+        assert_eq!(received["messages"][0]["text"], "hello");
+        assert_eq!(received["messages"][0]["from"], first_session);
+
+        let mut reply_request = request(
+            ControlCommand::Reply,
+            json!({ "id": message_id, "message": "hi back" }),
+        );
+        reply_request.workspace_id = workspace_id.clone();
+        let replied = reply(&context, &reply_request);
+        assert!(!replied.ok, "{:?}", replied.result);
+        assert_eq!(replied.error.unwrap().code, "no_pending_request");
+
+        let mut source_inbox_request = request(
+            ControlCommand::Inbox,
+            json!({ "session": first_session.clone() }),
+        );
+        source_inbox_request.workspace_id = workspace_id;
+        let source_inbox = inbox(&context, &source_inbox_request);
+        assert!(source_inbox.ok, "{:?}", source_inbox.error);
+        assert!(
+            source_inbox.result.unwrap()["messages"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+
+        context.terminals.kill(&first_session).ok();
+        context.terminals.kill(&second_session).ok();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn waiters_only_receive_the_correlated_reply() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let context_ref = &context;
+        let mut create_request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": null, "name": "Waiter" }),
+        );
+        create_request.workspace_id = workspace_id.clone();
+        let response = create_terminal_with(context_ref, &create_request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "nodeId": "node-1" })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(response.ok, "{:?}", response.error);
+        let session_id = response.result.unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let receiver = register_waiter(&context, "msg-1", &workspace_id, &session_id);
+
+        let mut denied = request(
+            ControlCommand::Reply,
+            json!({ "id": "msg-1", "message": "no", "from": "other" }),
+        );
+        denied.workspace_id = workspace_id.clone();
+        let denied = reply(&context, &denied);
+        assert!(!denied.ok, "{:?}", denied.error);
+        assert_eq!(denied.error.unwrap().code, "invalid_input");
+        assert!(receiver.try_recv().is_err());
+
+        let mut accepted = request(
+            ControlCommand::Reply,
+            json!({ "id": "msg-1", "message": "hi back", "from": session_id }),
+        );
+        accepted.workspace_id = workspace_id.clone();
+        let accepted = reply(&context, &accepted);
+        assert!(accepted.ok, "{:?}", accepted.error);
+        assert_eq!(accepted.result.unwrap()["replied"], true);
+        assert_eq!(receiver.try_recv().unwrap(), "hi back");
+
+        unregister_waiter(&context, "msg-1");
+        context.terminals.kill(&session_id).ok();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_session_rejects_another_workspace() {
+        let dir = test_dir();
+        let (context, workspace_id) = test_context(&dir);
+        let context_ref = &context;
+        let mut request = request(
+            ControlCommand::CreateTerminal,
+            json!({ "provider": null, "name": "Scoped" }),
+        );
+        request.workspace_id = workspace_id.clone();
+        let response = create_terminal_with(context_ref, &request, |_, payload| {
+            let request_id = payload["requestId"].as_str().unwrap().to_string();
+            context_ref.respond(
+                &request_id,
+                Some(json!({ "workspaceId": workspace_id, "nodeId": "node-1" })),
+                None,
+            );
+            Ok(())
+        });
+        assert!(response.ok, "{:?}", response.error);
+        let session_id = response.result.unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let error = resolve_session(&context, &session_id, "other-workspace").unwrap_err();
+        assert_eq!(error.code, "workspace_mismatch");
+
+        context.terminals.kill(&session_id).ok();
         let _ = fs::remove_dir_all(&dir);
     }
 

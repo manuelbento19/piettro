@@ -110,6 +110,15 @@ pub fn remove(cache: &mut GraphCache, workspace_id: &str, edge_id: &str) -> bool
     edges.len() != before
 }
 
+pub fn is_connected(cache: &GraphCache, workspace_id: &str, source: &str, target: &str) -> bool {
+    cache.get(workspace_id).is_some_and(|edges| {
+        edges.iter().any(|edge| {
+            (edge.source == source && edge.target == target)
+                || (edge.source == target && edge.target == source)
+        })
+    })
+}
+
 fn validate_shape(edge: &GraphEdge) -> Result<(), ControlError> {
     if edge.id.trim().is_empty() || edge.source.trim().is_empty() || edge.target.trim().is_empty() {
         return Err(invalid_input("edge id, source and target are required"));
