@@ -43,9 +43,7 @@ impl TerminalManager {
         let (cwd, cols, rows) = spec.validated()?;
         let (program, args) = resolve_launch(spec)?;
         let cwd = match spec.kind {
-            SessionKind::Agent => {
-                crate::terminal::role::prepare(&cwd, spec.role.as_ref(), spec.provider.as_deref())?
-            }
+            SessionKind::Agent => crate::terminal::role::prepare(&cwd, spec.role.as_ref())?,
             SessionKind::Shell => cwd,
         };
 

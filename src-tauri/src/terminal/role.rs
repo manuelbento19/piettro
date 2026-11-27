@@ -97,11 +97,7 @@ fn document(role: &RoleSpec) -> String {
 /// Write the role and capability files under `workspace` and return the
 /// directory to run in. The brief is always injected so every agent knows how to
 /// use the control channel, even when no role was configured.
-pub fn prepare(
-    workspace: &Path,
-    role: Option<&RoleSpec>,
-    _provider: Option<&str>,
-) -> AppResult<PathBuf> {
+pub fn prepare(workspace: &Path, role: Option<&RoleSpec>) -> AppResult<PathBuf> {
     if let Some(role) = role {
         validate(role)?;
     }
@@ -196,12 +192,8 @@ mod tests {
         let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let dir = prepare(
-            &workspace,
-            Some(&role("Reviewer", "Review every diff.")),
-            Some("claude"),
-        )
-        .expect("role should be prepared");
+        let dir = prepare(&workspace, Some(&role("Reviewer", "Review every diff.")))
+            .expect("role should be prepared");
 
         assert!(
             dir.starts_with(&workspace),
@@ -232,7 +224,7 @@ mod tests {
         let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let dir = prepare(&workspace, None, Some("opencode")).unwrap();
+        let dir = prepare(&workspace, None).unwrap();
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.contains(&capability_brief()));
         assert!(!agents.contains("# Role:"));
@@ -247,7 +239,7 @@ mod tests {
         let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let err = prepare(&workspace, Some(&role("Reviewer", "  ")), Some("opencode")).unwrap_err();
+        let err = prepare(&workspace, Some(&role("Reviewer", "  "))).unwrap_err();
         assert_eq!(err.code(), "invalid_input");
         assert!(
             !workspace.join(ROLE_ROOT).exists(),

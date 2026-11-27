@@ -4,13 +4,11 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::endpoint::{Endpoint, EndpointError};
-use crate::protocol::{ControlCommand, ControlRequest, ControlResponse, ENV_ENDPOINT, ENV_TOKEN};
+use crate::protocol::{ControlCommand, ControlRequest, ControlResponse};
 use crate::transport;
 
 #[derive(Debug, Error)]
 pub enum ClientError {
-    #[error("missing environment variable {name}")]
-    MissingEnv { name: &'static str },
     #[error(transparent)]
     Endpoint(#[from] EndpointError),
     #[error(transparent)]
@@ -43,15 +41,6 @@ impl Client {
             workspace_id: workspace_id.into(),
             next_id: 1,
         })
-    }
-
-    pub fn from_env(workspace_id: impl Into<String>) -> Result<Self, ClientError> {
-        let endpoint: Endpoint = std::env::var(ENV_ENDPOINT)
-            .map_err(|_| ClientError::MissingEnv { name: ENV_ENDPOINT })?
-            .parse()?;
-        let token =
-            std::env::var(ENV_TOKEN).map_err(|_| ClientError::MissingEnv { name: ENV_TOKEN })?;
-        Self::connect(&endpoint, token, workspace_id)
     }
 
     pub fn request(

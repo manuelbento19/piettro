@@ -1,5 +1,3 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
 pub const ENV_ENDPOINT: &str = "PIETTRO_CONTROL_ENDPOINT";
@@ -242,28 +240,6 @@ pub fn capability_brief() -> String {
          Nodes must be connected by an edge before agents can message each other.\n\n\
          Available commands:\n{commands}"
     )
-}
-
-impl fmt::Display for ControlCommand {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let command = match self {
-            Self::Ping => "ping",
-            Self::ListTerminals => "list_terminals",
-            Self::ListNodes => "list_nodes",
-            Self::CreateTerminal => "create_terminal",
-            Self::ListEdges => "list_edges",
-            Self::CreateEdge => "create_edge",
-            Self::DeleteEdge => "delete_edge",
-            Self::NoteList => "note_list",
-            Self::NoteGet => "note_get",
-            Self::NoteSet => "note_set",
-            Self::NoteCreate => "note_create",
-            Self::Tell => "tell",
-            Self::Inbox => "inbox",
-            Self::Reply => "reply",
-        };
-        formatter.write_str(command)
-    }
 }
 
 #[cfg(test)]

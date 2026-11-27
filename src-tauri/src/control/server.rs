@@ -44,7 +44,7 @@ pub struct AppControl {
 
 struct Inner {
     endpoint: Endpoint,
-    #[allow(dead_code)]
+    #[cfg(test)]
     token: String,
     stop: Arc<AtomicBool>,
     thread: Mutex<Option<JoinHandle<()>>>,
@@ -143,6 +143,7 @@ impl AppControl {
         Self {
             inner: Some(Inner {
                 endpoint,
+                #[cfg(test)]
                 token,
                 stop,
                 thread: Mutex::new(Some(thread)),
@@ -151,18 +152,18 @@ impl AppControl {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn enabled(&self) -> bool {
+    #[cfg(test)]
+    fn enabled(&self) -> bool {
         self.inner.is_some()
     }
 
-    #[allow(dead_code)]
-    pub fn endpoint(&self) -> Option<&Endpoint> {
+    #[cfg(test)]
+    fn endpoint(&self) -> Option<&Endpoint> {
         self.inner.as_ref().map(|inner| &inner.endpoint)
     }
 
-    #[allow(dead_code)]
-    pub fn token(&self) -> Option<&str> {
+    #[cfg(test)]
+    fn token(&self) -> Option<&str> {
         self.inner.as_ref().map(|inner| inner.token.as_str())
     }
 
