@@ -1,4 +1,4 @@
-import { agentService } from "@/services/agent";
+import * as agentService from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
 import type { AgentLaunchConfig, AgentPreset, ProviderInfo } from "@/types/agent";
 

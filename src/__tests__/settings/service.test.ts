@@ -4,7 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-import { LAST_WORKSPACE_KEY, settingsService } from "@/services/settings";
+import * as settingsService from "@/services/settings";
 
 beforeEach(() => {
   invokeMock.mockReset();
@@ -31,11 +31,11 @@ describe("settings service", () => {
     await settingsService.setActiveWorkspace(null);
 
     expect(invokeMock).toHaveBeenNthCalledWith(1, "settings_set", {
-      key: LAST_WORKSPACE_KEY,
+      key: settingsService.LAST_WORKSPACE_KEY,
       value: "ws-1",
     });
     expect(invokeMock).toHaveBeenNthCalledWith(2, "settings_set", {
-      key: LAST_WORKSPACE_KEY,
+      key: settingsService.LAST_WORKSPACE_KEY,
       value: null,
     });
   });

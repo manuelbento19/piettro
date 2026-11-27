@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-import { terminalService } from "@/services/terminal";
+import * as terminalService from "@/services/terminal";
 import type { SessionInfo, TerminalEvent } from "@/types/terminal";
 
 const session: SessionInfo = {

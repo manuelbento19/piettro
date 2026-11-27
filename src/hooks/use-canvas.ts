@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { errorMessage } from "@/lib/ipc";
-import { canvasService } from "@/services/canvas";
+import * as canvasService from "@/services/canvas";
 import { getSnapshot, useCanvasStore, withSnapshot } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 

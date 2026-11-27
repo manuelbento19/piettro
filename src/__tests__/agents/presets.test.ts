@@ -26,7 +26,7 @@ const services = vi.hoisted(() => ({
   deletePreset: vi.fn(),
 }));
 
-vi.mock("@/services/agent", () => ({ agentService: services }));
+vi.mock("@/services/agent", () => services);
 
 function createStore(initial: Partial<AgentsState> = {}) {
   let state: AgentsState = { ...AGENTS_INITIAL, providers: [], presets: [], ...initial };

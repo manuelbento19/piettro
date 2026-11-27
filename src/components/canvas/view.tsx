@@ -49,7 +49,7 @@ import {
   toFlowNode,
 } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
-import { workspaceService } from "@/services/workspace";
+import * as workspaceService from "@/services/workspace";
 import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
 import { NoteNode } from "./partials/note";

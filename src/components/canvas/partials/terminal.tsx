@@ -16,7 +16,7 @@ import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/wor
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
-import { terminalService } from "@/services/terminal";
+import * as terminalService from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
 import { useThemeStore } from "@/stores/theme";
 import { FlowNode } from "@/types/canvas";

@@ -3,15 +3,15 @@ import { useEffect, useRef } from "react";
 import { useCanvas } from "@/hooks/use-canvas";
 import { IPC_ERROR_CODES, errorMessage } from "@/lib/ipc";
 import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
-import {
-  controlService,
-  type ControlCreateEdgeRequest,
-  type ControlCreateTerminalRequest,
-  type ControlDeleteEdgeRequest,
-  type ControlNoteRequest,
-  type ControlSnapshotRequest,
+import * as controlService from "@/services/control";
+import type {
+  ControlCreateEdgeRequest,
+  ControlCreateTerminalRequest,
+  ControlDeleteEdgeRequest,
+  ControlNoteRequest,
+  ControlSnapshotRequest,
 } from "@/services/control";
-import { canvasService } from "@/services/canvas";
+import * as canvasService from "@/services/canvas";
 import { EMPTY_CANVAS } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
 

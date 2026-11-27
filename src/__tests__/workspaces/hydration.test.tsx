@@ -8,13 +8,12 @@ const { listMock, getMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
 }));
 
-vi.mock("@/services/workspace", () => ({
-  workspaceService: { listWorkspaces: listMock },
-}));
+vi.mock("@/services/workspace", () => ({ listWorkspaces: listMock }));
 
 vi.mock("@/services/settings", () => ({
   LAST_WORKSPACE_KEY: "lastOpenedWorkspaceId",
-  settingsService: { get: getMock, setActiveWorkspace: vi.fn() },
+  get: getMock,
+  setActiveWorkspace: vi.fn(),
 }));
 
 function workspace(id: string): Workspace {

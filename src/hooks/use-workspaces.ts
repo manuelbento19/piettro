@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "@/lib/ipc";
-import { LAST_WORKSPACE_KEY, settingsService } from "@/services/settings";
-import { workspaceService } from "@/services/workspace";
+import * as settingsService from "@/services/settings";
+import * as workspaceService from "@/services/workspace";
 import { useWorkspacesStore, type WorkspacesState } from "@/stores/workspaces";
 import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
 
 async function loadInitial(): Promise<WorkspacesState> {
   const [workspaces, saved] = await Promise.all([
     workspaceService.listWorkspaces(),
-    settingsService.get<string>(LAST_WORKSPACE_KEY).catch(() => null),
+    settingsService.get<string>(settingsService.LAST_WORKSPACE_KEY).catch(() => null),
   ]);
 
   const activeId = saved && workspaces.some((workspace) => workspace.id === saved) ? saved : null;
@@ -113,7 +113,7 @@ export function useWorkspaces() {
 
   const remove = useCallback(
     async (id: string) => {
-      await workspaceService.delete(id);
+      await workspaceService.remove(id);
       await refresh();
 
       if (activeIdRef.current !== id) return;

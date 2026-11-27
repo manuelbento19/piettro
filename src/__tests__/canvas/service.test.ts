@@ -5,7 +5,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-import { canvasService } from "@/services/canvas";
+import * as canvasService from "@/services/canvas";
 
 beforeEach(() => {
   invokeMock.mockReset();

@@ -58,36 +58,40 @@ export interface ControlRespondPayload {
   error?: ControlErrorPayload;
 }
 
-export class ControlService {
-  respond(requestId: string, payload: ControlRespondPayload): Promise<void> {
-    return invoke("control_respond", { requestId, ...payload });
-  }
-
-  onSnapshot(handler: (request: ControlSnapshotRequest) => void): Promise<UnlistenFn> {
-    return listen<ControlSnapshotRequest>("control:snapshot", (event) => handler(event.payload));
-  }
-
-  onCreateTerminal(handler: (request: ControlCreateTerminalRequest) => void): Promise<UnlistenFn> {
-    return listen<ControlCreateTerminalRequest>("control:create-terminal", (event) =>
-      handler(event.payload),
-    );
-  }
-
-  onCreateEdge(handler: (request: ControlCreateEdgeRequest) => void): Promise<UnlistenFn> {
-    return listen<ControlCreateEdgeRequest>("control:create-edge", (event) =>
-      handler(event.payload),
-    );
-  }
-
-  onDeleteEdge(handler: (request: ControlDeleteEdgeRequest) => void): Promise<UnlistenFn> {
-    return listen<ControlDeleteEdgeRequest>("control:delete-edge", (event) =>
-      handler(event.payload),
-    );
-  }
-
-  onNote(handler: (request: ControlNoteRequest) => void): Promise<UnlistenFn> {
-    return listen<ControlNoteRequest>("control:note", (event) => handler(event.payload));
-  }
+export function respond(requestId: string, payload: ControlRespondPayload): Promise<void> {
+  return invoke("control_respond", { requestId, ...payload });
 }
 
-export const controlService = new ControlService();
+export function onSnapshot(
+  handler: (request: ControlSnapshotRequest) => void,
+): Promise<UnlistenFn> {
+  return listen<ControlSnapshotRequest>("control:snapshot", (event) => handler(event.payload));
+}
+
+export function onCreateTerminal(
+  handler: (request: ControlCreateTerminalRequest) => void,
+): Promise<UnlistenFn> {
+  return listen<ControlCreateTerminalRequest>("control:create-terminal", (event) =>
+    handler(event.payload),
+  );
+}
+
+export function onCreateEdge(
+  handler: (request: ControlCreateEdgeRequest) => void,
+): Promise<UnlistenFn> {
+  return listen<ControlCreateEdgeRequest>("control:create-edge", (event) =>
+    handler(event.payload),
+  );
+}
+
+export function onDeleteEdge(
+  handler: (request: ControlDeleteEdgeRequest) => void,
+): Promise<UnlistenFn> {
+  return listen<ControlDeleteEdgeRequest>("control:delete-edge", (event) =>
+    handler(event.payload),
+  );
+}
+
+export function onNote(handler: (request: ControlNoteRequest) => void): Promise<UnlistenFn> {
+  return listen<ControlNoteRequest>("control:note", (event) => handler(event.payload));
+}
