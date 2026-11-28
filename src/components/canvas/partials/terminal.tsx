@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -39,7 +39,6 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const [configOpen, setConfigOpen] = useState(false);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const fitRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
 
   const isAgent = kind === "agent" || Boolean(data.provider);
@@ -70,6 +69,27 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   );
   const paletteRef = useRef(palette);
   const terminalRef = useRef<Terminal | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
+  const frameRef = useRef<number | null>(null);
+
+  const scheduleFit = useCallback(() => {
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const fitAddon = fitRef.current;
+      const term = terminalRef.current;
+      if (!fitAddon || !term) return;
+      try {
+        fitAddon.fit();
+      } catch {
+        return;
+      }
+      const sessionId = sessionIdRef.current;
+      if (sessionId) {
+        void terminalService.resize(sessionId, term.cols, term.rows).catch(() => {});
+      }
+    });
+  }, []);
 
   useEffect(() => {
     paletteRef.current = palette;
@@ -131,13 +151,8 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     term.loadAddon(fitAddon);
     term.open(container);
 
-    requestAnimationFrame(() => {
-      try {
-        fitAddon.fit();
-      } catch {
-        // The container may not be laid out yet; the ResizeObserver retries.
-      }
-    });
+    fitRef.current = fitAddon;
+    scheduleFit();
 
     const inputSubscription = term.onData((input) => {
       const sessionId = sessionIdRef.current;
@@ -149,20 +164,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     };
     document.addEventListener("mousedown", onDocumentMouseDown);
 
-    const observer = new ResizeObserver(() => {
-      try {
-        fitAddon.fit();
-      } catch {
-        return;
-      }
-      const sessionId = sessionIdRef.current;
-      if (sessionId) {
-        void terminalService.resize(sessionId, term.cols, term.rows).catch(() => {});
-      }
-    });
+    const observer = new ResizeObserver(scheduleFit);
     observer.observe(container);
 
-    fitRef.current = fitAddon;
     terminalRef.current = term;
     setTerminal(term);
 
@@ -170,11 +174,15 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       observer.disconnect();
       inputSubscription.dispose();
       document.removeEventListener("mousedown", onDocumentMouseDown);
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
       if (fitRef.current === fitAddon) fitRef.current = null;
       if (terminalRef.current === term) terminalRef.current = null;
       term.dispose();
     };
-  }, [data.font]);
+  }, [data.font, scheduleFit]);
 
   useEffect(() => {
     const term = terminalRef.current;
@@ -242,12 +250,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
         sessionId = info.id;
         sessionIdRef.current = info.id;
         setStatus("running");
-        try {
-          fitRef.current?.fit();
-        } catch {
-          // The node may still be settling; the observer handles later sizes.
-        }
-        void terminalService.resize(info.id, terminal.cols, terminal.rows).catch(() => {});
+        scheduleFit();
       })
       .catch((error) => {
         if (disposed) return;
@@ -273,6 +276,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     workspacePath,
     workspace.id,
     id,
+    scheduleFit,
   ]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
