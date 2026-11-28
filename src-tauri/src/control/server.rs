@@ -589,8 +589,10 @@ where
 
     let provider = params.provider.clone();
     let payload = json!({
-        "provider": provider,
-        "name": params.name,
+        "params": {
+            "provider": provider,
+            "name": params.name,
+        },
         "workspaceId": request.workspace_id,
     });
     let value = match context.request_frontend_with(
@@ -1460,6 +1462,9 @@ mod tests {
         let request_ref = &request;
 
         let response = create_terminal_with(context_ref, request_ref, |_, payload| {
+            assert!(payload.get("provider").is_none());
+            assert!(payload["params"]["provider"].is_null());
+            assert_eq!(payload["params"]["name"].as_str(), Some("smoke"));
             let request_id = payload["requestId"].as_str().unwrap().to_string();
             context_ref.respond(
                 &request_id,
@@ -1944,7 +1949,7 @@ mod tests {
             shared_nodes.lock().unwrap().push(json!({
                 "id": node_id,
                 "type": "terminal",
-                "name": payload["name"].clone(),
+                "name": payload["params"]["name"].clone(),
             }));
             let guard = slot.lock().unwrap();
             if let Some(control) = guard.as_ref() {

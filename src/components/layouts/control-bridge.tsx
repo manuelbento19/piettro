@@ -132,7 +132,7 @@ function ControlEvents({
 
     const onCreateTerminal = (request: ControlCreateTerminalRequest) => {
       void withRequest(request, async (currentWorkspace, update) => {
-        const node = createControlNode(request.params, snapshotRef.current);
+        const node = createControlNode(request.params ?? {}, snapshotRef.current);
         const next = update((current) => ({ ...current, nodes: [...current.nodes, node] }));
         await canvasService.save(currentWorkspace, next);
         return { nodeId: node.id };

@@ -67,16 +67,25 @@ impl TerminalManager {
         if let Some(home) = home_dir() {
             command.env("HOME", &home);
         }
-        #[cfg(unix)]
-        {
-            let base = std::env::var("PATH").unwrap_or_default();
-            command.env("PATH", crate::agents::known_paths::augment(&base));
-        }
         let shared_env = self.env.lock().map_err(spawn_err)?;
         for (key, value) in shared_env.iter() {
             command.env(key, value);
         }
+        let cli = shared_env.get(ENV_CLI).cloned();
         drop(shared_env);
+
+        let base = std::env::var("PATH").unwrap_or_default();
+        let mut path = cli
+            .as_deref()
+            .map(|cli| path_with_cli(cli, &base))
+            .unwrap_or(base);
+        #[cfg(unix)]
+        {
+            path = crate::agents::known_paths::augment(&path)
+                .to_string_lossy()
+                .into_owned();
+        }
+        command.env("PATH", path);
         for arg in &args {
             command.arg(arg);
         }
@@ -335,11 +344,44 @@ fn home_dir() -> Option<PathBuf> {
     std::env::var_os(variable).map(PathBuf::from)
 }
 
+fn path_with_cli(cli: &str, base: &str) -> String {
+    let Some(parent) = Path::new(cli)
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+    else {
+        return base.to_string();
+    };
+
+    let mut paths = vec![parent.to_path_buf()];
+    paths.extend(std::env::split_paths(base));
+    std::env::join_paths(paths)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| base.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn cli_directory_is_added_to_the_session_path() {
+        let base = std::env::join_paths([PathBuf::from("usr"), PathBuf::from("bin")])
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let cli = Path::new("cli")
+            .join("piettro")
+            .to_string_lossy()
+            .into_owned();
+
+        let path = path_with_cli(&cli, &base);
+        let entries: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(entries.first(), Some(&PathBuf::from("cli")));
+        assert!(entries.contains(&PathBuf::from("usr")));
+        assert!(entries.contains(&PathBuf::from("bin")));
+    }
 
     #[derive(Default)]
     struct Collector {

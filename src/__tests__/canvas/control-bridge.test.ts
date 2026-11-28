@@ -215,6 +215,35 @@ describe("control bridge", () => {
     });
   });
 
+  it("falls back to a shell terminal when spawn params are missing", async () => {
+    await renderBridge();
+    const handler = handlers.get("control:create-terminal");
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        payload: {
+          requestId: "req-malformed",
+          workspaceId: "ws-1",
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith(
+        "canvas_save",
+        expect.objectContaining({
+          workspaceId: "ws-1",
+          nodes: [expect.objectContaining({ kind: "terminal" })],
+        }),
+      ),
+    );
+    expect(invokeMock).toHaveBeenCalledWith("control_respond", {
+      requestId: "req-malformed",
+      result: { workspaceId: "ws-1", nodeId: "node-1" },
+    });
+  });
+
   it("rejects spawn requests for another workspace", async () => {
     await renderBridge();
     const handler = handlers.get("control:create-terminal");
