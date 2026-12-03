@@ -1,8 +1,8 @@
 [package]
 name = "piettro"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "A canvas for managing workspaces, terminals, and agents."
+authors = ["Manuel Bento"]
 license = "Apache-2.0"
 edition = "2024"
 

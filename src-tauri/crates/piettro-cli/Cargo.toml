@@ -1,6 +1,8 @@
 [package]
 name = "piettro-cli"
 version = "0.1.0"
+description = "Command-line control client for Piettro."
+authors = ["Manuel Bento"]
 edition = "2024"
 license = "Apache-2.0"
 

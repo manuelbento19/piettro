@@ -26,7 +26,8 @@ pnpm tauri dev
 ./piettro <workspace-id> nodes # run a CLI command
 ```
 
-The CLI talks to the running desktop app over a local Unix socket. When the app
+The CLI talks to the running desktop app over a local socket (a Unix socket, or
+a named pipe on Windows). When the app
 is not running, commands that need the channel exit with an error.
 
 ## CLI
@@ -80,7 +81,7 @@ version file and `Cargo.lock`, commits, tags `vX.Y.Z`, and pushes. Use
 ## Architecture
 
 The frontend canvas store is the source of truth; SQLite persists it. The
-backend serves a local control channel (Unix socket + per-run token) and keeps a
+backend serves a local control channel (local socket + per-run token) and keeps a
 derived, non-authoritative graph cache. PTY sessions are bound to canvas nodes
 and are never persisted.
 
