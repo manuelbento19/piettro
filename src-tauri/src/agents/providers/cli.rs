@@ -54,16 +54,5 @@ impl AgentProvider for CliProvider {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reports_its_descriptor_verbatim() {
-        let provider = CliProvider::new("codex", "Codex", "codex", "install codex");
-        assert_eq!(provider.id(), "codex");
-        assert_eq!(provider.display_name(), "Codex");
-        assert_eq!(provider.binary(), "codex");
-        assert_eq!(provider.install_hint(), "install codex");
-        assert!(provider.capabilities().interactive_pty);
-    }
-}
+#[path = "../../__tests__/agents_providers_cli.rs"]
+mod tests;
