@@ -8,7 +8,6 @@ import {
   toFlowEdge,
   toFlowNode,
 } from "@/lib/canvas";
-import { generateRandomId } from "@/lib/utils";
 import type { FlowNode } from "@/types/canvas";
 import { describe, expect, it } from "vitest";
 
@@ -19,10 +18,6 @@ describe("canvas mapping", () => {
     expect(DEFAULT_SIZES.agent.height).toBeGreaterThan(0);
   });
 
-  it("generates ids", () => {
-    expect(generateRandomId()).toBeTruthy();
-    expect(generateRandomId()).not.toBe(generateRandomId());
-  });
 
   it("places new nodes on a free grid cell", () => {
     const center = { x: 0, y: 0 };

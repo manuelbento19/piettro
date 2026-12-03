@@ -1,5 +1,5 @@
 import { DEFAULT_SIZES, NOTE_COLORS } from "@/constants/canvas";
-import { getSpawnCenter, nextGridPosition } from "@/lib/canvas";
+import { DEFAULT_SPAWN_CENTER, getSpawnCenter, nextGridPosition } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import type {
   ControlCreateEdgeRequest,
@@ -24,7 +24,7 @@ export function createControlNode(
   return {
     id: generateRandomId(),
     type: kind,
-    position: nextGridPosition(snapshot.nodes, getSpawnCenter() ?? { x: 320, y: 200 }),
+    position: nextGridPosition(snapshot.nodes, getSpawnCenter() ?? DEFAULT_SPAWN_CENTER),
     data,
     width: size.width,
     height: size.height,
@@ -58,14 +58,14 @@ export function createControlEdge(
   };
 }
 
-export interface ControlNoteOutcome {
+interface ControlNoteOutcome {
   snapshot: CanvasSnapshot;
   result: unknown;
   changed: boolean;
   error?: string;
 }
 
-export interface ControlNote {
+interface ControlNote {
   id: string;
   title: string | null;
   content: string;
@@ -126,7 +126,7 @@ export function applyControlNote(
   const note: CanvasSnapshot["nodes"][number] = {
     id: generateRandomId(),
     type: "note",
-    position: nextGridPosition(snapshot.nodes, { x: 320, y: 200 }),
+    position: nextGridPosition(snapshot.nodes, DEFAULT_SPAWN_CENTER),
     data,
     width: size.width,
     height: size.height,

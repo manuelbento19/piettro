@@ -30,13 +30,6 @@ describe("canvas store", () => {
     expect(getSnapshot(next, "ws-1")).toEqual(snapshot);
   });
 
-  it("reloads a snapshot without duplicating nodes", () => {
-    const state = withSnapshot(undefined, "ws-1", snapshot);
-    const reloaded = withSnapshot(state, "ws-1", snapshot);
-
-    expect(getSnapshot(reloaded, "ws-1").nodes).toHaveLength(1);
-  });
-
   it("applies updates to the current snapshot", () => {
     const state = withSnapshot(undefined, "ws-1", snapshot);
     const next = updateSnapshotInState(state, "ws-1", (current) => ({

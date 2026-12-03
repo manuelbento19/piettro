@@ -1,12 +1,24 @@
 use std::env;
 use std::process::ExitCode;
 
-use piettro_control::protocol::{COMMANDS, ENV_SESSION};
+use piettro_control::protocol::{COMMANDS, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN};
 use piettro_control::{Client, ControlCommand, Endpoint};
 use serde_json::{Value, json};
 
-fn main() -> ExitCode {
-    match run() {
+/// Whether the process should run as the CLI rather than open the desktop UI.
+///
+/// No arguments (or only GUI launch noise) opens the desktop app. `--gui`
+/// always forces the desktop app. Anything else is treated as a CLI command.
+pub fn is_cli_invocation(args: &[String]) -> bool {
+    match args.iter().find(|arg| !arg.starts_with("-psn_")) {
+        None => false,
+        Some(first) => first != "--gui",
+    }
+}
+
+/// Run the control CLI with the arguments after the program name.
+pub fn run(args: &[String]) -> ExitCode {
+    match run_inner(args) {
         Ok(Some(output)) => {
             println!(
                 "{}",
@@ -22,8 +34,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<Option<Value>, String> {
-    let args: Vec<String> = env::args().skip(1).collect();
+fn run_inner(args: &[String]) -> Result<Option<Value>, String> {
     let first = match args.first() {
         Some(arg) => arg.as_str(),
         None => {
@@ -54,10 +65,8 @@ fn run() -> Result<Option<Value>, String> {
         return Ok(None);
     }
     let rest = &args[2..];
-    let endpoint = env::var("PIETTRO_CONTROL_ENDPOINT")
-        .map_err(|_| "PIETTRO_CONTROL_ENDPOINT is not set".to_string())?;
-    let token = env::var("PIETTRO_CONTROL_TOKEN")
-        .map_err(|_| "PIETTRO_CONTROL_TOKEN is not set".to_string())?;
+    let endpoint = env::var(ENV_ENDPOINT).map_err(|_| format!("{ENV_ENDPOINT} is not set"))?;
+    let token = env::var(ENV_TOKEN).map_err(|_| format!("{ENV_TOKEN} is not set"))?;
     let endpoint: Endpoint = endpoint
         .parse::<Endpoint>()
         .map_err(|error| error.to_string())?;
@@ -93,10 +102,6 @@ fn run() -> Result<Option<Value>, String> {
             json!({ "session": env::var(ENV_SESSION).ok() }),
         ),
         "reply" => route_reply(rest)?,
-        "help" | "--help" | "-h" => {
-            print_help();
-            return Ok(None);
-        }
         other => return Err(format!("unknown command: {other}")),
     };
 
@@ -262,6 +267,28 @@ mod tests {
 
     fn args(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn no_arguments_open_the_desktop_app() {
+        assert!(!is_cli_invocation(&args(&[])));
+    }
+
+    #[test]
+    fn gui_launch_noise_is_ignored() {
+        assert!(!is_cli_invocation(&args(&["-psn_0_123456"])));
+        assert!(!is_cli_invocation(&args(&["-psn_0_123456", "--gui"])));
+    }
+
+    #[test]
+    fn force_gui_flag_opens_the_desktop_app() {
+        assert!(!is_cli_invocation(&args(&["--gui"])));
+    }
+
+    #[test]
+    fn any_command_is_a_cli_invocation() {
+        assert!(is_cli_invocation(&args(&["help"])));
+        assert!(is_cli_invocation(&args(&["ws-1", "nodes"])));
     }
 
     #[test]

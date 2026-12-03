@@ -12,8 +12,6 @@ const initial: CanvasState = {
 
 export const useCanvasStore = create(initial);
 
-export type CanvasSetState = (data: CanvasState | ((prev?: CanvasState) => CanvasState)) => void;
-
 export const EMPTY_CANVAS: CanvasSnapshot = { nodes: [], edges: [] };
 
 export function getSnapshot(state: CanvasState | undefined, workspaceId: string): CanvasSnapshot {

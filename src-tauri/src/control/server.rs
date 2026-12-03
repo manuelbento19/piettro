@@ -324,29 +324,15 @@ fn cli_path() -> PathBuf {
         return PathBuf::from(path);
     }
 
-    let cli_name = if cfg!(windows) {
-        "piettro.exe"
-    } else {
-        "piettro"
-    };
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let mut candidates = vec![
-        manifest.join("target").join("debug").join(cli_name),
-        manifest.join("target").join("release").join(cli_name),
-    ];
-    if let Some(parent) = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(Path::to_path_buf))
-    {
-        candidates.push(parent.join(cli_name));
-    }
-    for candidate in candidates {
-        if candidate.is_file() {
-            return candidate;
-        }
-    }
-
-    PathBuf::from(cli_name)
+    // The desktop app and the CLI are the same executable: agents re-run this
+    // binary with a command, which switches it into CLI mode.
+    std::env::current_exe().unwrap_or_else(|_| {
+        PathBuf::from(if cfg!(windows) {
+            "piettro.exe"
+        } else {
+            "piettro"
+        })
+    })
 }
 
 fn serve(
@@ -384,7 +370,7 @@ fn handle_connection(stream: LocalSocketStream, token: String, context: Arc<Cont
     loop {
         let mut line = String::new();
         let read = {
-            let mut limited = BufReader::new((&mut reader).take((MAX_REQUEST_BYTES + 1) as u64));
+            let mut limited = (&mut reader).take((MAX_REQUEST_BYTES + 1) as u64);
             limited.read_line(&mut line)
         };
         match read {
@@ -519,10 +505,7 @@ where
         });
     }
     if workspace_id != Some(request.workspace_id.as_str()) {
-        return Err(ControlError {
-            code: "workspace_mismatch".into(),
-            message: "the request workspace does not match the open workspace".into(),
-        });
+        return Err(workspace_mismatch_error());
     }
 
     let snapshot = value
@@ -556,12 +539,7 @@ where
 }
 
 fn control_failure(request: &ControlRequest, error: ControlError) -> ControlResponse {
-    ControlResponse {
-        id: request.id.clone(),
-        ok: false,
-        result: None,
-        error: Some(error),
-    }
+    ControlResponse::error(request.id.clone(), &error.code, error.message)
 }
 
 fn create_terminal(context: &Context, request: &ControlRequest) -> ControlResponse {
@@ -602,14 +580,7 @@ where
         emit,
     ) {
         Ok(value) => value,
-        Err(error) => {
-            return ControlResponse {
-                id: request.id.clone(),
-                ok: false,
-                result: None,
-                error: Some(error),
-            };
-        }
+        Err(error) => return control_failure(request, error),
     };
 
     let workspace_id = value.get("workspaceId").and_then(Value::as_str);
@@ -656,16 +627,9 @@ where
 }
 
 fn list_edges(context: &Context, request: &ControlRequest) -> ControlResponse {
-    list_edges_with(context, request, |event, payload| {
+    let (_, edges) = match request_snapshot(context, request, |event, payload| {
         context.emit(event, payload)
-    })
-}
-
-fn list_edges_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
-where
-    F: FnOnce(&str, Value) -> Result<(), String>,
-{
-    let (_, edges) = match request_snapshot(context, request, emit) {
+    }) {
         Ok(snapshot) => snapshot,
         Err(error) => return control_failure(request, error),
     };
@@ -673,15 +637,6 @@ where
 }
 
 fn create_edge(context: &Context, request: &ControlRequest) -> ControlResponse {
-    create_edge_with(context, request, |event, payload| {
-        context.emit(event, payload)
-    })
-}
-
-fn create_edge_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
-where
-    F: FnOnce(&str, Value) -> Result<(), String>,
-{
     let params: CreateEdgeParams = match serde_json::from_value(request.params.clone()) {
         Ok(params) => params,
         Err(error) => return control_failure(request, invalid_input(error.to_string())),
@@ -690,20 +645,19 @@ where
         return control_failure(request, invalid_input("source and target are required"));
     }
 
-    let payload = json!({
-        "workspaceId": request.workspace_id,
-        "params": {
-            "source": params.source,
-            "target": params.target,
-            "sourceHandle": params.source_handle,
-            "targetHandle": params.target_handle,
-        },
-    });
     let value = match context.request_frontend_with(
         CREATE_EDGE_EVENT,
-        payload,
+        json!({
+            "workspaceId": request.workspace_id,
+            "params": {
+                "source": params.source,
+                "target": params.target,
+                "sourceHandle": params.source_handle,
+                "targetHandle": params.target_handle,
+            },
+        }),
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
-        emit,
+        |event, payload| context.emit(event, payload),
     ) {
         Ok(value) => value,
         Err(error) => return control_failure(request, error),
@@ -737,15 +691,6 @@ where
 }
 
 fn delete_edge(context: &Context, request: &ControlRequest) -> ControlResponse {
-    delete_edge_with(context, request, |event, payload| {
-        context.emit(event, payload)
-    })
-}
-
-fn delete_edge_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
-where
-    F: FnOnce(&str, Value) -> Result<(), String>,
-{
     let params: DeleteEdgeParams = match serde_json::from_value(request.params.clone()) {
         Ok(params) => params,
         Err(error) => return control_failure(request, invalid_input(error.to_string())),
@@ -754,15 +699,11 @@ where
         return control_failure(request, invalid_input("edge id is required"));
     }
 
-    let payload = json!({
-        "workspaceId": request.workspace_id,
-        "edgeId": params.id,
-    });
     let value = match context.request_frontend_with(
         DELETE_EDGE_EVENT,
-        payload,
+        json!({ "workspaceId": request.workspace_id, "edgeId": params.id }),
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
-        emit,
+        |event, payload| context.emit(event, payload),
     ) {
         Ok(value) => value,
         Err(error) => return control_failure(request, error),
@@ -1283,12 +1224,15 @@ fn validate_text(field: &str, value: Option<&str>, max: usize) -> Result<Option<
     Ok(Some(trimmed.to_string()))
 }
 
+fn workspace_mismatch_error() -> ControlError {
+    ControlError {
+        code: "workspace_mismatch".into(),
+        message: "the request workspace does not match the open workspace".into(),
+    }
+}
+
 fn workspace_mismatch(request: &ControlRequest) -> ControlResponse {
-    ControlResponse::error(
-        request.id.clone(),
-        "workspace_mismatch",
-        "the request workspace does not match the open workspace",
-    )
+    control_failure(request, workspace_mismatch_error())
 }
 
 fn control_error_response(request: &ControlRequest, error: AppError) -> ControlResponse {

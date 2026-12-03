@@ -48,50 +48,44 @@ export interface ControlNoteRequest {
   params: ControlNoteParams;
 }
 
-export interface ControlErrorPayload {
+interface ControlErrorPayload {
   code: string;
   message: string;
 }
 
-export interface ControlRespondPayload {
+interface ControlRespondPayload {
   result?: unknown;
   error?: ControlErrorPayload;
+}
+
+function onControlEvent<T>(event: string, handler: (request: T) => void): Promise<UnlistenFn> {
+  return listen<T>(event, (payload) => handler(payload.payload));
 }
 
 export function respond(requestId: string, payload: ControlRespondPayload): Promise<void> {
   return invoke("control_respond", { requestId, ...payload });
 }
 
-export function onSnapshot(
-  handler: (request: ControlSnapshotRequest) => void,
-): Promise<UnlistenFn> {
-  return listen<ControlSnapshotRequest>("control:snapshot", (event) => handler(event.payload));
+export function onSnapshot(handler: (request: ControlSnapshotRequest) => void): Promise<UnlistenFn> {
+  return onControlEvent("control:snapshot", handler);
 }
 
 export function onCreateTerminal(
   handler: (request: ControlCreateTerminalRequest) => void,
 ): Promise<UnlistenFn> {
-  return listen<ControlCreateTerminalRequest>("control:create-terminal", (event) =>
-    handler(event.payload),
-  );
+  return onControlEvent("control:create-terminal", handler);
 }
 
-export function onCreateEdge(
-  handler: (request: ControlCreateEdgeRequest) => void,
-): Promise<UnlistenFn> {
-  return listen<ControlCreateEdgeRequest>("control:create-edge", (event) =>
-    handler(event.payload),
-  );
+export function onCreateEdge(handler: (request: ControlCreateEdgeRequest) => void): Promise<UnlistenFn> {
+  return onControlEvent("control:create-edge", handler);
 }
 
 export function onDeleteEdge(
   handler: (request: ControlDeleteEdgeRequest) => void,
 ): Promise<UnlistenFn> {
-  return listen<ControlDeleteEdgeRequest>("control:delete-edge", (event) =>
-    handler(event.payload),
-  );
+  return onControlEvent("control:delete-edge", handler);
 }
 
 export function onNote(handler: (request: ControlNoteRequest) => void): Promise<UnlistenFn> {
-  return listen<ControlNoteRequest>("control:note", (event) => handler(event.payload));
+  return onControlEvent("control:note", handler);
 }

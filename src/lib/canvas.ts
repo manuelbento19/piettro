@@ -60,6 +60,8 @@ export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
 
 type Position = { x: number; y: number };
 
+export const DEFAULT_SPAWN_CENTER: Position = { x: 320, y: 200 };
+
 let spawnCenterResolver: (() => Position | null) | null = null;
 
 export function setSpawnCenterResolver(resolver: (() => Position | null) | null): void {
@@ -73,8 +75,8 @@ export function getSpawnCenter(): Position | null {
 export function nextGridPosition(
   existing: Array<{ position: { x: number; y: number } }>,
   center: { x: number; y: number },
-  columns = 4,
 ): { x: number; y: number } {
+  const columns = 4;
   const gap = 48;
   const stepX = DEFAULT_SIZES.note.width + gap;
   const stepY = DEFAULT_SIZES.note.height + gap;

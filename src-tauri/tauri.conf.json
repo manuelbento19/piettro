@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.manuelbento.piettro",
   "build": {
-    "beforeDevCommand": "cargo build --manifest-path src-tauri/Cargo.toml -p piettro-cli && pnpm dev",
+    "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "cargo build --manifest-path src-tauri/Cargo.toml -p piettro-cli && pnpm build",
+    "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
