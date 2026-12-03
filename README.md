@@ -58,6 +58,7 @@ Environment variables used by spawned sessions: `PIETTRO_CONTROL_ENDPOINT`,
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm format
 pnpm test
 pnpm tauri build
 
@@ -67,9 +68,23 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+## Releases
+
+Releases are built by GitHub Actions on `v*` tags (or manually via
+`workflow_dispatch`) as drafts. Artifacts are not code-signed, so macOS may
+require Gatekeeper approval and Windows SmartScreen may warn on first launch.
+
+Cut a release with `pnpm release <patch|minor|major|x.y.z>`: it bumps every
+version file and `Cargo.lock`, commits, tags `vX.Y.Z`, and pushes. Use
+`--dry-run` to preview and `--no-push` to stop before pushing.
+
 ## Architecture
 
 The frontend canvas store is the source of truth; SQLite persists it. The
 backend serves a local control channel (Unix socket + per-run token) and keeps a
 derived, non-authoritative graph cache. PTY sessions are bound to canvas nodes
 and are never persisted.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).

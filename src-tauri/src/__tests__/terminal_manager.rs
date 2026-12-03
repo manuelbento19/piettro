@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use super::*;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

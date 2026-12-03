@@ -16,6 +16,7 @@ fn invalid_roots_have_no_descendants() {
     assert!(descendants(-1).is_empty());
 }
 
+#[cfg(unix)]
 #[test]
 fn finds_a_spawned_child() {
     let mut child = std::process::Command::new("sleep")
