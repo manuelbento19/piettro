@@ -30,6 +30,27 @@ export default defineConfig(async () => ({
       ignored: ["**/src-tauri/**"],
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "xyflow", test: /node_modules[\\/]@xyflow[\\/]/ },
+            {
+              name: "codemirror-markdown",
+              test: /node_modules[\\/]@codemirror[\\/]lang-markdown[\\/]/,
+            },
+            { name: "codemirror", test: /node_modules[\\/]@codemirror[\\/]/ },
+            { name: "lezer", test: /node_modules[\\/]@lezer[\\/]/ },
+            { name: "xterm", test: /node_modules[\\/]@xterm[\\/]/ },
+            { name: "radix", test: /node_modules[\\/](radix-ui|@radix-ui)[\\/]/ },
+            { name: "vendor", test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
