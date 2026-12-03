@@ -8,11 +8,6 @@ type CreateWorkspaceDTO = {
   color?: WorkspaceColor | null;
 };
 
-type RenameWorkspaceDTO = {
-  id: string;
-  name: string;
-};
-
 type UpdateWorkspaceDTO = {
   id: string;
   name: string;
@@ -43,10 +38,6 @@ export function create({
     icon,
     color,
   });
-}
-
-export function rename({ id, name }: RenameWorkspaceDTO): Promise<Workspace> {
-  return invoke<Workspace>("workspace_rename", { id, name });
 }
 
 export function update({

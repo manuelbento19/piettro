@@ -83,15 +83,6 @@ export function useWorkspaces() {
     [refresh],
   );
 
-  const rename = useCallback(
-    async (id: string, name: string) => {
-      const workspace = await workspaceService.rename({ id, name });
-      await refresh();
-      return workspace;
-    },
-    [refresh],
-  );
-
   const update = useCallback(
     async (
       id: string,
@@ -147,7 +138,6 @@ export function useWorkspaces() {
     retry,
     refresh,
     create,
-    rename,
     update,
     remove,
     markOpened,
