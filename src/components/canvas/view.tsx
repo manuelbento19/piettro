@@ -14,13 +14,11 @@ import {
   ReactFlow,
   ReactFlowProvider,
   addEdge,
-  applyEdgeChanges,
-  applyNodeChanges,
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChange,
-  type NodeChange,
+  type EdgeChangeset,
+  type NodeChangeset,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -136,15 +134,15 @@ function CanvasBoard({
   );
 
   const onNodesChange = useCallback(
-    (changes: NodeChange<FlowNode>[]) => {
-      updateNodes((current) => applyNodeChanges(changes, current));
+    (changes: NodeChangeset<FlowNode>) => {
+      updateNodes((current) => changes.applyTo(current));
     },
     [updateNodes],
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange<Edge>[]) => {
-      updateEdges((current) => applyEdgeChanges(changes, current));
+    (changes: EdgeChangeset<Edge>) => {
+      updateEdges((current) => changes.applyTo(current));
     },
     [updateEdges],
   );
