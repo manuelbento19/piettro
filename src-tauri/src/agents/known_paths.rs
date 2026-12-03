@@ -1,6 +1,7 @@
 //! Resolve binaries when a Finder-launched app inherits a minimal `PATH`.
 
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::sync::OnceLock;
 
 use crate::utils::home_dir;

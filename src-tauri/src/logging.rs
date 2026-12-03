@@ -1,4 +1,4 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
@@ -17,7 +17,7 @@ pub fn init(dir: &Path) -> std::io::Result<()> {
     options.mode(0o600);
     let file = options.open(&path)?;
     #[cfg(unix)]
-    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
 
     let logger = Box::new(Logger {
         file: Mutex::new(file),
