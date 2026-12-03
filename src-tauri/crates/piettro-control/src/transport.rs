@@ -37,18 +37,10 @@ fn to_name(endpoint: &Endpoint) -> io::Result<Name<'static>> {
         .map(Name::into_owned)
 }
 
+#[cfg(unix)]
 fn set_unix_mode(path: &std::path::Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-    }
-
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Ok(())
-    }
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
 }
 
 pub fn bind(endpoint: &Endpoint) -> io::Result<LocalSocketListener> {
