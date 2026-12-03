@@ -50,8 +50,7 @@ piettro <workspace-id> <command> [options]
 | `reply <message-id> <message>` | Reply to a message |
 
 Environment variables used by spawned sessions: `PIETTRO_CONTROL_ENDPOINT`,
-`PIETTRO_CONTROL_TOKEN`, `PIETTRO_CLI`, `PIETTRO_SESSION_ID`,
-`PIETTRO_WORKSPACE_ID`.
+`PIETTRO_CONTROL_TOKEN`, `PIETTRO_SESSION_ID`.
 
 ## Build and tests
 

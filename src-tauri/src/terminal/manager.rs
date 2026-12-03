@@ -3,7 +3,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use piettro_control::protocol::{ENV_CLI, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN, ENV_WORKSPACE};
+use piettro_control::protocol::{ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN};
 use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use uuid::Uuid;
 
@@ -18,6 +18,7 @@ use crate::utils::home_dir;
 pub struct TerminalManager {
     sessions: Arc<Mutex<HashMap<String, Arc<TerminalSession>>>>,
     env: Arc<Mutex<HashMap<String, String>>>,
+    cli: Arc<Mutex<Option<PathBuf>>>,
 }
 
 impl TerminalManager {
@@ -27,12 +28,13 @@ impl TerminalManager {
 
     /// Set the environment shared by every session started from now on.
     pub fn set_control_env(&self, endpoint: &str, token: &str, cli: &Path) {
-        let Ok(mut env) = self.env.lock() else {
-            return;
-        };
-        env.insert(ENV_ENDPOINT.into(), endpoint.into());
-        env.insert(ENV_TOKEN.into(), token.into());
-        env.insert(ENV_CLI.into(), cli.to_string_lossy().into_owned());
+        if let Ok(mut env) = self.env.lock() {
+            env.insert(ENV_ENDPOINT.into(), endpoint.into());
+            env.insert(ENV_TOKEN.into(), token.into());
+        }
+        if let Ok(mut value) = self.cli.lock() {
+            *value = Some(cli.to_path_buf());
+        }
     }
 
     /// Spawn a new PTY session and begin streaming its output to `sink`.
@@ -66,13 +68,6 @@ impl TerminalManager {
         let mut command = CommandBuilder::new(&program);
         command.cwd(&cwd);
         command.env(ENV_SESSION, &id);
-        if let Some(workspace) = spec
-            .workspace_id
-            .as_deref()
-            .filter(|id| !id.trim().is_empty())
-        {
-            command.env(ENV_WORKSPACE, workspace.trim());
-        }
         if let Some(home) = home_dir() {
             command.env("HOME", &home);
         }
@@ -80,13 +75,13 @@ impl TerminalManager {
         for (key, value) in shared_env.iter() {
             command.env(key, value);
         }
-        let cli = shared_env.get(ENV_CLI).cloned();
         drop(shared_env);
+        let cli = self.cli.lock().ok().and_then(|cli| cli.clone());
 
         let base = std::env::var("PATH").unwrap_or_default();
         let mut path = cli
             .as_deref()
-            .map(|cli| path_with_cli(cli, &base))
+            .map(|cli| crate::agents::known_paths::prepend_binary_dir(cli, &base))
             .unwrap_or(base);
         #[cfg(unix)]
         {
@@ -346,21 +341,6 @@ fn default_shell() -> AppResult<PathBuf> {
         }
         Err(AppError::Spawn("no supported shell found".into()))
     }
-}
-
-fn path_with_cli(cli: &str, base: &str) -> String {
-    let Some(parent) = Path::new(cli)
-        .parent()
-        .filter(|dir| !dir.as_os_str().is_empty())
-    else {
-        return base.to_string();
-    };
-
-    let mut paths = vec![parent.to_path_buf()];
-    paths.extend(std::env::split_paths(base));
-    std::env::join_paths(paths)
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| base.to_string())
 }
 
 #[cfg(test)]

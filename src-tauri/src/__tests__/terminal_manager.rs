@@ -12,7 +12,7 @@ fn spec_requires_a_working_directory() {
 }
 
 #[test]
-fn session_receives_the_workspace_id() {
+fn session_receives_its_session_id() {
     let manager = TerminalManager::new();
     let collector = Arc::new(Collector::default());
     let mut spec = shell_spec();
@@ -25,7 +25,7 @@ fn session_receives_the_workspace_id() {
         drive(
             &manager,
             &info.id,
-            b"printf '%s' \"$PIETTRO_WORKSPACE_ID\"; exit 0\n",
+            b"printf '%s' \"$PIETTRO_SESSION_ID\"; exit 0\n",
             &collector,
             None,
             Duration::from_secs(20),
@@ -33,28 +33,10 @@ fn session_receives_the_workspace_id() {
         "session should exit within the timeout"
     );
     assert!(
-        collector.output().contains("ws-1"),
+        collector.output().contains(&info.id),
         "output was: {:?}",
         collector.output()
     );
-}
-
-#[test]
-fn cli_directory_is_added_to_the_session_path() {
-    let base = std::env::join_paths([PathBuf::from("usr"), PathBuf::from("bin")])
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
-    let cli = Path::new("cli")
-        .join("piettro")
-        .to_string_lossy()
-        .into_owned();
-
-    let path = path_with_cli(&cli, &base);
-    let entries: Vec<PathBuf> = std::env::split_paths(&path).collect();
-    assert_eq!(entries.first(), Some(&PathBuf::from("cli")));
-    assert!(entries.contains(&PathBuf::from("usr")));
-    assert!(entries.contains(&PathBuf::from("bin")));
 }
 
 #[derive(Default)]

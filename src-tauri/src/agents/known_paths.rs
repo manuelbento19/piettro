@@ -1,6 +1,6 @@
 //! Resolve binaries when a Finder-launched app inherits a minimal `PATH`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use crate::utils::home_dir;
@@ -60,6 +60,19 @@ pub fn augment(base: &str) -> std::ffi::OsString {
     }
 
     std::env::join_paths(dirs).unwrap_or_else(|_| base.into())
+}
+
+/// Put the directory containing `binary` first on `path`, keeping the rest.
+pub fn prepend_binary_dir(binary: &Path, path: &str) -> String {
+    let Some(parent) = binary.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return path.to_string();
+    };
+
+    let mut dirs = vec![parent.to_path_buf()];
+    dirs.extend(std::env::split_paths(path));
+    std::env::join_paths(dirs)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| path.to_string())
 }
 
 #[cfg(unix)]

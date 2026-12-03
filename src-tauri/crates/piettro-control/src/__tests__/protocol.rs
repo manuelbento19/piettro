@@ -108,7 +108,6 @@ fn unknown_command_is_rejected() {
 fn capability_brief_lists_every_command() {
     let text = capability_brief();
     for command in COMMANDS {
-        let usage = command.usage.replacen("piettro", "\"$PIETTRO_CLI\"", 1);
-        assert!(text.contains(&usage));
+        assert!(text.contains(command.usage));
     }
 }

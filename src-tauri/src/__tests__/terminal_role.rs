@@ -81,7 +81,7 @@ fn prepare_writes_the_files_inside_the_workspace() {
     assert!(agents.contains(&capability_brief()));
     assert!(agents.contains(&format!("Workspace root: {}", workspace.display())));
     assert!(agents.contains("Workspace id: ws-1"));
-    assert!(agents.contains("\"$PIETTRO_CLI\" \"ws-1\" nodes"));
+    assert!(agents.contains("Always pass this id to the CLI, for example: piettro \"ws-1\" nodes"));
 
     let claude = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
     assert_eq!(claude, agents, "claude mirrors the AGENTS.md document");

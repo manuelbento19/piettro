@@ -100,7 +100,7 @@ fn workspace_context(workspace: &Path, workspace_id: Option<&str>) -> String {
         let id = id.trim();
         context.push_str(&format!("Workspace id: {id}\n"));
         context.push_str(&format!(
-            "Always pass this id to the CLI, for example: \"$PIETTRO_CLI\" \"{id}\" nodes.\n"
+            "Always pass this id to the CLI, for example: piettro \"{id}\" nodes.\n"
         ));
     }
     context.push('\n');

@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::env;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,9 +9,9 @@ use std::time::Duration;
 
 use piettro_control::protocol::{
     CANVAS_TIMEOUT_SECS, ControlRequest, ControlResponse, CreateEdgeParams, CreateTerminalParams,
-    DeleteEdgeParams, ENV_CLI, ENV_SESSION, InboxParams, MAX_INBOX, MAX_MESSAGE_BYTES,
-    MAX_NOTE_BYTES, MAX_NOTE_TITLE_CHARS, MAX_REQUEST_BYTES, MAX_SESSIONS, NoteCreateParams,
-    NoteIdParams, NoteSetParams, REPLY_TIMEOUT_SECS, ReplyParams, TellParams,
+    DeleteEdgeParams, InboxParams, MAX_INBOX, MAX_MESSAGE_BYTES, MAX_NOTE_BYTES,
+    MAX_NOTE_TITLE_CHARS, MAX_REQUEST_BYTES, MAX_SESSIONS, NoteCreateParams, NoteIdParams,
+    NoteSetParams, REPLY_TIMEOUT_SECS, ReplyParams, TellParams,
 };
 use piettro_control::transport::{
     Listener, ListenerNonblockingMode, LocalSocketListener, LocalSocketStream,
@@ -303,7 +302,7 @@ fn endpoint_for(data_dir: &Path) -> Endpoint {
     #[cfg(not(unix))]
     {
         let _ = data_dir;
-        Endpoint::unix("piettro-control.disabled")
+        Endpoint::pipe(format!(r"\\.\pipe\piettro-control-{}", std::process::id()))
     }
 }
 
@@ -312,14 +311,6 @@ fn new_token() -> String {
 }
 
 fn cli_path() -> PathBuf {
-    if let Ok(path) = std::env::var(ENV_CLI)
-        && !path.is_empty()
-    {
-        return PathBuf::from(path);
-    }
-
-    // The desktop app and the CLI are the same executable: agents re-run this
-    // binary with a command, which switches it into CLI mode.
     std::env::current_exe().unwrap_or_else(|_| {
         PathBuf::from(if cfg!(windows) {
             "piettro.exe"
@@ -829,24 +820,7 @@ fn validate_note_text(
     value: Option<&str>,
     max_chars: usize,
 ) -> Result<Option<String>, ControlError> {
-    let Some(value) = value else {
-        return Ok(None);
-    };
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    if trimmed.chars().count() > max_chars {
-        return Err(invalid_input(format!(
-            "{field} must be at most {max_chars} characters"
-        )));
-    }
-    if trimmed.chars().any(char::is_control) {
-        return Err(invalid_input(format!(
-            "{field} must not contain control characters"
-        )));
-    }
-    Ok(Some(trimmed.to_string()))
+    normalized_text(field, value, max_chars, false).map_err(invalid_input)
 }
 
 fn validate_note_bytes(field: &str, value: &str, max: usize) -> Result<(), ControlError> {
@@ -866,13 +840,12 @@ fn validate_note_bytes(field: &str, value: &str, max: usize) -> Result<(), Contr
     Ok(())
 }
 
-fn session_id_or_env(value: Option<&str>, missing: &str) -> Result<String, ControlError> {
-    let session_id = value
+fn required_session_id(value: Option<&str>, missing: &str) -> Result<String, ControlError> {
+    value
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_string)
-        .or_else(|| env::var(ENV_SESSION).ok());
-    session_id.ok_or_else(|| invalid_input(missing))
+        .ok_or_else(|| invalid_input(missing))
 }
 
 fn tell_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
@@ -887,13 +860,11 @@ where
         Ok(body) => body,
         Err(error) => return control_failure(request, error),
     };
-    let from_id = match session_id_or_env(
-        params.from.as_deref(),
-        "the sender session id is missing; set PIETTRO_SESSION_ID",
-    ) {
-        Ok(session_id) => session_id,
-        Err(error) => return control_failure(request, error),
-    };
+    let from_id =
+        match required_session_id(params.from.as_deref(), "the sender session id is missing") {
+            Ok(session_id) => session_id,
+            Err(error) => return control_failure(request, error),
+        };
     let from = match resolve_session(context, &from_id, &request.workspace_id) {
         Ok(session) => session,
         Err(error) => return control_failure(request, error),
@@ -964,13 +935,11 @@ fn inbox(context: &Context, request: &ControlRequest) -> ControlResponse {
         Ok(params) => params,
         Err(error) => return control_failure(request, invalid_input(error.to_string())),
     };
-    let session_id = match session_id_or_env(
-        params.session.as_deref(),
-        "the session id is missing; set PIETTRO_SESSION_ID",
-    ) {
-        Ok(session_id) => session_id,
-        Err(error) => return control_failure(request, error),
-    };
+    let session_id =
+        match required_session_id(params.session.as_deref(), "the session id is missing") {
+            Ok(session_id) => session_id,
+            Err(error) => return control_failure(request, error),
+        };
     let session = match resolve_session(context, &session_id, &request.workspace_id) {
         Ok(session) => session,
         Err(error) => return control_failure(request, error),
@@ -1195,6 +1164,15 @@ fn validated_create_params(params: &Value) -> Result<CreateTerminalParams, AppEr
 }
 
 fn validate_text(field: &str, value: Option<&str>, max: usize) -> Result<Option<String>, AppError> {
+    normalized_text(field, value, max, true).map_err(AppError::InvalidInput)
+}
+
+fn normalized_text(
+    field: &str,
+    value: Option<&str>,
+    max_chars: usize,
+    allow_line_controls: bool,
+) -> Result<Option<String>, String> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -1202,18 +1180,13 @@ fn validate_text(field: &str, value: Option<&str>, max: usize) -> Result<Option<
     if trimmed.is_empty() {
         return Ok(None);
     }
-    if trimmed.chars().count() > max {
-        return Err(AppError::InvalidInput(format!(
-            "{field} must be at most {max} characters"
-        )));
+    if trimmed.chars().count() > max_chars {
+        return Err(format!("{field} must be at most {max_chars} characters"));
     }
-    if trimmed
-        .chars()
-        .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
-    {
-        return Err(AppError::InvalidInput(format!(
-            "{field} must not contain control characters"
-        )));
+    if trimmed.chars().any(|character| {
+        character.is_control() && !(allow_line_controls && matches!(character, '\n' | '\r' | '\t'))
+    }) {
+        return Err(format!("{field} must not contain control characters"));
     }
     Ok(Some(trimmed.to_string()))
 }

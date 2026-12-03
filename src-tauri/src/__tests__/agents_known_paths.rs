@@ -22,6 +22,21 @@ fn augment_keeps_every_base_path_entry() {
     }
 }
 
+#[test]
+fn prepend_binary_dir_puts_the_cli_directory_first() {
+    let base = std::env::join_paths([PathBuf::from("usr"), PathBuf::from("bin")])
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let cli = Path::new("cli").join("piettro");
+
+    let path = prepend_binary_dir(&cli, &base);
+    let entries: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    assert_eq!(entries.first(), Some(&PathBuf::from("cli")));
+    assert!(entries.contains(&PathBuf::from("usr")));
+    assert!(entries.contains(&PathBuf::from("bin")));
+}
+
 #[cfg(unix)]
 #[test]
 fn parse_marked_path_ignores_profile_noise_around_the_markers() {

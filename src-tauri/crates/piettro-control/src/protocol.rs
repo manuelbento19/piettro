@@ -2,9 +2,7 @@ use serde::{Deserialize, Serialize};
 
 pub const ENV_ENDPOINT: &str = "PIETTRO_CONTROL_ENDPOINT";
 pub const ENV_TOKEN: &str = "PIETTRO_CONTROL_TOKEN";
-pub const ENV_CLI: &str = "PIETTRO_CLI";
 pub const ENV_SESSION: &str = "PIETTRO_SESSION_ID";
-pub const ENV_WORKSPACE: &str = "PIETTRO_WORKSPACE_ID";
 
 pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
 pub const MAX_SESSIONS: usize = 16;
@@ -234,18 +232,14 @@ pub const COMMANDS: &[CommandBrief] = &[
 pub fn capability_brief() -> String {
     let commands = COMMANDS
         .iter()
-        .map(|brief| {
-            let usage = brief.usage.replacen("piettro", "\"$PIETTRO_CLI\"", 1);
-            format!("- {usage}: {}", brief.description)
-        })
+        .map(|brief| format!("- {}: {}", brief.usage, brief.description))
         .collect::<Vec<_>>()
         .join("\n");
     format!(
         "You are in a PiettRO canvas session.\n\
-         Your session id is in {ENV_SESSION} and the workspace id is in {ENV_WORKSPACE}.\n\
-         Use \"$PIETTRO_CLI\" to inspect and change the canvas and to coordinate with other agents.\n\
-         Do not type the CLI name by hand.\n\
-         Pass the workspace id explicitly, for example: \"$PIETTRO_CLI\" \"$PIETTRO_WORKSPACE_ID\" nodes.\n\
+         Your session id is in {ENV_SESSION}.\n\
+         Use the `piettro` CLI to inspect and change the canvas and to coordinate with other agents.\n\
+         Pass the workspace id explicitly as the first argument, for example: piettro <workspace-id> nodes.\n\
          Nodes must be connected by an edge before agents can message each other.\n\n\
          Available commands:\n{commands}"
     )
