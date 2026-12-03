@@ -79,16 +79,14 @@ impl TerminalManager {
         let cli = self.cli.lock().ok().and_then(|cli| cli.clone());
 
         let base = std::env::var("PATH").unwrap_or_default();
-        let mut path = cli
+        let path = cli
             .as_deref()
             .map(|cli| crate::agents::known_paths::prepend_binary_dir(cli, &base))
             .unwrap_or(base);
         #[cfg(unix)]
-        {
-            path = crate::agents::known_paths::augment(&path)
-                .to_string_lossy()
-                .into_owned();
-        }
+        let path = crate::agents::known_paths::augment(&path)
+            .to_string_lossy()
+            .into_owned();
         command.env("PATH", path);
         for arg in &args {
             command.arg(arg);

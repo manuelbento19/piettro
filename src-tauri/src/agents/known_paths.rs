@@ -45,6 +45,7 @@ pub fn resolve(binary: &str) -> Option<PathBuf> {
     which::which_in_global(binary, Some(paths)).ok()?.next()
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 pub fn augment(base: &str) -> std::ffi::OsString {
     let mut dirs = Vec::new();
     let mut seen = std::collections::HashSet::new();
