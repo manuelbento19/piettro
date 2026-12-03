@@ -11,7 +11,7 @@ import { useWorkspacePath } from "@/components/canvas/workspace-path";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
-import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
+import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
@@ -23,9 +23,9 @@ import { FlowNode } from "@/types/canvas";
 import type { ResolvedTheme } from "@/lib/terminal-theme";
 import type { RoleSpec } from "@/types/agent";
 import type { SessionKind, TerminalEvent } from "@/types/terminal";
-import type { WorkspaceIcon } from "@/types/workspace";
 
 import { NodeTitle } from "./node-title";
+import { WorkspaceGlyph } from "./workspace-glyph";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
@@ -388,17 +388,4 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       </div>
     </>
   );
-}
-
-function WorkspaceGlyph({
-  icon,
-  className,
-  style,
-}: {
-  icon: WorkspaceIcon;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
-  const Icon = WORKSPACE_ICON_COMPONENTS[icon];
-  return <Icon className={className} style={style} />;
 }

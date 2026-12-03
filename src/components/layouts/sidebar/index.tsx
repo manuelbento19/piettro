@@ -10,7 +10,6 @@ import {
   Workflow,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
-import { toast } from "sonner";
 import { cn } from "cn";
 
 import { Kbd } from "@/components/ui/kbd";
@@ -37,7 +36,7 @@ import { ModeToggle } from "@/components/theme/mode-toggle";
 import { useAgentPresets } from "@/hooks/use-agent-presets";
 import { useAgentProviders } from "@/hooks/use-agent-providers";
 import { useWorkspaces } from "@/hooks/use-workspaces";
-import { errorMessage } from "@/lib/ipc";
+import { runAction } from "@/lib/run-action";
 
 type NavItem = {
   icon: LucideIcon;
@@ -58,14 +57,7 @@ export function AppSidebar() {
   const { providers, refreshing, refresh } = useAgentProviders();
   const { pathname } = useLocation();
 
-  const handleRefreshProviders = async () => {
-    try {
-      await refresh();
-      toast.success("Providers refreshed");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  };
+  const handleRefreshProviders = () => runAction(() => refresh(), "Providers refreshed");
 
   return (
     <Sidebar collapsible="offcanvas" variant="floating">

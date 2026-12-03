@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
 import { Button } from "@/components/ui/button";
@@ -27,7 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { useWorkspaces } from "@/hooks/use-workspaces";
-import { errorMessage } from "@/lib/ipc";
+import { runAction } from "@/lib/run-action";
 import { updateWorkspaceSchema, type UpdateWorkspaceValues } from "@/schemas/workspace";
 import type { Workspace } from "@/types/workspace";
 
@@ -57,22 +56,14 @@ export function EditWorkspaceDialog({ workspace, children }: Props) {
   }, [open, workspace, form]);
 
   const onSubmit = async (values: UpdateWorkspaceValues) => {
-    try {
-      await update(workspace.id, values.name, values.icon, values.color);
-      setOpen(false);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
+    const updated = await runAction(() =>
+      update(workspace.id, values.name, values.icon, values.color),
+    );
+    if (updated) setOpen(false);
   };
 
-  const copyId = async () => {
-    try {
-      await navigator.clipboard.writeText(workspace.id);
-      toast.success("Workspace ID copied");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  };
+  const copyId = () =>
+    runAction(() => navigator.clipboard.writeText(workspace.id), "Workspace ID copied");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

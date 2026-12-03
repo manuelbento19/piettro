@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { removeAgentPreset } from "@/actions/agents";
 import { Button } from "@/components/ui/button";
@@ -14,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { errorMessage } from "@/lib/ipc";
+import { runAction } from "@/lib/run-action";
 import { useAgentsStore } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
 
@@ -32,12 +31,8 @@ export function DeletePresetDialog({ preset, open: openProp, onOpenChange, child
   const { setState } = useAgentsStore();
 
   const remove = async () => {
-    try {
-      await removeAgentPreset(setState, preset.id);
-      toast.success("Preset deleted");
+    if (await runAction(() => removeAgentPreset(setState, preset.id), "Preset deleted")) {
       setOpen(false);
-    } catch (error) {
-      toast.error(errorMessage(error));
     }
   };
 

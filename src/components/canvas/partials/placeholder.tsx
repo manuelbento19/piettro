@@ -6,14 +6,14 @@ import { cn } from "cn";
 import { AgentIcon } from "@/components/agents/agent-icon";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
-import { WORKSPACE_ICON_COMPONENTS, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
+import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { sessionSummary } from "@/lib/agents";
 import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
-import type { WorkspaceIcon } from "@/types/workspace";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 
 import { NodeTitle } from "./node-title";
+import { WorkspaceGlyph } from "./workspace-glyph";
 
 export function PlaceholderNode({
   id,
@@ -93,17 +93,4 @@ export function PlaceholderNode({
       </div>
     </>
   );
-}
-
-function WorkspaceGlyph({
-  icon,
-  className,
-  style,
-}: {
-  icon: WorkspaceIcon;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
-  const Icon = WORKSPACE_ICON_COMPONENTS[icon];
-  return <Icon className={className} style={style} />;
 }

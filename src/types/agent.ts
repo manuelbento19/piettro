@@ -3,6 +3,12 @@ export interface AgentLaunchConfig {
   agent?: string;
 }
 
+export interface AgentPresetInput {
+  name: string;
+  provider: string;
+  config: AgentLaunchConfig;
+}
+
 export interface RoleSpec {
   name: string;
   instructions: string;

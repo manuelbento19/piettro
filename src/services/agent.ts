@@ -1,14 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import type { AgentLaunchConfig, AgentPreset, ProviderInfo } from "@/types/agent";
+import type { AgentPreset, AgentPresetInput, ProviderInfo } from "@/types/agent";
 
-type CreatePresetDTO = {
-  name: string;
-  provider: string;
-  config: AgentLaunchConfig;
-};
-
-type UpdatePresetDTO = CreatePresetDTO & {
+type UpdatePresetDTO = AgentPresetInput & {
   id: string;
 };
 
@@ -20,7 +14,7 @@ export function listPresets(): Promise<AgentPreset[]> {
   return invoke<AgentPreset[]>("agent_preset_list");
 }
 
-export function createPreset({ name, provider, config }: CreatePresetDTO): Promise<AgentPreset> {
+export function createPreset({ name, provider, config }: AgentPresetInput): Promise<AgentPreset> {
   return invoke<AgentPreset>("agent_preset_create", { name, provider, config });
 }
 

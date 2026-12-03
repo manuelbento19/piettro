@@ -1,12 +1,6 @@
 import * as agentService from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
-import type { AgentLaunchConfig, AgentPreset, ProviderInfo } from "@/types/agent";
-
-interface AgentPresetInput {
-  name: string;
-  provider: string;
-  config: AgentLaunchConfig;
-}
+import type { AgentPreset, AgentPresetInput, ProviderInfo } from "@/types/agent";
 
 export async function loadProviders(setState: AgentsSetState): Promise<ProviderInfo[]> {
   const providers = await agentService.listProviders();

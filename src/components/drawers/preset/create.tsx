@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 import { createAgentPreset } from "@/actions/agents";
 import { PresetFields } from "@/components/drawers/preset/fields";
@@ -18,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
-import { errorMessage } from "@/lib/ipc";
+import { runAction } from "@/lib/run-action";
 import { agentPresetDefaults, agentPresetSchema, type AgentPresetValues } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
 
@@ -41,20 +40,19 @@ export function CreatePresetDialog({ children }: Props) {
   };
 
   const onSubmit = async (values: AgentPresetValues) => {
-    try {
-      await createAgentPreset(setState, {
-        name: values.name.trim(),
-        provider: values.provider,
-        config: {
-          ...(values.model?.trim() ? { model: values.model.trim() } : {}),
-          ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
-        },
-      });
-      toast.success("Preset created");
-      handleOpenChange(false);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
+    const created = await runAction(
+      () =>
+        createAgentPreset(setState, {
+          name: values.name.trim(),
+          provider: values.provider,
+          config: {
+            ...(values.model?.trim() ? { model: values.model.trim() } : {}),
+            ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
+          },
+        }),
+      "Preset created",
+    );
+    if (created) handleOpenChange(false);
   };
 
   return (

@@ -130,6 +130,16 @@ function ControlEvents({
       }
     };
 
+    const saveSnapshot = async (
+      currentWorkspace: string,
+      update: UpdateSnapshot,
+      mutate: (snapshot: CanvasSnapshot) => CanvasSnapshot,
+    ) => {
+      const next = update(mutate);
+      await canvasService.save(currentWorkspace, next);
+      return next;
+    };
+
     const onSnapshot = (request: ControlSnapshotRequest) => {
       void withRequest(request, async () => ({ snapshot: snapshotRef.current }));
     };
@@ -137,8 +147,10 @@ function ControlEvents({
     const onCreateTerminal = (request: ControlCreateTerminalRequest) => {
       void withRequest(request, async (currentWorkspace, update) => {
         const node = createControlNode(request.params ?? {}, snapshotRef.current);
-        const next = update((current) => ({ ...current, nodes: [...current.nodes, node] }));
-        await canvasService.save(currentWorkspace, next);
+        await saveSnapshot(currentWorkspace, update, (current) => ({
+          ...current,
+          nodes: [...current.nodes, node],
+        }));
         return { nodeId: node.id };
       });
     };
@@ -149,8 +161,10 @@ function ControlEvents({
         if (!edge) {
           throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, "invalid edge endpoints");
         }
-        const next = update((current) => ({ ...current, edges: [...current.edges, edge] }));
-        await canvasService.save(currentWorkspace, next);
+        await saveSnapshot(currentWorkspace, update, (current) => ({
+          ...current,
+          edges: [...current.edges, edge],
+        }));
         return { edge };
       });
     };
@@ -160,11 +174,10 @@ function ControlEvents({
         if (!snapshotRef.current.edges.some((edge) => edge.id === request.edgeId)) {
           throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, "edge not found");
         }
-        const next = update((current) => ({
+        await saveSnapshot(currentWorkspace, update, (current) => ({
           ...current,
           edges: current.edges.filter((edge) => edge.id !== request.edgeId),
         }));
-        await canvasService.save(currentWorkspace, next);
         return { edgeId: request.edgeId };
       });
     };
@@ -176,8 +189,7 @@ function ControlEvents({
           throw new ControlBridgeError(IPC_ERROR_CODES.invalidInput, outcome.error);
         }
         if (outcome.changed) {
-          const next = update(() => outcome.snapshot);
-          await canvasService.save(currentWorkspace, next);
+          await saveSnapshot(currentWorkspace, update, () => outcome.snapshot);
         }
         return request.op === "list" ? { notes: outcome.result } : { note: outcome.result };
       });

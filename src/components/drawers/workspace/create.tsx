@@ -3,7 +3,6 @@ import { Folder, FolderOpen, Plus } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
 import { useWorkspaces } from "@/hooks/use-workspaces";
-import { errorMessage } from "@/lib/ipc";
+import { runAction } from "@/lib/run-action";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/schemas/workspace";
 
 type Props = {
@@ -64,12 +63,10 @@ export function CreateWorkspaceDialog({ children }: Props) {
   };
 
   const onSubmit = async (values: CreateWorkspaceValues) => {
-    try {
-      await create(values.name, values.projectPath, values.icon, values.color);
-      setOpen(false);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
+    const created = await runAction(() =>
+      create(values.name, values.projectPath, values.icon, values.color),
+    );
+    if (created) setOpen(false);
   };
 
   return (
