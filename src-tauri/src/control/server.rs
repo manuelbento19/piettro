@@ -23,6 +23,7 @@ use tauri::{AppHandle, Emitter, Runtime};
 use uuid::Uuid;
 
 use super::graph::{self, GraphCache, GraphEdge};
+use super::invalid_input;
 use crate::domain::agent_preset::validate_provider;
 use crate::errors::AppError;
 use crate::repositories::workspace::WorkspaceRepo;
@@ -283,13 +284,6 @@ impl Context {
 fn internal_error(message: impl Into<String>) -> ControlError {
     ControlError {
         code: "internal".into(),
-        message: message.into(),
-    }
-}
-
-fn invalid_input(message: impl Into<String>) -> ControlError {
-    ControlError {
-        code: "invalid_input".into(),
         message: message.into(),
     }
 }

@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::domain::agent_preset::{self, AgentLaunchConfig, AgentPreset};
 use crate::domain::validation::validate_id;
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::now_iso;
 use crate::utils::uuid::generate_uuid;
 
 const COLUMNS: &str = "id, name, provider, config, created_at, updated_at";
@@ -75,13 +74,11 @@ fn map_row(row: &Row<'_>) -> rusqlite::Result<AgentPreset> {
 }
 
 fn list(conn: &Connection) -> AppResult<Vec<AgentPreset>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {COLUMNS} FROM agent_presets ORDER BY name COLLATE NOCASE ASC, id ASC"
-        ))
-        .map_err(db_err)?;
-    let rows = stmt.query_map([], map_row).map_err(db_err)?;
-    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db_err)
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM agent_presets ORDER BY name COLLATE NOCASE ASC, id ASC"
+    ))?;
+    let rows = stmt.query_map([], map_row)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 fn get(conn: &Connection, id: &str) -> AppResult<AgentPreset> {
@@ -90,8 +87,7 @@ fn get(conn: &Connection, id: &str) -> AppResult<AgentPreset> {
         params![id],
         map_row,
     )
-    .optional()
-    .map_err(db_err)?
+    .optional()?
     .ok_or_else(|| AppError::NotFound(format!("agent preset '{id}'")))
 }
 
@@ -108,8 +104,7 @@ fn create(
         "INSERT INTO agent_presets (id, name, provider, config, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
         params![id, name, provider, config_json, now],
-    )
-    .map_err(db_err)?;
+    )?;
     get(conn, &id)
 }
 
@@ -121,13 +116,11 @@ fn update(
     config: &AgentLaunchConfig,
 ) -> AppResult<AgentPreset> {
     let config_json = serde_json::to_string(config)?;
-    let changed = conn
-        .execute(
-            "UPDATE agent_presets SET name = ?2, provider = ?3, config = ?4, updated_at = ?5
+    let changed = conn.execute(
+        "UPDATE agent_presets SET name = ?2, provider = ?3, config = ?4, updated_at = ?5
              WHERE id = ?1",
-            params![id, name, provider, config_json, now_iso()?],
-        )
-        .map_err(db_err)?;
+        params![id, name, provider, config_json, now_iso()?],
+    )?;
     if changed == 0 {
         return Err(AppError::NotFound(format!("agent preset '{id}'")));
     }
@@ -135,23 +128,11 @@ fn update(
 }
 
 fn delete(conn: &Connection, id: &str) -> AppResult<()> {
-    let changed = conn
-        .execute("DELETE FROM agent_presets WHERE id = ?1", params![id])
-        .map_err(db_err)?;
+    let changed = conn.execute("DELETE FROM agent_presets WHERE id = ?1", params![id])?;
     if changed == 0 {
         return Err(AppError::NotFound(format!("agent preset '{id}'")));
     }
     Ok(())
-}
-
-fn now_iso() -> AppResult<String> {
-    OffsetDateTime::now_utc()
-        .format(&Rfc3339)
-        .map_err(|e| AppError::Db(e.to_string()))
-}
-
-fn db_err(e: rusqlite::Error) -> AppError {
-    AppError::Db(e.to_string())
 }
 
 #[cfg(test)]
@@ -287,7 +268,7 @@ mod tests {
                         "2026-01-01T00:00:00.000Z"
                     ],
                 )
-                .map_err(db_err)
+                .map_err(AppError::from)
             })
             .unwrap();
 

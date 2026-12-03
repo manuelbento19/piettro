@@ -2,13 +2,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rusqlite::params;
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::domain::workspace::Workspace;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::now_iso;
 use crate::utils::uuid::generate_uuid;
 
 #[derive(Clone)]
@@ -27,7 +26,7 @@ impl WorkspaceRepo {
                 .prepare(
                     "SELECT id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color FROM workspaces ORDER BY COALESCE(last_opened_at, updated_at) DESC, created_at DESC",
                 )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+                ?;
             let rows = stmt
                 .query_map([], |row| {
                     let icon: Option<String> = row.get(9)?;
@@ -46,10 +45,10 @@ impl WorkspaceRepo {
                         color: color.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
                     })
                 })
-                .map_err(|e| AppError::Db(e.to_string()))?;
+                ?;
             let mut items = Vec::new();
             for row in rows {
-                items.push(row.map_err(|e| AppError::Db(e.to_string()))?);
+                items.push(row?);
             }
             Ok(items)
         })
@@ -70,9 +69,7 @@ impl WorkspaceRepo {
             )));
         }
 
-        let now = OffsetDateTime::now_utc()
-            .format(&Rfc3339)
-            .map_err(|e| AppError::Db(e.to_string()))?;
+        let now = now_iso()?;
         let id = generate_uuid();
         let icon_str = icon.map(|i| {
             serde_json::to_string(&i)
@@ -92,7 +89,7 @@ impl WorkspaceRepo {
                 "INSERT INTO workspaces (id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color) VALUES (?1, ?2, ?3, 0, 0, 1, ?4, ?4, ?4, ?5, ?6)",
                 params![id, name, project_path, now, icon_str, color_str],
             )
-            .map_err(|e| AppError::Db(e.to_string()))?;
+            ?;
             Ok(())
         })?;
 
@@ -112,16 +109,12 @@ impl WorkspaceRepo {
     }
 
     pub fn rename(&self, id: String, name: String) -> AppResult<Workspace> {
-        let now = OffsetDateTime::now_utc()
-            .format(&Rfc3339)
-            .map_err(|e| AppError::Db(e.to_string()))?;
+        let now = now_iso()?;
         self.db.with_conn(|conn| {
-            let affected = conn
-                .execute(
-                    "UPDATE workspaces SET name = ?1, updated_at = ?2 WHERE id = ?3",
-                    params![name, now, id],
-                )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+            let affected = conn.execute(
+                "UPDATE workspaces SET name = ?1, updated_at = ?2 WHERE id = ?3",
+                params![name, now, id],
+            )?;
             if affected == 0 {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
@@ -137,9 +130,7 @@ impl WorkspaceRepo {
         icon: Option<WorkspaceIcon>,
         color: Option<WorkspaceColor>,
     ) -> AppResult<Workspace> {
-        let now = OffsetDateTime::now_utc()
-            .format(&Rfc3339)
-            .map_err(|e| AppError::Db(e.to_string()))?;
+        let now = now_iso()?;
         let icon_str = icon.map(|i| {
             serde_json::to_string(&i)
                 .unwrap_or_default()
@@ -158,7 +149,7 @@ impl WorkspaceRepo {
                     "UPDATE workspaces SET name = ?1, icon = ?2, color = ?3, updated_at = ?4 WHERE id = ?5",
                     params![name, icon_str, color_str, now, id],
                 )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+                ?;
             if affected == 0 {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
@@ -168,16 +159,12 @@ impl WorkspaceRepo {
     }
 
     pub fn open(&self, id: String) -> AppResult<Workspace> {
-        let now = OffsetDateTime::now_utc()
-            .format(&Rfc3339)
-            .map_err(|e| AppError::Db(e.to_string()))?;
+        let now = now_iso()?;
         self.db.with_conn(|conn| {
-            let affected = conn
-                .execute(
-                    "UPDATE workspaces SET last_opened_at = ?1, updated_at = ?1 WHERE id = ?2",
-                    params![now, id],
-                )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+            let affected = conn.execute(
+                "UPDATE workspaces SET last_opened_at = ?1, updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )?;
             if affected == 0 {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
@@ -187,16 +174,14 @@ impl WorkspaceRepo {
     }
 
     pub fn set_viewport(&self, id: String, x: f64, y: f64, zoom: f64) -> AppResult<Workspace> {
-        let now = OffsetDateTime::now_utc()
-            .format(&Rfc3339)
-            .map_err(|e| AppError::Db(e.to_string()))?;
+        let now = now_iso()?;
         self.db.with_conn(|conn| {
             let affected = conn
                 .execute(
                     "UPDATE workspaces SET viewport_x = ?1, viewport_y = ?2, viewport_zoom = ?3, updated_at = ?4 WHERE id = ?5",
                     params![x, y, zoom, now, id],
                 )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+                ?;
             if affected == 0 {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
@@ -207,9 +192,7 @@ impl WorkspaceRepo {
 
     pub fn delete(&self, id: String) -> AppResult<()> {
         self.db.with_conn(|conn| {
-            let affected = conn
-                .execute("DELETE FROM workspaces WHERE id = ?1", params![id])
-                .map_err(|e| AppError::Db(e.to_string()))?;
+            let affected = conn.execute("DELETE FROM workspaces WHERE id = ?1", params![id])?;
             if affected == 0 {
                 return Err(AppError::NotFound("workspace not found".into()));
             }
@@ -239,7 +222,7 @@ impl WorkspaceRepo {
                 .prepare(
                     "SELECT id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color FROM workspaces WHERE id = ?1",
                 )
-                .map_err(|e| AppError::Db(e.to_string()))?;
+                ?;
             stmt.query_row([&id], |row| {
                 let icon: Option<String> = row.get(9)?;
                 let color: Option<String> = row.get(10)?;

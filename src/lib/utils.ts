@@ -1,5 +1,3 @@
-export { cn } from "cn";
-
 export function generateRandomId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();

@@ -149,6 +149,27 @@ function CanvasBoard({
     [updateEdges],
   );
 
+  const clearSelection = useCallback(() => {
+    updateNodes((current) => current.map((node) => ({ ...node, selected: false })));
+    updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
+  }, [updateEdges, updateNodes]);
+
+  const cloneNodes = useCallback(
+    (source: FlowNode[]) => {
+      updateNodes((current) => [
+        ...current,
+        ...source.map((node) => ({
+          ...node,
+          id: generateRandomId(),
+          position: { x: node.position.x + 40, y: node.position.y + 40 },
+          selected: false,
+          type: node.type as CanvasNodeKind,
+        })),
+      ]);
+    },
+    [updateNodes],
+  );
+
   useEffect(() => {
     void setViewport(
       {
@@ -276,16 +297,8 @@ function CanvasBoard({
   };
 
   const duplicate = (id: string) => {
-    const node = nodes.find((n) => n.id === id);
-    if (!node) return;
-    const newId = generateRandomId();
-    const dup: FlowNode = {
-      ...node,
-      id: newId,
-      position: { x: node.position.x + 40, y: node.position.y + 40 },
-      selected: false,
-    };
-    updateNodes((current) => [...current, dup]);
+    const node = nodes.find((candidate) => candidate.id === id);
+    if (node) cloneNodes([node]);
   };
 
   const remove = (id: string) => {
@@ -306,17 +319,9 @@ function CanvasBoard({
     ],
     () => {
       if (isTyping()) return;
-      const flowNodes = getNodes();
-      const selected = flowNodes.filter((n) => n.selected);
+      const selected = getNodes().filter((node) => node.selected) as FlowNode[];
       if (selected.length === 0) return;
-      const clones: FlowNode[] = selected.map((node) => ({
-        ...node,
-        id: generateRandomId(),
-        position: { x: node.position.x + 40, y: node.position.y + 40 },
-        selected: false,
-        type: node.type as CanvasNodeKind,
-      }));
-      updateNodes((current) => [...current, ...clones]);
+      cloneNodes(selected);
     },
     true,
   );
@@ -329,8 +334,7 @@ function CanvasBoard({
         setArmedKind(null);
         return;
       }
-      updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
-      updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
+      clearSelection();
     },
     true,
   );
@@ -367,8 +371,7 @@ function CanvasBoard({
               event.preventDefault();
               setMenuNodeId(null);
               setMenuEdgeId(null);
-              updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
-              updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
+              clearSelection();
             }}
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
@@ -402,8 +405,7 @@ function CanvasBoard({
                 variant="ghost"
                 onClick={() => {
                   setArmedKind(null);
-                  updateNodes((current) => current.map((n) => ({ ...n, selected: false })));
-                  updateEdges((current) => current.map((e) => ({ ...e, selected: false })));
+                  clearSelection();
                 }}
               >
                 <MousePointer2 /> Select

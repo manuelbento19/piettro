@@ -6,13 +6,9 @@ export interface WorkspacesState {
   activeId: string | null;
 }
 
-export const WORKSPACES_INITIAL: WorkspacesState = {
+const WORKSPACES_INITIAL: WorkspacesState = {
   workspaces: [],
   activeId: null,
 };
 
 export const useWorkspacesStore = create(WORKSPACES_INITIAL);
-
-export type WorkspacesSetState = (
-  data: WorkspacesState | ((prev?: WorkspacesState) => WorkspacesState),
-) => void;

@@ -2,7 +2,7 @@ import { create } from "@bentoo/state-man";
 
 import type { CanvasSnapshot } from "@/types/canvas";
 
-export interface CanvasState {
+interface CanvasState {
   snapshots: Record<string, CanvasSnapshot>;
 }
 

@@ -8,7 +8,7 @@ export interface RoleSpec {
   instructions: string;
 }
 
-export interface ProviderCapabilities {
+interface ProviderCapabilities {
   interactivePty: boolean;
   structuredMessages: boolean;
   resume: boolean;

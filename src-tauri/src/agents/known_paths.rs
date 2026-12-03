@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use crate::utils::home_dir;
+
 #[cfg(unix)]
 const PATH_BEGIN: &str = "__PIETTRO_PATH_BEGIN__";
 #[cfg(unix)]
@@ -154,13 +156,6 @@ fn split_existing_dirs(value: &str) -> Vec<PathBuf> {
         .map(PathBuf::from)
         .filter(|path| path.is_dir())
         .collect()
-}
-
-fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .filter(|path| !path.as_os_str().is_empty())
 }
 
 #[cfg(test)]

@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
 use rusqlite::{Connection, params};
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::domain::canvas::{self, CanvasData};
 use crate::domain::edge::CanvasEdge;
@@ -11,6 +9,7 @@ use crate::domain::validation::validate_id;
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
 use crate::repositories::{edge, node};
+use crate::utils::now_iso;
 
 #[derive(Clone)]
 pub struct CanvasRepo {
@@ -50,26 +49,24 @@ impl CanvasRepo {
         self.db.with_conn(|conn| {
             ensure_workspace(conn, workspace_id)?;
             let now = now_iso()?;
-            let tx = conn.unchecked_transaction().map_err(db_err)?;
+            let tx = conn.unchecked_transaction()?;
             edge::delete_all(&tx, workspace_id)?;
             node::delete_all(&tx, workspace_id)?;
             node::insert(&tx, workspace_id, nodes, &now)?;
             edge::insert(&tx, workspace_id, edges, &now)?;
             touch_updated(&tx, workspace_id, &now)?;
-            tx.commit().map_err(db_err)?;
+            tx.commit()?;
             Ok(())
         })
     }
 }
 
 fn ensure_workspace(conn: &Connection, workspace_id: &str) -> AppResult<()> {
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM workspaces WHERE id = ?1",
-            params![workspace_id],
-            |row| row.get(0),
-        )
-        .map_err(db_err)?;
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM workspaces WHERE id = ?1",
+        params![workspace_id],
+        |row| row.get(0),
+    )?;
     if count == 0 {
         return Err(AppError::NotFound("workspace not found".into()));
     }
@@ -80,19 +77,8 @@ fn touch_updated(conn: &Connection, workspace_id: &str, now: &str) -> AppResult<
     conn.execute(
         "UPDATE workspaces SET updated_at = ?1 WHERE id = ?2",
         params![now, workspace_id],
-    )
-    .map_err(db_err)?;
+    )?;
     Ok(())
-}
-
-fn now_iso() -> AppResult<String> {
-    OffsetDateTime::now_utc()
-        .format(&Rfc3339)
-        .map_err(|e| AppError::Db(e.to_string()))
-}
-
-fn db_err(e: rusqlite::Error) -> AppError {
-    AppError::Db(e.to_string())
 }
 
 #[cfg(test)]

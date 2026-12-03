@@ -11,6 +11,7 @@ use crate::errors::{AppError, AppResult};
 use crate::terminal::events::TerminalSink;
 use crate::terminal::session::TerminalSession;
 use crate::terminal::{SessionInfo, SessionKind, TerminalSpec};
+use crate::utils::home_dir;
 
 /// Owns all live terminal sessions.
 #[derive(Clone, Default)]
@@ -345,11 +346,6 @@ fn default_shell() -> AppResult<PathBuf> {
         }
         Err(AppError::Spawn("no supported shell found".into()))
     }
-}
-
-fn home_dir() -> Option<PathBuf> {
-    let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(variable).map(PathBuf::from)
 }
 
 fn path_with_cli(cli: &str, base: &str) -> String {

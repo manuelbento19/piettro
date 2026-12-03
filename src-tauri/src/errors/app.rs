@@ -62,3 +62,15 @@ impl Serialize for AppError {
 }
 
 pub type AppResult<T> = std::result::Result<T, AppError>;
+
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        AppError::Db(error.to_string())
+    }
+}
+
+impl From<rusqlite_migration::Error> for AppError {
+    fn from(error: rusqlite_migration::Error) -> Self {
+        AppError::Db(error.to_string())
+    }
+}

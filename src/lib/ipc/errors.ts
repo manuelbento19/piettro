@@ -6,12 +6,12 @@ export const IPC_ERROR_CODES = {
   workspaceMismatch: "workspace_mismatch",
 } as const;
 
-export interface IpcError {
+interface IpcError {
   code: string;
   message: string;
 }
 
-export function isIpcError(value: unknown): value is IpcError {
+function isIpcError(value: unknown): value is IpcError {
   return (
     typeof value === "object" &&
     value !== null &&

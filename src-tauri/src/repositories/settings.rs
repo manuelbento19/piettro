@@ -2,11 +2,10 @@ use std::sync::Arc;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::now_iso;
 
 #[derive(Clone)]
 pub struct SettingsRepo {
@@ -34,8 +33,7 @@ fn get(conn: &Connection, key: &str) -> AppResult<Option<Value>> {
             params![key],
             |row| row.get::<_, String>(0),
         )
-        .optional()
-        .map_err(db_err)?;
+        .optional()?;
 
     match raw {
         None => Ok(None),
@@ -51,19 +49,8 @@ fn set(conn: &Connection, key: &str, value: &Value) -> AppResult<()> {
         "INSERT INTO app_settings (key, value, updated_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
         params![key, raw, now_iso()?],
-    )
-    .map_err(db_err)?;
+    )?;
     Ok(())
-}
-
-fn now_iso() -> AppResult<String> {
-    OffsetDateTime::now_utc()
-        .format(&Rfc3339)
-        .map_err(|e| AppError::Db(e.to_string()))
-}
-
-fn db_err(e: rusqlite::Error) -> AppError {
-    AppError::Db(e.to_string())
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@ use piettro_control::ControlError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::invalid_input;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphEdge {
@@ -133,13 +135,6 @@ fn is_connectable(kinds: &HashMap<String, String>, id: &str) -> bool {
     kinds
         .get(id)
         .is_some_and(|kind| matches!(kind.as_str(), "agent" | "terminal"))
-}
-
-fn invalid_input(message: impl Into<String>) -> ControlError {
-    ControlError {
-        code: "invalid_input".into(),
-        message: message.into(),
-    }
 }
 
 #[cfg(test)]

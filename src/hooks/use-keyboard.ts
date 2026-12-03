@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-export type KeyCombo = {
+type KeyCombo = {
   key: string;
   ctrl?: boolean;
   meta?: boolean;
