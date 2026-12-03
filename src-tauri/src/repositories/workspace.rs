@@ -108,21 +108,6 @@ impl WorkspaceRepo {
         })
     }
 
-    pub fn rename(&self, id: String, name: String) -> AppResult<Workspace> {
-        let now = now_iso()?;
-        self.db.with_conn(|conn| {
-            let affected = conn.execute(
-                "UPDATE workspaces SET name = ?1, updated_at = ?2 WHERE id = ?3",
-                params![name, now, id],
-            )?;
-            if affected == 0 {
-                return Err(AppError::NotFound("workspace not found".into()));
-            }
-            Ok(())
-        })?;
-        self.get(id)
-    }
-
     pub fn update(
         &self,
         id: String,

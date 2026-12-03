@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { reportError } from "@/lib/ipc";
 import { loadAgentPresets } from "@/actions/agents";
@@ -7,7 +7,6 @@ import { useAgentsStore } from "@/stores/agents";
 export function useAgentPresets() {
   const { state, setState } = useAgentsStore();
   const setStateRef = useRef(setState);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setStateRef.current = setState;
@@ -18,8 +17,6 @@ export function useAgentPresets() {
       await loadAgentPresets((data) => setStateRef.current(data));
     } catch (error) {
       reportError(error, "agent-presets");
-    } finally {
-      setLoaded(true);
     }
   }, []);
 
@@ -27,5 +24,5 @@ export function useAgentPresets() {
     void refresh();
   }, [refresh]);
 
-  return { presets: state.presets, loading: !loaded, refresh };
+  return { presets: state.presets, refresh };
 }

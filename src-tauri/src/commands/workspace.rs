@@ -22,15 +22,6 @@ pub fn workspace_create(
 }
 
 #[tauri::command]
-pub fn workspace_rename(
-    state: State<'_, AppState>,
-    id: String,
-    name: String,
-) -> AppResult<Workspace> {
-    state.workspaces.rename(id, name)
-}
-
-#[tauri::command]
 pub fn workspace_update(
     state: State<'_, AppState>,
     id: String,
