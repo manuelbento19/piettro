@@ -54,9 +54,7 @@ function NoteDetailContent({
         return {
           ...current,
           nodes: current.nodes.map((node) =>
-            node.id === note.id
-              ? { ...node, data: { ...node.data, content: value } }
-              : node,
+            node.id === note.id ? { ...node, data: { ...node.data, content: value } } : node,
           ),
         };
       });

@@ -18,7 +18,6 @@ describe("canvas mapping", () => {
     expect(DEFAULT_SIZES.agent.height).toBeGreaterThan(0);
   });
 
-
   it("places new nodes on a free grid cell", () => {
     const center = { x: 0, y: 0 };
     const first = nextGridPosition([], center);

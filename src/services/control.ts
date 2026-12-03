@@ -66,7 +66,9 @@ export function respond(requestId: string, payload: ControlRespondPayload): Prom
   return invoke("control_respond", { requestId, ...payload });
 }
 
-export function onSnapshot(handler: (request: ControlSnapshotRequest) => void): Promise<UnlistenFn> {
+export function onSnapshot(
+  handler: (request: ControlSnapshotRequest) => void,
+): Promise<UnlistenFn> {
   return onControlEvent("control:snapshot", handler);
 }
 
@@ -76,7 +78,9 @@ export function onCreateTerminal(
   return onControlEvent("control:create-terminal", handler);
 }
 
-export function onCreateEdge(handler: (request: ControlCreateEdgeRequest) => void): Promise<UnlistenFn> {
+export function onCreateEdge(
+  handler: (request: ControlCreateEdgeRequest) => void,
+): Promise<UnlistenFn> {
   return onControlEvent("control:create-edge", handler);
 }
 

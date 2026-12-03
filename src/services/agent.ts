@@ -24,7 +24,12 @@ export function createPreset({ name, provider, config }: CreatePresetDTO): Promi
   return invoke<AgentPreset>("agent_preset_create", { name, provider, config });
 }
 
-export function updatePreset({ id, name, provider, config }: UpdatePresetDTO): Promise<AgentPreset> {
+export function updatePreset({
+  id,
+  name,
+  provider,
+  config,
+}: UpdatePresetDTO): Promise<AgentPreset> {
   return invoke<AgentPreset>("agent_preset_update", { id, name, provider, config });
 }
 
