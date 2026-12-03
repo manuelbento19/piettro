@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { errorMessage } from "@/lib/ipc";
+import { reportError } from "@/lib/ipc";
 import { loadAgentPresets } from "@/actions/agents";
 import { useAgentsStore } from "@/stores/agents";
 
@@ -17,7 +17,7 @@ export function useAgentPresets() {
     try {
       await loadAgentPresets((data) => setStateRef.current(data));
     } catch (error) {
-      console.error(errorMessage(error));
+      reportError(error, "agent-presets");
     } finally {
       setLoaded(true);
     }

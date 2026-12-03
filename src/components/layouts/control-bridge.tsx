@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { useCanvas } from "@/hooks/use-canvas";
-import { IPC_ERROR_CODES, errorMessage } from "@/lib/ipc";
+import { IPC_ERROR_CODES, errorMessage, reportError } from "@/lib/ipc";
 import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import * as controlService from "@/services/control";
 import type {
@@ -74,7 +74,7 @@ function ControlEvents({
       try {
         await controlService.respond(requestId, { error: { code, message } });
       } catch (error) {
-        console.error(errorMessage(error));
+        reportError(error, "control-respond");
       }
     };
 
@@ -107,7 +107,11 @@ function ControlEvents({
         return;
       }
       if (loadingRef.current) {
-        await respondError(request.requestId, IPC_ERROR_CODES.internal, "the canvas is still loading");
+        await respondError(
+          request.requestId,
+          IPC_ERROR_CODES.internal,
+          "the canvas is still loading",
+        );
         return;
       }
 
@@ -121,7 +125,7 @@ function ControlEvents({
           await respondError(request.requestId, error.code, error.message);
           return;
         }
-        console.error(errorMessage(error));
+        reportError(error, "control-request");
         await respondError(request.requestId, IPC_ERROR_CODES.internal, errorMessage(error));
       }
     };
@@ -175,9 +179,7 @@ function ControlEvents({
           const next = update(() => outcome.snapshot);
           await canvasService.save(currentWorkspace, next);
         }
-        return request.op === "list"
-          ? { notes: outcome.result }
-          : { note: outcome.result };
+        return request.op === "list" ? { notes: outcome.result } : { note: outcome.result };
       });
     };
 
@@ -192,7 +194,7 @@ function ControlEvents({
         if (cancelled) stops.forEach((stop) => stop());
         else unlistens = stops;
       })
-      .catch((error) => console.error(errorMessage(error)));
+      .catch((error) => reportError(error, "control-listen"));
 
     return () => {
       cancelled = true;

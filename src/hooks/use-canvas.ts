@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDebouncedCallback } from "@/hooks/use-debounce";
-import { errorMessage } from "@/lib/ipc";
+import { reportError } from "@/lib/ipc";
 import * as canvasService from "@/services/canvas";
 import { getSnapshot, updateSnapshotInState, useCanvasStore, withSnapshot } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
@@ -58,7 +58,7 @@ export function useCanvas(workspaceId: string, options: { persist?: boolean } = 
         baselineRef.current = { workspaceId, snapshot: loaded };
         setStateRef.current((prev) => withSnapshot(prev, workspaceId, loaded));
       } catch (error) {
-        if (!cancelled) console.error(errorMessage(error));
+        if (!cancelled) reportError(error, "canvas-load");
       } finally {
         if (!cancelled) setLoadedId(workspaceId);
       }
@@ -84,7 +84,7 @@ export function useCanvas(workspaceId: string, options: { persist?: boolean } = 
         }
       })
       .catch((error) => {
-        console.error(errorMessage(error));
+        reportError(error, "canvas-save");
       });
   }, [persistEnabled, workspaceId]);
 

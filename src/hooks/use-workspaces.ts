@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { errorMessage } from "@/lib/ipc";
+import { errorMessage, reportError } from "@/lib/ipc";
 import * as settingsService from "@/services/settings";
 import * as workspaceService from "@/services/workspace";
 import { useWorkspacesStore, type WorkspacesState } from "@/stores/workspaces";
@@ -124,7 +124,7 @@ export function useWorkspaces() {
         await workspaceService.open(id);
         await refresh();
       } catch (error) {
-        console.error(errorMessage(error));
+        reportError(error, "workspace-open");
       }
     },
     [refresh],

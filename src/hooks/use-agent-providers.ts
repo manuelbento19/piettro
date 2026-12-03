@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { loadProviders, refreshProviders } from "@/actions/agents";
-import { errorMessage } from "@/lib/ipc";
+import { reportError } from "@/lib/ipc";
 import { useAgentsStore } from "@/stores/agents";
 
 export function useAgentProviders() {
@@ -16,7 +16,7 @@ export function useAgentProviders() {
     try {
       await loadProviders((data) => setStateRef.current(data));
     } catch (error) {
-      console.error(errorMessage(error));
+      reportError(error, "agent-providers");
     }
   }, []);
 
