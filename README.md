@@ -1,4 +1,9 @@
-# Piettro
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/piettro-logo-dark.svg" />
+    <img src="assets/brand/piettro-logo.svg" alt="Piettro" width="420" />
+  </picture>
+</h1>
 
 Piettro is a Tauri + React desktop app for managing workspaces, terminals, and
 agents on a canvas. A single executable runs both the desktop UI and a CLI, so

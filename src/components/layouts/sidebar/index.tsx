@@ -2,7 +2,6 @@ import {
   FileText,
   FolderTree,
   Globe,
-  Hexagon,
   type LucideIcon,
   Plus,
   RefreshCw,
@@ -12,6 +11,7 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "cn";
 
+import { PiettroIcon } from "@/components/brand/piettro-icon";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -69,9 +69,7 @@ export function AppSidebar() {
                 size="lg"
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
-                <span className="flex aspect-square size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Hexagon className="size-4 fill-current" />
-                </span>
+                <PiettroIcon className="size-8" />
                 <span className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">Piettro</span>
                   <span className="truncate text-xs text-muted-foreground">Personal</span>

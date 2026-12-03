@@ -1,6 +1,7 @@
-import { CircleAlert, Hexagon, LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import { CircleAlert, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { Outlet } from "react-router-dom";
 
+import { PiettroIcon } from "@/components/brand/piettro-icon";
 import { ControlBridge } from "@/components/layouts/control-bridge";
 import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,7 @@ export function AppShell() {
 function EmptyState() {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-center">
-      <span className="flex size-12 items-center justify-center rounded-xl border bg-muted">
-        <Hexagon className="size-6 text-primary" />
-      </span>
+      <PiettroIcon className="size-14" />
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium">Create or select a workspace to begin.</p>
         <p className="text-xs text-muted-foreground">
