@@ -2574,7 +2574,7 @@ dependencies = [
 
 [[package]]
 name = "piettro"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "log",
  "nix",
@@ -2598,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "piettro-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "piettro-control",
  "serde_json",
@@ -2606,7 +2606,7 @@ dependencies = [
 
 [[package]]
 name = "piettro-control"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "interprocess",
  "serde",
