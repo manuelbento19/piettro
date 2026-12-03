@@ -1,5 +1,5 @@
 import { DEFAULT_SIZES, NOTE_COLORS } from "@/constants/canvas";
-import { nextGridPosition } from "@/lib/canvas";
+import { getSpawnCenter, nextGridPosition } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import type {
   ControlCreateEdgeRequest,
@@ -24,7 +24,7 @@ export function createControlNode(
   return {
     id: generateRandomId(),
     type: kind,
-    position: nextGridPosition(snapshot.nodes, { x: 320, y: 200 }),
+    position: nextGridPosition(snapshot.nodes, getSpawnCenter() ?? { x: 320, y: 200 }),
     data,
     width: size.width,
     height: size.height,

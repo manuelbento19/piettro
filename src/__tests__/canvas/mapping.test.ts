@@ -1,5 +1,13 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
-import { nextGridPosition, toCanvasEdge, toCanvasNode, toFlowEdge, toFlowNode } from "@/lib/canvas";
+import {
+  getSpawnCenter,
+  nextGridPosition,
+  setSpawnCenterResolver,
+  toCanvasEdge,
+  toCanvasNode,
+  toFlowEdge,
+  toFlowNode,
+} from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
 import type { FlowNode } from "@/types/canvas";
 import { describe, expect, it } from "vitest";
@@ -23,6 +31,14 @@ describe("canvas mapping", () => {
     expect(first).not.toEqual(second);
   });
 
+  it("reads the registered spawn center", () => {
+    expect(getSpawnCenter()).toBeNull();
+    setSpawnCenterResolver(() => ({ x: 1000, y: 2000 }));
+    expect(getSpawnCenter()).toEqual({ x: 1000, y: 2000 });
+    setSpawnCenterResolver(null);
+    expect(getSpawnCenter()).toBeNull();
+  });
+
   it("restores stored sizes and falls back to defaults", () => {
     const stored = toFlowNode({
       id: "n-1",
@@ -32,7 +48,7 @@ describe("canvas mapping", () => {
       width: 420,
       height: 260,
     });
-    expect(stored).toMatchObject({ width: 420, height: 260 });
+    expect(stored).toMatchObject({ width: 420, height: 260, dragHandle: ".node-drag-handle" });
 
     const fallback = toFlowNode({
       id: "n-2",

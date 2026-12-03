@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@/lib/utils", () => ({ generateRandomId: () => "node-1" }));
 
 import { ControlBridge } from "@/components/layouts/control-bridge";
+import { nextGridPosition, setSpawnCenterResolver } from "@/lib/canvas";
 import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import { useCanvasStore } from "@/stores/canvas";
 import type { CanvasSnapshot } from "@/types/canvas";
@@ -213,6 +214,44 @@ describe("control bridge", () => {
       requestId: "req-1",
       result: { workspaceId: "ws-1", nodeId: "node-1" },
     });
+  });
+
+  it("places spawned nodes near the current view center", async () => {
+    const center = { x: 1000, y: 2000 };
+    const expected = nextGridPosition([], center);
+    setSpawnCenterResolver(() => center);
+
+    try {
+      await renderBridge();
+      const handler = handlers.get("control:create-terminal");
+      expect(handler).toBeDefined();
+
+      act(() => {
+        handler?.({
+          payload: {
+            requestId: "req-center",
+            workspaceId: "ws-1",
+            params: { name: "Smoke" },
+          },
+        });
+      });
+
+      await waitFor(() =>
+        expect(invokeMock).toHaveBeenCalledWith(
+          "canvas_save",
+          expect.objectContaining({
+            nodes: [
+              expect.objectContaining({
+                positionX: expected.x,
+                positionY: expected.y,
+              }),
+            ],
+          }),
+        ),
+      );
+    } finally {
+      setSpawnCenterResolver(null);
+    }
   });
 
   it("falls back to a shell terminal when spawn params are missing", async () => {

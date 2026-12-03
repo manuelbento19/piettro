@@ -66,10 +66,12 @@ fn default_rows() -> u16 {
 impl TerminalSpec {
     /// Validate and normalize untrusted frontend input.
     pub fn validated(&self) -> AppResult<(std::path::PathBuf, u16, u16)> {
-        let cwd = match &self.cwd {
-            Some(path) if !path.is_empty() => std::path::PathBuf::from(path),
-            _ => std::env::current_dir()?,
+        let Some(path) = self.cwd.as_deref().filter(|path| !path.is_empty()) else {
+            return Err(AppError::InvalidInput(
+                "working directory is required".to_string(),
+            ));
         };
+        let cwd = std::path::PathBuf::from(path);
 
         let is_dir = std::fs::metadata(&cwd)
             .map(|meta| meta.is_dir())

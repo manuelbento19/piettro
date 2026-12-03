@@ -16,14 +16,21 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
 
   return (
     <>
-      <NodeResizer isVisible={selected} minWidth={180} minHeight={140} color="var(--primary)" />
+      <NodeResizer
+        isVisible={selected}
+        minWidth={180}
+        minHeight={140}
+        color="var(--primary)"
+        handleClassName="nodrag nopan resize-handle"
+        lineClassName="nodrag nopan resize-line"
+      />
       <div
         className={cn(
           "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
           selected ? "ring-2 ring-primary" : "border-border",
         )}
       >
-        <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
+        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border px-2.5">
           <StickyNote className="size-3.5 text-muted-foreground" />
           <NodeTitle
             value={data.title}

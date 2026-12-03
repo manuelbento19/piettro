@@ -36,6 +36,7 @@ export function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
     type: node.type,
     position: node.position,
     data: node.data,
+    dragHandle: ".node-drag-handle",
     width: node.width ?? DEFAULT_SIZES[node.type].width,
     height: node.height ?? DEFAULT_SIZES[node.type].height,
     selected: node.selected,
@@ -55,6 +56,18 @@ export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
     height: node.height ?? node.measured?.height,
     selected: node.selected,
   };
+}
+
+type Position = { x: number; y: number };
+
+let spawnCenterResolver: (() => Position | null) | null = null;
+
+export function setSpawnCenterResolver(resolver: (() => Position | null) | null): void {
+  spawnCenterResolver = resolver;
+}
+
+export function getSpawnCenter(): Position | null {
+  return spawnCenterResolver?.() ?? null;
 }
 
 export function nextGridPosition(

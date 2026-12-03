@@ -43,6 +43,7 @@ import { useKeyboardShortcut } from "@/hooks/use-keyboard";
 import {
   CanvasRole,
   nextGridPosition,
+  setSpawnCenterResolver,
   toCanvasEdge,
   toCanvasNode,
   toFlowEdge,
@@ -104,6 +105,7 @@ function CanvasBoard({
   const edges = useMemo(() => snapshot.edges.map(toFlowEdge), [snapshot.edges]);
   const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
   const [searchParams, setSearchParams] = useSearchParams();
+  const boardRef = useRef<HTMLDivElement>(null);
   const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
@@ -158,6 +160,20 @@ function CanvasBoard({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    setSpawnCenterResolver(() => {
+      const rect = boardRef.current?.getBoundingClientRect();
+      if (!rect) return null;
+      const point = screenToFlowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+      const size = DEFAULT_SIZES.agent;
+      return { x: point.x - size.width / 2, y: point.y - size.height / 2 };
+    });
+    return () => setSpawnCenterResolver(null);
+  }, [screenToFlowPosition]);
 
   useEffect(() => {
     if (focusedNode.current) return;
@@ -322,7 +338,7 @@ function CanvasBoard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="h-full w-full">
+        <div ref={boardRef} className="h-full w-full">
           <ReactFlow<FlowNode, Edge>
             nodes={nodes}
             edges={edges}

@@ -43,7 +43,11 @@ impl TerminalManager {
         let (cwd, cols, rows) = spec.validated()?;
         let (program, args) = resolve_launch(spec)?;
         let cwd = match spec.kind {
-            SessionKind::Agent => crate::terminal::role::prepare(&cwd, spec.role.as_ref())?,
+            SessionKind::Agent => crate::terminal::role::prepare(
+                &cwd,
+                spec.role.as_ref(),
+                spec.workspace_id.as_deref(),
+            )?,
             SessionKind::Shell => cwd,
         };
 
@@ -61,8 +65,12 @@ impl TerminalManager {
         let mut command = CommandBuilder::new(&program);
         command.cwd(&cwd);
         command.env(ENV_SESSION, &id);
-        if let Some(workspace) = spec.workspace_id.as_deref() {
-            command.env(ENV_WORKSPACE, workspace);
+        if let Some(workspace) = spec
+            .workspace_id
+            .as_deref()
+            .filter(|id| !id.trim().is_empty())
+        {
+            command.env(ENV_WORKSPACE, workspace.trim());
         }
         if let Some(home) = home_dir() {
             command.env("HOME", &home);
@@ -364,6 +372,41 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn spec_requires_a_working_directory() {
+        let mut spec = shell_spec();
+        spec.cwd = None;
+        assert_eq!(spec.validated().unwrap_err().code(), "invalid_input");
+    }
+
+    #[test]
+    fn session_receives_the_workspace_id() {
+        let manager = TerminalManager::new();
+        let collector = Arc::new(Collector::default());
+        let mut spec = shell_spec();
+        spec.workspace_id = Some("ws-1".into());
+
+        let info = manager
+            .start(&spec, collector.clone())
+            .expect("session should start");
+        assert!(
+            drive(
+                &manager,
+                &info.id,
+                b"printf '%s' \"$PIETTRO_WORKSPACE_ID\"; exit 0\n",
+                &collector,
+                None,
+                Duration::from_secs(20),
+            ),
+            "session should exit within the timeout"
+        );
+        assert!(
+            collector.output().contains("ws-1"),
+            "output was: {:?}",
+            collector.output()
+        );
+    }
 
     #[test]
     fn cli_directory_is_added_to_the_session_path() {

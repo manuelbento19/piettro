@@ -284,14 +284,22 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
 
   return (
     <>
-      <NodeResizer isVisible={selected} minWidth={320} minHeight={220} color="var(--primary)" />
+      <NodeResizer
+        isVisible={selected}
+        minWidth={320}
+        minHeight={220}
+        color="var(--primary)"
+        handleClassName="nodrag nopan resize-handle"
+        lineClassName="nodrag nopan resize-line"
+        onResizeEnd={scheduleFit}
+      />
       <div
         className={cn(
           "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
           selected ? "ring-2 ring-primary" : "border-border",
         )}
       >
-        <div className="flex h-9 items-center gap-2 border-b border-border px-2.5">
+        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border px-2.5">
           {data.provider ? (
             <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
           ) : kind === "agent" ? (

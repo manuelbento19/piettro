@@ -4,7 +4,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::app::AppState;
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 use crate::terminal::{SessionInfo, TerminalEvent, TerminalSpec};
 
 /// Start a new terminal session. Output/exit events stream over `on_event`.
@@ -14,6 +14,20 @@ pub fn terminal_start(
     spec: TerminalSpec,
     on_event: Channel<TerminalEvent>,
 ) -> AppResult<SessionInfo> {
+    let mut spec = spec;
+    let workspace_id = spec
+        .workspace_id
+        .as_deref()
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| AppError::InvalidInput("workspace id is required".to_string()))?
+        .trim()
+        .to_string();
+
+    if spec.cwd.as_deref().is_none_or(str::is_empty) {
+        let path = state.workspaces.path_for(&workspace_id)?;
+        spec.cwd = Some(path.to_string_lossy().into_owned());
+    }
+
     state.terminals.start(&spec, Arc::new(on_event))
 }
 
