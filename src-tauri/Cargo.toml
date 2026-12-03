@@ -48,7 +48,7 @@ piettro-control = { path = "crates/piettro-control" }
 piettro-cli = { path = "crates/piettro-cli" }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.28", features = ["signal", "process"] }
+nix = { version = "0.32", features = ["signal", "process"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
