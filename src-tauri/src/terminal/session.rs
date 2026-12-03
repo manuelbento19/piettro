@@ -115,9 +115,17 @@ impl TerminalSession {
             .killer
             .lock()
             .map_err(|_| AppError::Spawn("terminal killer lock poisoned".into()))?;
-        killer
-            .kill()
-            .map_err(|error| AppError::Spawn(error.to_string()))
+        #[cfg(windows)]
+        {
+            let _ = killer.kill();
+            Ok(())
+        }
+        #[cfg(not(windows))]
+        {
+            killer
+                .kill()
+                .map_err(|error| AppError::Spawn(error.to_string()))
+        }
     }
 
     #[cfg(unix)]
