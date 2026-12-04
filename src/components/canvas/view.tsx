@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Crosshair,
+  type LucideIcon,
   MousePointer2,
   Plus,
   SquareTerminal,
@@ -21,13 +22,12 @@ import {
   type NodeChangeset,
   type NodeProps,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+import { cn } from "cn";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
-import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -77,6 +77,34 @@ const nodeTypes = {
   terminal: TerminalNode,
   agent: AgentNode,
 };
+
+function ToolButton({
+  icon: Icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
+        active
+          ? "bg-primary text-primary-foreground shadow-[0_0_22px_-6px_var(--primary)]"
+          : "text-muted-foreground hover:bg-accent hover:text-foreground",
+      )}
+    >
+      <Icon className="size-3.5" />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
@@ -340,7 +368,7 @@ function CanvasBoard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={boardRef} className="h-full w-full border border-border rounded-md">
+        <div ref={boardRef} className="h-full w-full border border-border/70 rounded-md">
           <ReactFlow<FlowNode, Edge>
             nodes={nodes}
             edges={edges}
@@ -386,33 +414,44 @@ function CanvasBoard({
             }}
             isValidConnection={(connection) => CanvasRole.canConnect(connection, getNodes(), edges)}
           >
-            <Background />
-            <Controls />
-            <Panel
-              position="top-left"
-              className="flex items-center gap-1.5 rounded-lg border bg-card/80 p-1 top-3 left-4 shadow-sm backdrop-blur"
-            >
-              <Button size="sm" variant="ghost" onClick={() => setArmedKind("note")}>
-                <StickyNote /> Note
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setArmedKind("terminal")}>
-                <SquareTerminal /> Terminal
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setArmedKind(null);
-                  clearSelection();
-                }}
-              >
-                <MousePointer2 /> Select
-              </Button>
+            <Background gap={26} size={2} color="var(--canvas-grid)" />
+            <Controls showInteractive={false} />
+            <Panel position="top-center">
+              <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-popover/80 p-1 shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+                <ToolButton
+                  icon={MousePointer2}
+                  label="Select"
+                  active={!armedKind}
+                  onClick={() => {
+                    setArmedKind(null);
+                    clearSelection();
+                  }}
+                />
+                <ToolButton
+                  icon={StickyNote}
+                  label="Note"
+                  active={armedKind === "note"}
+                  onClick={() => setArmedKind("note")}
+                />
+                <ToolButton
+                  icon={SquareTerminal}
+                  label="Terminal"
+                  active={armedKind === "terminal"}
+                  onClick={() => setArmedKind("terminal")}
+                />
+              </div>
+            </Panel>
+            <Panel position="bottom-right">
+              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-popover/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground backdrop-blur">
+                <span>{nodes.length} nodes</span>
+                <span className="text-border">·</span>
+                <span>{edges.length} links</span>
+              </div>
             </Panel>
             {armedKind && (
               <Panel position="bottom-center">
-                <div className="flex items-center gap-2 rounded-full border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur">
-                  <Crosshair className="size-3.5" />
+                <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-popover/90 px-3 py-1.5 text-xs text-muted-foreground shadow-[0_0_30px_-10px_var(--primary)] backdrop-blur">
+                  <Crosshair className="size-3.5 text-primary" />
                   Click anywhere to place the {armedKind} · Esc cancels
                 </div>
               </Panel>

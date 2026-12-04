@@ -295,11 +295,11 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       />
       <div
         className={cn(
-          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
-          selected ? "ring-2 ring-primary" : "border-border",
+          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
+          selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
         )}
       >
-        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border px-2.5">
+        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 bg-muted/20 px-2.5">
           {data.provider ? (
             <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
           ) : kind === "agent" ? (
@@ -316,7 +316,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             placeholder={kind === "agent" ? "Agent" : "Terminal"}
             onChange={(title) => updateNodeData(id, { title })}
           />
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
             {status}
           </span>
           {(status === "running" || status === "starting") && (

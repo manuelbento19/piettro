@@ -27,7 +27,10 @@ export function PresetRow({ preset }: Props) {
     <ContextMenu>
       <SidebarMenuItem>
         <ContextMenuTrigger asChild>
-          <SidebarMenuButton tooltip={preset.name}>
+          <SidebarMenuButton
+            tooltip={preset.name}
+            className="text-sidebar-foreground/75 hover:text-sidebar-foreground"
+          >
             <AgentIcon provider={preset.provider} />
             <span className="min-w-0 flex-1">{preset.name}</span>
           </SidebarMenuButton>

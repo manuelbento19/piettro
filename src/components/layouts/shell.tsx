@@ -1,5 +1,6 @@
 import { CircleAlert, LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { cn } from "cn";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
 import { ControlBridge } from "@/components/layouts/control-bridge";
@@ -13,13 +14,15 @@ import { AppSidebar } from "@/components/layouts/sidebar";
 export function AppShell() {
   const { workspaces, activeId, loading, error, retry } = useWorkspaces();
   const activeWorkspace = workspaces.find((w) => w.id === activeId) ?? null;
+  const { pathname } = useLocation();
+  const onCanvas = pathname.startsWith("/canvas");
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className={cn("space-backdrop", onCanvas && "space-backdrop--plain")}>
       <ControlBridge workspaceId={activeId} />
       <AppSidebar />
-      <SidebarInset>
-        <div className="relative flex min-h-0 flex-1 py-2 p-2">
+      <SidebarInset className="bg-transparent p-2">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           {loading ? (
             <LoadingState />
           ) : error ? (

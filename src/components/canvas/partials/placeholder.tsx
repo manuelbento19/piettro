@@ -42,11 +42,11 @@ export function PlaceholderNode({
       />
       <div
         className={cn(
-          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-lg",
-          selected ? "ring-2 ring-primary" : "border-border",
+          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
+          selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
         )}
       >
-        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border px-2.5">
+        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 bg-muted/20 px-2.5">
           {(() => {
             const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
             if (data.provider) {

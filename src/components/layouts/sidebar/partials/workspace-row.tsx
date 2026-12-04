@@ -37,10 +37,11 @@ export function WorkspaceRow({ workspace, active }: Props) {
             isActive={active}
             tooltip={workspace.projectPath}
             onClick={() => void select(workspace.id)}
+            className="text-sidebar-foreground/75 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-foreground data-[active=true]:font-medium"
           >
             <span
-              className="flex size-5 shrink-0 items-center justify-center rounded-md group-data-[collapsible=icon]:size-4"
-              style={{ backgroundColor: `${hex}22`, color: hex }}
+              className="flex size-5 shrink-0 items-center justify-center group-data-[collapsible=icon]:size-4"
+              style={{ color: hex }}
             >
               {/* eslint-disable-next-line react-hooks/static-components */}
               <Icon className="size-3" />

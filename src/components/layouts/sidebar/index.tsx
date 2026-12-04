@@ -42,6 +42,14 @@ import { runAction } from "@/lib/run-action";
 
 const DOCS_URL = "https://github.com/manuelbento19/piettro#readme";
 
+const GROUP_LABEL =
+  "text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/70";
+
+const ACTIVE_ROW =
+  "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-foreground data-[active=true]:font-medium";
+
+const ROW = "text-sidebar-foreground/75 hover:text-sidebar-foreground";
+
 type NavItem = {
   icon: LucideIcon;
   label: string;
@@ -65,18 +73,18 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="floating">
-      <SidebarHeader>
+      <SidebarHeader className="gap-3">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1">
           <SidebarMenu className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:items-center">
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                className="gap-2.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
-                <PiettroIcon className="size-8 shrink-0" />
-                <span className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-semibold">Piettro</span>
-                  <span className="truncate text-xs text-muted-foreground">Personal</span>
+                <PiettroIcon className="size-8 shrink-0 drop-shadow-[0_0_14px_rgba(91,140,255,0.2)]" />
+                <span className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-sm font-semibold tracking-tight">Piettro</span>
+                  <span className="truncate text-[11px] text-sidebar-foreground/70">Studio</span>
                 </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -90,10 +98,15 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <CommandPalette>
-              <SidebarMenuButton tooltip="Search">
+              <SidebarMenuButton
+                tooltip="Search"
+                className="border border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
                 <Search />
                 <span>Search…</span>
-                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
+                <Kbd className="ml-auto border border-border/70 bg-transparent group-data-[collapsible=icon]:hidden">
+                  ⌘K
+                </Kbd>
               </SidebarMenuButton>
             </CommandPalette>
           </SidebarMenuItem>
@@ -113,7 +126,7 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         disabled
                         tooltip={label}
-                        className="disabled:pointer-events-none disabled:opacity-50"
+                        className="disabled:pointer-events-none disabled:opacity-40"
                       >
                         <Icon />
                         <span>{label}</span>
@@ -126,7 +139,12 @@ export function AppSidebar() {
 
                 return (
                   <SidebarMenuItem key={label}>
-                    <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive}
+                      tooltip={label}
+                      className={cn(ROW, ACTIVE_ROW)}
+                    >
                       <NavLink to={to}>
                         <Icon />
                         <span>{label}</span>
@@ -140,7 +158,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Workspaces</SidebarGroupLabel>
+          <SidebarGroupLabel className={GROUP_LABEL}>Workspaces</SidebarGroupLabel>
           <CreateWorkspaceDialog>
             <SidebarGroupAction title="New workspace">
               <Plus />
@@ -161,7 +179,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Presets</SidebarGroupLabel>
+          <SidebarGroupLabel className={GROUP_LABEL}>Presets</SidebarGroupLabel>
           <CreatePresetDialog>
             <SidebarGroupAction title="New preset">
               <Plus />
@@ -176,7 +194,7 @@ export function AppSidebar() {
               {presets.length === 0 && (
                 <SidebarMenuItem>
                   <CreatePresetDialog>
-                    <SidebarMenuButton>
+                    <SidebarMenuButton className={ROW}>
                       <Plus />
                       <span>New preset</span>
                     </SidebarMenuButton>
@@ -188,7 +206,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Providers</SidebarGroupLabel>
+          <SidebarGroupLabel className={GROUP_LABEL}>Providers</SidebarGroupLabel>
           <SidebarGroupAction
             title="Refresh providers"
             onClick={() => void handleRefreshProviders()}
@@ -208,17 +226,18 @@ export function AppSidebar() {
                         ? `${provider.command}${provider.version ? ` · v${provider.version}` : ""}`
                         : provider.installHint
                     }
+                    className={ROW}
                   >
                     <span className="flex size-4 shrink-0 items-center justify-center">
                       <span
                         className={cn(
                           "size-[7px] rounded-full",
-                          provider.installed ? "bg-emerald-500" : "bg-muted-foreground/40",
+                          provider.installed ? "bg-emerald-400" : "bg-muted-foreground/40",
                         )}
                       />
                     </span>
                     <span>{provider.displayName}</span>
-                    <span className="ml-auto font-mono text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
+                    <span className="ml-auto font-mono text-[10px] text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
                       {provider.installed
                         ? provider.version
                           ? `v${provider.version}`
@@ -236,7 +255,7 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Documentation">
+            <SidebarMenuButton asChild tooltip="Documentation" className={ROW}>
               <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">
                 <Globe />
                 <span>Documentation</span>
@@ -245,7 +264,7 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
         <Separator />
-        <span className="px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
+        <span className="px-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
           Piettro · v0.1.0
         </span>
       </SidebarFooter>

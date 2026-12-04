@@ -9,6 +9,7 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", sans-serif;
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -17,11 +18,16 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+
+  --color-canvas: var(--canvas);
+  --color-canvas-grid: var(--canvas-grid);
+
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -40,6 +46,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -49,85 +56,131 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Light theme */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #f7f7f6;
+  --foreground: #181818;
+
+  --card: #ffffff;
+  --card-foreground: #181818;
+
+  --popover: #ffffff;
+  --popover-foreground: #181818;
+
+  --primary: #5269a8;
+  --primary-foreground: #ffffff;
+
+  --secondary: #eeeeec;
+  --secondary-foreground: #242424;
+
+  --muted: #f0f0ee;
+  --muted-foreground: #6b6b6b;
+
+  --accent: #eaeae7;
+  --accent-foreground: #242424;
+
+  --destructive: #d6455f;
+
+  --border: #e5e5e2;
+  --input: #e5e5e2;
+  --ring: #8796b8;
+
+  --chart-1: #7185ad;
+  --chart-2: #929fba;
+  --chart-3: #596f9b;
+  --chart-4: #687d91;
+  --chart-5: #8b8275;
+
+  --radius: 0.5rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #303030;
+  --sidebar-primary: #5269a8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f0ee;
+  --sidebar-accent-foreground: #242424;
+  --sidebar-border: #e8e8e5;
+  --sidebar-ring: #8796b8;
+
+  --canvas: #fafaf9;
+  --canvas-grid: #deded9;
 }
 
+/* Dark theme */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #111110;
+  --foreground: #e8e8e6;
+
+  --card: #191918;
+  --card-foreground: #e8e8e6;
+
+  --popover: #1b1b19;
+  --popover-foreground: #e8e8e6;
+
+  --primary: #8498c4;
+  --primary-foreground: #111318;
+
+  --secondary: #242422;
+  --secondary-foreground: #e8e8e6;
+
+  --muted: #20201e;
+  --muted-foreground: #999994;
+
+  --accent: #292926;
+  --accent-foreground: #eeeeeb;
+
+  --destructive: #ed7181;
+
+  --border: #30302c;
+  --input: #30302c;
+  --ring: #8498c4;
+
+  --chart-1: #8498c4;
+  --chart-2: #a0abc2;
+  --chart-3: #7185ad;
+  --chart-4: #9a9280;
+  --chart-5: #7c968e;
+
+  --radius: 0.5rem;
+
+  --sidebar: #151514;
+  --sidebar-foreground: #d1d1cc;
+  --sidebar-primary: #8498c4;
+  --sidebar-primary-foreground: #111318;
+  --sidebar-accent: #242422;
+  --sidebar-accent-foreground: #eeeeeb;
+  --sidebar-border: #292926;
+  --sidebar-ring: #8498c4;
+
+  --canvas: #141413;
+  --canvas-grid: #30302c;
 }
 
+/* Base */
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
     @apply font-sans;
+    color-scheme: light;
   }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 32%, transparent);
+  }
+
   html,
   body,
   #root {
@@ -135,6 +188,7 @@
   }
 }
 
+/* React Flow resize controls */
 .react-flow__resize-control.resize-handle,
 .react-flow__resize-control.resize-line {
   z-index: 5;
@@ -158,7 +212,7 @@
   height: 8px;
 }
 
-/* Markdown notes use a single CodeMirror surface with inline live preview. */
+/* Markdown editor */
 .markdown-editor {
   display: flex;
   min-height: 0;
@@ -266,4 +320,105 @@
 
 .markdown-editor .cm-placeholder {
   color: var(--muted-foreground);
+}
+
+/* Shared workspace backdrop */
+.space-backdrop {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(
+      ellipse 120% 60% at 50% -12%,
+      color-mix(in oklab, var(--foreground) 3%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px);
+  background-size:
+    100% 100%,
+    26px 26px;
+  background-position:
+    0 0,
+    0 0;
+}
+
+/* React Flow draws its own moving grid */
+.space-backdrop--plain {
+  background-image: radial-gradient(
+    ellipse 120% 60% at 50% -12%,
+    color-mix(in oklab, var(--foreground) 3%, transparent),
+    transparent 68%
+  );
+  background-size: 100% 100%;
+}
+
+/* Canvas chrome */
+.react-flow {
+  --xy-background-color: transparent;
+  background-color: transparent;
+}
+
+.react-flow__background {
+  background-color: transparent;
+}
+
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: color-mix(in oklab, var(--popover) 82%, transparent);
+  box-shadow: 0 24px 48px -30px rgb(0 0 0 / 0.85);
+  backdrop-filter: blur(14px);
+}
+
+.react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.react-flow__edge-path {
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:focus .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+
+.react-flow__connection-path {
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+
+.react-flow__handle {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--muted-foreground);
+  background: var(--card);
+}
+
+.react-flow__handle:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.react-flow__attribution {
+  display: none;
 }
