@@ -3,7 +3,6 @@ import { Outlet } from "react-router-dom";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
 import { ControlBridge } from "@/components/layouts/control-bridge";
-import { ShellHeader } from "@/components/layouts/header";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
@@ -20,8 +19,7 @@ export function AppShell() {
       <ControlBridge workspaceId={activeId} />
       <AppSidebar />
       <SidebarInset>
-        <ShellHeader workspace={activeWorkspace} />
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 py-2 p-2">
           {loading ? (
             <LoadingState />
           ) : error ? (

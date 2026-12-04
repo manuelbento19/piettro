@@ -39,7 +39,7 @@ export function WorkspaceRow({ workspace, active }: Props) {
             onClick={() => void select(workspace.id)}
           >
             <span
-              className="flex size-5 shrink-0 items-center justify-center rounded-md"
+              className="flex size-5 shrink-0 items-center justify-center rounded-md group-data-[collapsible=icon]:size-4"
               style={{ backgroundColor: `${hex}22`, color: hex }}
             >
               {/* eslint-disable-next-line react-hooks/static-components */}

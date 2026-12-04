@@ -340,7 +340,7 @@ function CanvasBoard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={boardRef} className="h-full w-full">
+        <div ref={boardRef} className="h-full w-full border border-border rounded-md">
           <ReactFlow<FlowNode, Edge>
             nodes={nodes}
             edges={edges}
@@ -390,7 +390,7 @@ function CanvasBoard({
             <Controls />
             <Panel
               position="top-left"
-              className="flex items-center gap-1.5 rounded-lg border bg-card/80 p-1 shadow-sm backdrop-blur"
+              className="flex items-center gap-1.5 rounded-lg border bg-card/80 p-1 top-3 left-4 shadow-sm backdrop-blur"
             >
               <Button size="sm" variant="ghost" onClick={() => setArmedKind("note")}>
                 <StickyNote /> Note

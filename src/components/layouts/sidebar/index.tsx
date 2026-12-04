@@ -26,6 +26,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { CreatePresetDialog } from "@/components/drawers/preset/create";
 import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
@@ -37,6 +39,8 @@ import { useAgentPresets } from "@/hooks/use-agent-presets";
 import { useAgentProviders } from "@/hooks/use-agent-providers";
 import { useWorkspaces } from "@/hooks/use-workspaces";
 import { runAction } from "@/lib/run-action";
+
+const DOCS_URL = "https://github.com/manuelbento19/piettro#readme";
 
 type NavItem = {
   icon: LucideIcon;
@@ -60,24 +64,27 @@ export function AppSidebar() {
   const handleRefreshProviders = () => runAction(() => refresh(), "Providers refreshed");
 
   return (
-    <Sidebar collapsible="offcanvas" variant="floating">
+    <Sidebar collapsible="icon" variant="floating">
       <SidebarHeader>
-        <div className="flex items-center gap-2">
-          <SidebarMenu>
+        <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1">
+          <SidebarMenu className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:items-center">
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
-                <PiettroIcon className="size-8" />
-                <span className="grid flex-1 text-left text-sm leading-tight">
+                <PiettroIcon className="size-8 shrink-0" />
+                <span className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate font-semibold">Piettro</span>
                   <span className="truncate text-xs text-muted-foreground">Personal</span>
                 </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
-          <ModeToggle />
+          <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-center">
+            <SidebarTrigger />
+            <ModeToggle />
+          </div>
         </div>
 
         <SidebarMenu>
@@ -86,7 +93,7 @@ export function AppSidebar() {
               <SidebarMenuButton tooltip="Search">
                 <Search />
                 <span>Search…</span>
-                <Kbd className="ml-auto">⌘K</Kbd>
+                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
               </SidebarMenuButton>
             </CommandPalette>
           </SidebarMenuItem>
@@ -202,7 +209,7 @@ export function AppSidebar() {
                         : provider.installHint
                     }
                   >
-                    <span className="flex size-[7px] items-center">
+                    <span className="flex size-4 shrink-0 items-center justify-center">
                       <span
                         className={cn(
                           "size-[7px] rounded-full",
@@ -211,7 +218,7 @@ export function AppSidebar() {
                       />
                     </span>
                     <span>{provider.displayName}</span>
-                    <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                    <span className="ml-auto font-mono text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
                       {provider.installed
                         ? provider.version
                           ? `v${provider.version}`
@@ -229,19 +236,20 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Docs (coming soon)"
-              disabled
-              className="disabled:pointer-events-none disabled:opacity-50"
-            >
-              <Globe />
-              <span>Documentation</span>
+            <SidebarMenuButton asChild tooltip="Documentation">
+              <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+                <Globe />
+                <span>Documentation</span>
+              </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
         <Separator />
-        <span className="px-2 text-[11px] text-muted-foreground">Piettro · v0.1.0</span>
+        <span className="px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
+          Piettro · v0.1.0
+        </span>
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

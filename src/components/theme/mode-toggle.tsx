@@ -24,7 +24,7 @@ export function ModeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Toggle theme">
+        <Button variant="ghost" size="icon-sm" aria-label="Toggle theme">
           <Active />
         </Button>
       </DropdownMenuTrigger>
