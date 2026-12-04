@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -30,6 +30,23 @@ import { WorkspaceGlyph } from "./workspace-glyph";
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
 type Status = "idle" | "starting" | "running" | "stopped" | "exited" | "failed";
+
+const STATUS_META: Record<Status, { label: string; dot: string; text: string }> = {
+  idle: { label: "Idle", dot: "bg-muted-foreground/50", text: "text-muted-foreground" },
+  starting: {
+    label: "Starting",
+    dot: "animate-pulse bg-amber-400",
+    text: "text-amber-600 dark:text-amber-400",
+  },
+  running: {
+    label: "Running",
+    dot: "bg-emerald-400",
+    text: "text-emerald-600 dark:text-emerald-400",
+  },
+  stopped: { label: "Stopped", dot: "bg-muted-foreground/50", text: "text-muted-foreground" },
+  exited: { label: "Exited", dot: "bg-muted-foreground/50", text: "text-muted-foreground" },
+  failed: { label: "Failed", dot: "bg-destructive", text: "text-destructive" },
+};
 
 export function TerminalNode({ id, data, selected, kind }: Props) {
   const { updateNodeData, deleteElements } = useReactFlow();
@@ -280,7 +297,27 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   ]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
-  const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+  const accentHex = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+  const iconColor = `color-mix(in oklab, ${accentHex} 75%, var(--foreground))`;
+  const statusMeta = STATUS_META[status];
+  const terminalForeground = palette.theme.foreground ?? "#ffffff";
+  const terminalRed = palette.theme.red ?? "#f87171";
+
+  const renderIcon = (className: string, style?: CSSProperties) => {
+    if (data.provider) {
+      return <AgentIcon provider={data.provider} className={className} style={style} />;
+    }
+    if (kind === "agent") {
+      return <span className={cn(className, "rounded-sm bg-muted-foreground/40")} />;
+    }
+    return (
+      <WorkspaceGlyph
+        icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
+        className={className}
+        style={style}
+      />
+    );
+  };
 
   return (
     <>
@@ -295,29 +332,30 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       />
       <div
         className={cn(
-          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
+          "relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
           selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
         )}
+        style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 6%, var(--card))` }}
       >
-        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 bg-muted/20 px-2.5">
-          {data.provider ? (
-            <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
-          ) : kind === "agent" ? (
-            <span className="size-3.5 rounded-sm bg-muted-foreground/40" />
-          ) : (
-            <WorkspaceGlyph
-              icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
-              className="size-3.5"
-              style={{ color: iconColor }}
-            />
-          )}
+        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: accentHex }} />
+        <div
+          className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 px-2.5"
+          style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 18%, var(--card))` }}
+        >
+          {renderIcon("size-3.5 shrink-0", { color: iconColor })}
           <NodeTitle
             value={data.title}
             placeholder={kind === "agent" ? "Agent" : "Terminal"}
             onChange={(title) => updateNodeData(id, { title })}
           />
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-            {status}
+          <span
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-background/40 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em]",
+              statusMeta.text,
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", statusMeta.dot)} />
+            {statusMeta.label}
           </span>
           {(status === "running" || status === "starting") && (
             <Button
@@ -335,6 +373,8 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             size="icon-xs"
             variant="ghost"
             className="nodrag"
+            title={kind === "agent" ? "Configure agent" : "Configure terminal"}
+            aria-label={kind === "agent" ? "Configure agent" : "Configure terminal"}
             onClick={() => setConfigOpen(true)}
           >
             <Settings2 />
@@ -343,8 +383,8 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             size="icon-xs"
             variant="ghost"
             className="nodrag"
-            title="Delete terminal"
-            aria-label="Delete terminal"
+            title={kind === "agent" ? "Delete agent" : "Delete terminal"}
+            aria-label={kind === "agent" ? "Delete agent" : "Delete terminal"}
             onClick={() => void deleteElements({ nodes: [{ id }] })}
           >
             <X />
@@ -354,19 +394,52 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
           {!active && (
             <div
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 p-4 text-center"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-5 text-center"
               style={{
-                backgroundColor: `color-mix(in srgb, ${palette.background} 85%, transparent)`,
+                backgroundColor: `color-mix(in srgb, ${palette.background} 88%, transparent)`,
               }}
             >
-              <p className="text-xs text-muted-foreground">{summary}</p>
-              {failure ? (
-                <p className="max-w-full text-xs text-destructive" title={failure}>
-                  {failure}
+              <span
+                className="flex size-10 items-center justify-center rounded-xl border"
+                style={{
+                  borderColor: `color-mix(in srgb, ${terminalForeground} 14%, transparent)`,
+                  backgroundColor: `color-mix(in srgb, ${terminalForeground} 7%, transparent)`,
+                }}
+              >
+                {renderIcon("size-4", {
+                  color: `color-mix(in oklab, ${accentHex} 72%, ${terminalForeground})`,
+                })}
+              </span>
+              <div className="flex max-w-full flex-col gap-1">
+                <p
+                  className="line-clamp-2 text-sm font-medium"
+                  style={{ color: terminalForeground }}
+                >
+                  {summary}
                 </p>
-              ) : status === "failed" ? (
-                <p className="text-xs text-destructive">Failed to start</p>
-              ) : null}
+                {failure ? (
+                  <p
+                    className="line-clamp-2 max-w-full text-xs"
+                    style={{ color: terminalRed }}
+                    title={failure}
+                  >
+                    {failure}
+                  </p>
+                ) : status === "failed" ? (
+                  <p className="text-xs" style={{ color: terminalRed }}>
+                    Failed to start
+                  </p>
+                ) : (
+                  <p
+                    className="text-xs"
+                    style={{
+                      color: `color-mix(in srgb, ${terminalForeground} 60%, transparent)`,
+                    }}
+                  >
+                    {status === "idle" ? "Not started yet" : "Session stopped"}
+                  </p>
+                )}
+              </div>
               <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
                 {isAgent
                   ? status === "exited" || status === "stopped" || status === "failed"

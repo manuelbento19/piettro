@@ -29,6 +29,8 @@ export function PlaceholderNode({
     kind === "agent" && !data.provider
       ? "Not configured"
       : sessionSummary(data, state.providers, state.presets);
+  const accentHex = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+  const iconColor = `color-mix(in oklab, ${accentHex} 75%, var(--foreground))`;
 
   return (
     <>
@@ -42,28 +44,27 @@ export function PlaceholderNode({
       />
       <div
         className={cn(
-          "flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
+          "relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
           selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
         )}
+        style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 6%, var(--card))` }}
       >
-        <div className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 bg-muted/20 px-2.5">
-          {(() => {
-            const iconColor = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
-            if (data.provider) {
-              return (
-                <AgentIcon
-                  provider={data.provider}
-                  className="size-3.5"
-                  style={{ color: iconColor }}
-                />
-              );
-            }
-            if (kind === "agent") {
-              return <Bot className="size-3.5" style={{ color: iconColor }} />;
-            }
-            const icon = data.icon ?? DEFAULT_WORKSPACE_ICON;
-            return <WorkspaceGlyph icon={icon} className="size-3.5" style={{ color: iconColor }} />;
-          })()}
+        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: accentHex }} />
+        <div
+          className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 px-2.5"
+          style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 18%, var(--card))` }}
+        >
+          {data.provider ? (
+            <AgentIcon provider={data.provider} className="size-3.5" style={{ color: iconColor }} />
+          ) : kind === "agent" ? (
+            <Bot className="size-3.5" style={{ color: iconColor }} />
+          ) : (
+            <WorkspaceGlyph
+              icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
+              className="size-3.5"
+              style={{ color: iconColor }}
+            />
+          )}
           <NodeTitle
             value={data.title}
             placeholder={kind === "agent" ? "Agent" : "Terminal"}
