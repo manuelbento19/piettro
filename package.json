@@ -1,7 +1,7 @@
 {
   "name": "piettro",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A Tauri + React desktop app for managing workspaces, terminals, and agents on a canvas.",
   "author": "Manuel Bento",
   "license": "Apache-2.0",
