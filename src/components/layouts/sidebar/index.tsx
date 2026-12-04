@@ -6,6 +6,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SquareTerminal,
   Workflow,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -58,6 +59,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { icon: Workflow, label: "Canvas", to: "/canvas" },
+  { icon: SquareTerminal, label: "Terminals", to: "/terminals" },
   { icon: FileText, label: "Notes", to: "/notes" },
   { icon: Globe, label: "Portals", to: null },
   { icon: FolderTree, label: "Files", to: null },
