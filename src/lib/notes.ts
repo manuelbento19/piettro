@@ -1,4 +1,4 @@
-import { NOTE_COLOR_CLASSES, NOTE_COLORS } from "@/constants/canvas";
+import { NOTE_COLOR_CLASSES, NOTE_COLOR_HEX, NOTE_COLORS } from "@/constants/canvas";
 import type { CanvasNodeData, CanvasSnapshot } from "@/types/canvas";
 
 export type CanvasNote = CanvasSnapshot["nodes"][number] & { type: "note" };
@@ -26,4 +26,9 @@ export function notePreview(note: CanvasNote, max = 160): string {
 export function noteColorClass(color: string | undefined): string {
   const key = NOTE_COLORS.find((candidate) => candidate === color) ?? "slate";
   return NOTE_COLOR_CLASSES[key];
+}
+
+export function noteColorHex(color: string | undefined): string {
+  const key = NOTE_COLORS.find((candidate) => candidate === color) ?? "slate";
+  return NOTE_COLOR_HEX[key];
 }

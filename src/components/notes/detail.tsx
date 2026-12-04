@@ -19,7 +19,14 @@ import { NOTE_COLORS, NOTE_COLOR_CLASSES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { type CanvasNote, getNote, noteColorClass, noteContent, noteTitle } from "@/lib/notes";
+import {
+  type CanvasNote,
+  getNote,
+  noteColorClass,
+  noteColorHex,
+  noteContent,
+  noteTitle,
+} from "@/lib/notes";
 import type { CanvasNodeData, CanvasSnapshot } from "@/types/canvas";
 
 export function NoteDetailPage() {
@@ -70,6 +77,7 @@ function NoteDetailContent({
   const [content, setContent] = useState(noteContent(note.data));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const color = (note.data.color as string) ?? "slate";
+  const hex = noteColorHex(note.data.color);
   const words = content.trim() ? content.trim().split(/\s+/).length : 0;
 
   const updateNote = useCallback(
@@ -188,9 +196,19 @@ function NoteDetailContent({
           />
         </header>
 
-        <div className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_24px_48px_-40px_rgba(0,0,0,0.65)]">
-          <div className="flex items-center gap-2 border-b border-border/70 bg-muted/20 px-4 py-2">
-            <FileText className="size-3.5 text-muted-foreground" />
+        <div
+          className="relative overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_24px_48px_-40px_rgba(0,0,0,0.65)]"
+          style={{ backgroundColor: `color-mix(in oklab, ${hex} 6%, var(--card))` }}
+        >
+          <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: hex }} />
+          <div
+            className="flex items-center gap-2 border-b border-border/70 px-4 py-2"
+            style={{ backgroundColor: `color-mix(in oklab, ${hex} 18%, var(--card))` }}
+          >
+            <FileText
+              className="size-3.5"
+              style={{ color: `color-mix(in oklab, ${hex} 75%, var(--foreground))` }}
+            />
             <span className="text-xs font-medium text-muted-foreground">Markdown</span>
             <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
               {words} {words === 1 ? "word" : "words"}

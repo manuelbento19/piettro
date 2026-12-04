@@ -41,3 +41,11 @@ export const NOTE_COLOR_CLASSES: Record<(typeof NOTE_COLORS)[number], string> = 
   sky: "bg-sky-400",
   rose: "bg-rose-400",
 };
+
+export const NOTE_COLOR_HEX: Record<(typeof NOTE_COLORS)[number], string> = {
+  slate: "var(--muted-foreground)",
+  amber: "#fbbf24",
+  emerald: "#34d399",
+  sky: "#38bdf8",
+  rose: "#fb7185",
+};
