@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Folder, FolderOpen, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -10,19 +10,11 @@ import {
   DrawerDialogFooter,
   DrawerDialogHeader,
 } from "@/components/drawers/shell";
-import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
+import { WorkspaceFields } from "@/components/drawers/workspace/fields";
 import { WorkspacePreview } from "@/components/drawers/workspace/preview";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Form } from "@/components/ui/form";
 import {
   DEFAULT_WORKSPACE_COLOR,
   DEFAULT_WORKSPACE_ICON,
@@ -97,84 +89,12 @@ export function CreateWorkspaceDialog({ children }: Props) {
             />
 
             <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-6 py-5 sm:grid-cols-[minmax(0,1fr)_220px]">
-              <div className="grid content-start gap-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="sidebar-ui" autoFocus {...field} />
-                      </FormControl>
-                      <p className="text-[10px] text-muted-foreground">
-                        Shown in the sidebar and window title.
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="icon"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Icon</FormLabel>
-                      <WorkspaceIconPicker value={field.value} onChange={field.onChange} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="color"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Color</FormLabel>
-                      <WorkspaceColorPicker value={field.value} onChange={field.onChange} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="projectPath"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Folder</FormLabel>
-                      <div className="flex h-9 items-center gap-2.5 rounded-lg border border-input bg-card/40 pr-1 pl-3 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-3 has-[[aria-invalid=true]]:ring-destructive/20">
-                        <Folder className="size-4 shrink-0" style={{ color: colorHex }} />
-                        <FormControl>
-                          <input
-                            placeholder="Choose a folder…"
-                            className="h-9 min-w-0 flex-1 cursor-pointer bg-transparent font-mono text-[12px] outline-none placeholder:text-muted-foreground"
-                            readOnly
-                            onClick={() => void browse()}
-                            {...field}
-                          />
-                        </FormControl>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-7 px-2.5"
-                          onClick={() => void browse()}
-                        >
-                          <FolderOpen className="size-3.5" />
-                          Browse
-                        </Button>
-                      </div>
-                      <p className="text-[10px] text-muted-foreground">
-                        Agents start here. Tip: choose a git repository.
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <WorkspaceFields
+                mode="create"
+                colorHex={colorHex}
+                onBrowse={() => void browse()}
+                autoFocus
+              />
 
               <WorkspacePreview icon={icon} color={color} name={name} projectPath={projectPath} />
             </div>

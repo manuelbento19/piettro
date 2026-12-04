@@ -3,6 +3,7 @@ import { Clock3, Pencil, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
+import { DetailCard, DetailMeta } from "@/components/drawers/detail";
 import {
   DRAWER_DIALOG_CONTENT,
   DrawerDialogFooter,
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { getProviderName, providerConsumesConfig } from "@/lib/agents";
+import { formatDate } from "@/lib/format";
 import { useAgentsStore } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
 
@@ -23,13 +25,6 @@ type Props = {
   onDelete?: () => void;
   children?: ReactNode;
 };
-
-const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : DATE_FORMATTER.format(date);
-}
 
 export function PresetDetailsDialog({
   preset,
@@ -163,42 +158,5 @@ export function PresetDetailsDialog({
         </DrawerDialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function DetailCard({
-  label,
-  value,
-  fallback,
-}: {
-  label: string;
-  value?: string;
-  fallback: string;
-}) {
-  return (
-    <div className="rounded-xl border border-border/70 bg-card/40 p-3">
-      <p className="text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-1.5 truncate text-[12px]",
-          value ? "font-mono text-[11px] text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {value || fallback}
-      </p>
-    </div>
-  );
-}
-
-function DetailMeta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p className="mt-1 text-[11px] text-foreground">{value}</p>
-    </div>
   );
 }

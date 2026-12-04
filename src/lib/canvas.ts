@@ -1,4 +1,5 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
+import { DEFAULT_WORKSPACE_COLOR, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import {
   CanvasEdge,
   CanvasNodeData,
@@ -56,6 +57,14 @@ export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
     height: node.height ?? node.measured?.height,
     selected: node.selected,
   };
+}
+
+export function nodeAccentHex(data: CanvasNodeData): string {
+  return WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
+}
+
+export function nodeIconColor(accentHex: string): string {
+  return `color-mix(in oklab, ${accentHex} 75%, var(--foreground))`;
 }
 
 type Position = { x: number; y: number };

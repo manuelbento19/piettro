@@ -3,6 +3,7 @@ import { Clock3, Folder, Monitor, Pencil, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
+import { DetailMeta } from "@/components/drawers/detail";
 import {
   DRAWER_DIALOG_CONTENT,
   DrawerDialogFooter,
@@ -11,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { formatDate } from "@/lib/format";
 import { getWorkspaceColorHex } from "@/lib/workspace";
 import type { Workspace } from "@/types/workspace";
 
@@ -23,14 +25,6 @@ type Props = {
   onDelete?: () => void;
   children?: ReactNode;
 };
-
-const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-function formatDate(value: string | null) {
-  if (!value) return "Never";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : DATE_FORMATTER.format(date);
-}
 
 export function WorkspaceDetailsDialog({
   workspace,
@@ -108,9 +102,9 @@ export function WorkspaceDetailsDialog({
               </p>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-3">
-              <DetailMeta label="Created" value={formatDate(workspace.createdAt)} />
-              <DetailMeta label="Last updated" value={formatDate(workspace.updatedAt)} />
-              <DetailMeta label="Last opened" value={formatDate(workspace.lastOpenedAt)} />
+              <DetailMeta label="Created" value={formatDate(workspace.createdAt, "Never")} />
+              <DetailMeta label="Last updated" value={formatDate(workspace.updatedAt, "Never")} />
+              <DetailMeta label="Last opened" value={formatDate(workspace.lastOpenedAt, "Never")} />
             </div>
           </div>
 
@@ -158,16 +152,5 @@ export function WorkspaceDetailsDialog({
         </DrawerDialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function DetailMeta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p className="mt-1 text-[11px] text-foreground">{value}</p>
-    </div>
   );
 }

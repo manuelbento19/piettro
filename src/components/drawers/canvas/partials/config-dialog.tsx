@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Bot } from "lucide-react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 import { cn } from "cn";
 
-import { AgentIcon } from "@/components/agents/agent-icon";
-import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
+import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { AppearanceTab } from "@/components/drawers/canvas/partials/appearance";
 import { DetailsTab } from "@/components/drawers/canvas/partials/details";
 import { PresetTab } from "@/components/drawers/canvas/partials/preset";
@@ -72,12 +70,8 @@ export function ConfigDialog({
   const accentHex = WORKSPACE_COLOR_HEX[accent];
   const isAgent = provider !== null;
 
-  const headerIcon = provider ? (
-    <AgentIcon provider={provider} className="size-5" />
-  ) : kind === "agent" ? (
-    <Bot className="size-5" />
-  ) : (
-    <WorkspaceGlyph icon={nodeIcon} className="size-5" />
+  const headerIcon = (
+    <NodeGlyph provider={provider} kind={kind} icon={nodeIcon} className="size-5" />
   );
   const headerColor = provider ? PROVIDER_ICON_COLORS[provider] : accentHex;
 

@@ -42,6 +42,7 @@ import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
 import {
   CanvasRole,
+  DEFAULT_SPAWN_CENTER,
   nextGridPosition,
   setSpawnCenterResolver,
   toCanvasEdge,
@@ -323,7 +324,7 @@ function CanvasBoard({
 
   const add = (kind: CanvasNodeKind, at?: { x: number; y: number }, data?: CanvasNodeData) => {
     const flowNodes = getNodes();
-    const position = at ?? nextGridPosition(flowNodes, { x: 320, y: 200 });
+    const position = at ?? nextGridPosition(flowNodes, DEFAULT_SPAWN_CENTER);
     const id = generateRandomId();
     const nodeData: CanvasNodeData =
       data ??
@@ -342,7 +343,7 @@ function CanvasBoard({
   };
 
   const openCreate = (kind: "terminal" | "agent" | "note") => {
-    const position = nextGridPosition(getNodes(), { x: 320, y: 200 });
+    const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
     setPending({ kind, position });
   };
 
@@ -517,7 +518,7 @@ function CanvasBoard({
           <>
             <ContextMenuItem
               onSelect={() => {
-                const position = nextGridPosition(getNodes(), { x: 320, y: 200 });
+                const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
                 add("note", position);
               }}
             >

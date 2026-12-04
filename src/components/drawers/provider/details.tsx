@@ -3,6 +3,7 @@ import { Check, Info, Terminal, TriangleAlert, X } from "lucide-react";
 import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
+import { DetailMeta } from "@/components/drawers/detail";
 import {
   DRAWER_DIALOG_CONTENT,
   DrawerDialogFooter,
@@ -158,19 +159,6 @@ function Capability({ label, enabled }: { label: string; enabled: boolean }) {
         {enabled ? <Check className="size-3" /> : <X className="size-3" />}
       </span>
       <span className="text-[10px] leading-tight text-muted-foreground">{label}</span>
-    </div>
-  );
-}
-
-function DetailMeta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <p className="text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p className={cn("mt-1 truncate text-[11px] text-foreground", mono && "font-mono")}>
-        {value}
-      </p>
     </div>
   );
 }

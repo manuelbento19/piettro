@@ -1,23 +1,11 @@
-import { useState } from "react";
-import { Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
-
-import { useWorkspaces } from "@/hooks/use-workspaces";
 import { DeleteWorkspaceDialog } from "@/components/drawers/workspace/delete";
 import { WorkspaceDetailsDialog } from "@/components/drawers/workspace/details";
 import { EditWorkspaceDialog } from "@/components/drawers/workspace/edit";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { EntityActions } from "@/components/layouts/sidebar/partials/entity-actions";
+import { useEntityDialogState } from "@/components/layouts/sidebar/partials/use-entity-dialog-state";
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { useWorkspaces } from "@/hooks/use-workspaces";
 import { getWorkspaceColorHex, getWorkspaceIcon } from "@/lib/workspace";
 import type { Workspace } from "@/types/workspace";
 
@@ -28,9 +16,16 @@ type Props = {
 
 export function WorkspaceRow({ workspace, active }: Props) {
   const { select } = useWorkspaces();
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const {
+    detailsOpen,
+    setDetailsOpen,
+    editOpen,
+    setEditOpen,
+    deleteOpen,
+    setDeleteOpen,
+    openEdit,
+    openDelete,
+  } = useEntityDialogState();
   const Icon = getWorkspaceIcon(workspace);
   const hex = getWorkspaceColorHex(workspace);
 
@@ -56,42 +51,14 @@ export function WorkspaceRow({ workspace, active }: Props) {
             </SidebarMenuButton>
           </ContextMenuTrigger>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <SidebarMenuAction showOnHover title="Actions" aria-label="Workspace actions">
-                <Ellipsis />
-              </SidebarMenuAction>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="right" align="start" className="w-44">
-              <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
-                <Info />
-                Details
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                <Pencil />
-                Edit workspace
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 />
-                Delete workspace
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <ContextMenuContent className="w-44">
-            <ContextMenuItem onSelect={() => setDetailsOpen(true)}>
-              <Info />
-              Details
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => setEditOpen(true)}>
-              <Pencil />
-              Edit workspace
-            </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-              <Trash2 />
-              Delete workspace
-            </ContextMenuItem>
-          </ContextMenuContent>
+          <EntityActions
+            onDetails={() => setDetailsOpen(true)}
+            onEdit={() => setEditOpen(true)}
+            onDelete={() => setDeleteOpen(true)}
+            editLabel="Edit workspace"
+            deleteLabel="Delete workspace"
+            widthClassName="w-44"
+          />
         </SidebarMenuItem>
       </ContextMenu>
 
@@ -100,14 +67,8 @@ export function WorkspaceRow({ workspace, active }: Props) {
         active={active}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        onEdit={() => {
-          setDetailsOpen(false);
-          setEditOpen(true);
-        }}
-        onDelete={() => {
-          setDetailsOpen(false);
-          setDeleteOpen(true);
-        }}
+        onEdit={openEdit}
+        onDelete={openDelete}
       />
       <EditWorkspaceDialog workspace={workspace} open={editOpen} onOpenChange={setEditOpen} />
       <DeleteWorkspaceDialog workspace={workspace} open={deleteOpen} onOpenChange={setDeleteOpen} />

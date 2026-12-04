@@ -1,23 +1,11 @@
-import { useState } from "react";
-import { Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
-
+import { AgentIcon } from "@/components/agents/agent-icon";
 import { DeletePresetDialog } from "@/components/drawers/preset/delete";
 import { PresetDetailsDialog } from "@/components/drawers/preset/details";
 import { EditPresetDialog } from "@/components/drawers/preset/edit";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { AgentIcon } from "@/components/agents/agent-icon";
+import { EntityActions } from "@/components/layouts/sidebar/partials/entity-actions";
+import { useEntityDialogState } from "@/components/layouts/sidebar/partials/use-entity-dialog-state";
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import type { AgentPreset } from "@/types/agent";
 
 type Props = {
@@ -25,9 +13,16 @@ type Props = {
 };
 
 export function PresetRow({ preset }: Props) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const {
+    detailsOpen,
+    setDetailsOpen,
+    editOpen,
+    setEditOpen,
+    deleteOpen,
+    setDeleteOpen,
+    openEdit,
+    openDelete,
+  } = useEntityDialogState();
 
   return (
     <>
@@ -44,42 +39,11 @@ export function PresetRow({ preset }: Props) {
             </SidebarMenuButton>
           </ContextMenuTrigger>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <SidebarMenuAction showOnHover title="Actions" aria-label="Preset actions">
-                <Ellipsis />
-              </SidebarMenuAction>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="right" align="start" className="w-40">
-              <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
-                <Info />
-                Details
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                <Pencil />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <ContextMenuContent className="w-40">
-            <ContextMenuItem onSelect={() => setDetailsOpen(true)}>
-              <Info />
-              Details
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => setEditOpen(true)}>
-              <Pencil />
-              Edit
-            </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-              <Trash2 />
-              Delete
-            </ContextMenuItem>
-          </ContextMenuContent>
+          <EntityActions
+            onDetails={() => setDetailsOpen(true)}
+            onEdit={() => setEditOpen(true)}
+            onDelete={() => setDeleteOpen(true)}
+          />
         </SidebarMenuItem>
       </ContextMenu>
 
@@ -87,14 +51,8 @@ export function PresetRow({ preset }: Props) {
         preset={preset}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        onEdit={() => {
-          setDetailsOpen(false);
-          setEditOpen(true);
-        }}
-        onDelete={() => {
-          setDetailsOpen(false);
-          setDeleteOpen(true);
-        }}
+        onEdit={openEdit}
+        onDelete={openDelete}
       />
       <EditPresetDialog preset={preset} open={editOpen} onOpenChange={setEditOpen} />
       <DeletePresetDialog preset={preset} open={deleteOpen} onOpenChange={setDeleteOpen} />

@@ -1,10 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Bot } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useWatch, type Control } from "react-hook-form";
 import { cn } from "cn";
 
-import { AgentIcon } from "@/components/agents/agent-icon";
-import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
+import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { TERMINAL_THEMES } from "@/constants/canvas";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { sessionSummary } from "@/lib/agents";
@@ -46,12 +44,14 @@ export function ConfigPreview({ control, providers, presets, kind, fallbackTitle
       : '"Geist Mono", Menlo, monospace';
   const summary = sessionSummary({ provider, presetId, roleName }, providers, presets);
 
-  const glyph: ReactNode = provider ? (
-    <AgentIcon provider={provider} className="size-3.5" style={{ color: accentHex }} />
-  ) : kind === "agent" ? (
-    <Bot className="size-3.5" style={{ color: accentHex }} />
-  ) : (
-    <WorkspaceGlyph icon={icon} className="size-3.5" style={{ color: accentHex }} />
+  const glyph = (
+    <NodeGlyph
+      provider={provider}
+      kind={kind}
+      icon={icon}
+      className="size-3.5"
+      style={{ color: accentHex }}
+    />
   );
 
   return (

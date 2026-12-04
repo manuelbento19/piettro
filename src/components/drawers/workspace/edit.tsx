@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Folder } from "lucide-react";
+import { Check } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -9,19 +9,11 @@ import {
   DrawerDialogFooter,
   DrawerDialogHeader,
 } from "@/components/drawers/shell";
-import { WorkspaceColorPicker, WorkspaceIconPicker } from "@/components/drawers/workspace/pickers";
+import { WorkspaceFields } from "@/components/drawers/workspace/fields";
 import { WorkspacePreview } from "@/components/drawers/workspace/preview";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Form } from "@/components/ui/form";
 import {
   DEFAULT_WORKSPACE_COLOR,
   DEFAULT_WORKSPACE_ICON,
@@ -88,61 +80,12 @@ export function EditWorkspaceDialog({ workspace, open: openProp, onOpenChange, c
             />
 
             <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-6 py-5 sm:grid-cols-[minmax(0,1fr)_220px]">
-              <div className="grid content-start gap-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="sidebar-ui" autoFocus {...field} />
-                      </FormControl>
-                      <p className="text-[10px] text-muted-foreground">
-                        Shown in the sidebar and window title.
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="icon"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Icon</FormLabel>
-                      <WorkspaceIconPicker value={field.value} onChange={field.onChange} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="color"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Color</FormLabel>
-                      <WorkspaceColorPicker value={field.value} onChange={field.onChange} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <div className="grid gap-2">
-                  <p className="text-[12px] font-medium">Folder</p>
-                  <div className="flex h-9 items-center gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3">
-                    <Folder className="size-4 shrink-0" style={{ color: colorHex }} />
-                    <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
-                      {workspace.projectPath}
-                    </p>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    The project folder can’t be changed after creation.
-                  </p>
-                </div>
-              </div>
+              <WorkspaceFields
+                mode="edit"
+                colorHex={colorHex}
+                projectPath={workspace.projectPath}
+                autoFocus
+              />
 
               <WorkspacePreview
                 icon={icon}

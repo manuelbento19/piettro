@@ -1,20 +1,18 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NodeProps, NodeResizer, useReactFlow } from "@xyflow/react";
+import { NodeProps, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { CircleStop, Settings2, X } from "lucide-react";
 import { cn } from "cn";
 
-import { AgentIcon } from "@/components/agents/agent-icon";
 import { useWorkspacePath } from "@/components/canvas/workspace-path";
-import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
-import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
-import { DEFAULT_WORKSPACE_COLOR, DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
+import { nodeAccentHex, nodeIconColor } from "@/lib/canvas";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import * as terminalService from "@/services/terminal";
@@ -25,8 +23,9 @@ import type { ResolvedTheme } from "@/lib/terminal-theme";
 import type { RoleSpec } from "@/types/agent";
 import type { SessionKind, TerminalEvent } from "@/types/terminal";
 
+import { NodeFrame } from "./node-frame";
+import { NodeGlyph } from "./node-glyph";
 import { NodeTitle } from "./node-title";
-import { WorkspaceGlyph } from "./workspace-glyph";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 
@@ -299,51 +298,32 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   ]);
 
   const summary = sessionSummary(data, state.providers, state.presets);
-  const accentHex = WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
-  const iconColor = `color-mix(in oklab, ${accentHex} 75%, var(--foreground))`;
+  const accentHex = nodeAccentHex(data);
+  const iconColor = nodeIconColor(accentHex);
   const statusMeta = STATUS_META[status];
   const terminalForeground = palette.theme.foreground ?? "#ffffff";
   const terminalRed = palette.theme.red ?? "#f87171";
 
-  const renderIcon = (className: string, style?: CSSProperties) => {
-    if (data.provider) {
-      return <AgentIcon provider={data.provider} className={className} style={style} />;
-    }
-    if (kind === "agent") {
-      return <span className={cn(className, "rounded-sm bg-muted-foreground/40")} />;
-    }
-    return (
-      <WorkspaceGlyph
-        icon={data.icon ?? DEFAULT_WORKSPACE_ICON}
-        className={className}
-        style={style}
-      />
-    );
-  };
+  const renderIcon = (className: string, style?: CSSProperties) => (
+    <NodeGlyph
+      provider={data.provider}
+      kind={kind}
+      icon={data.icon}
+      className={className}
+      style={style}
+      agentFallback="dot"
+    />
+  );
 
   return (
-    <>
-      <NodeResizer
-        isVisible={selected}
-        minWidth={320}
-        minHeight={220}
-        color="var(--primary)"
-        handleClassName="nodrag nopan resize-handle"
-        lineClassName="nodrag nopan resize-line"
-        onResizeEnd={scheduleFit}
-      />
-      <div
-        className={cn(
-          "relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
-          selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
-        )}
-        style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 6%, var(--card))` }}
-      >
-        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: accentHex }} />
-        <div
-          className="node-drag-handle flex h-9 cursor-grab items-center gap-2 border-b border-border/70 px-2.5"
-          style={{ backgroundColor: `color-mix(in oklab, ${accentHex} 18%, var(--card))` }}
-        >
+    <NodeFrame
+      selected={selected}
+      accentHex={accentHex}
+      minWidth={320}
+      minHeight={220}
+      onResizeEnd={scheduleFit}
+      header={
+        <>
           {renderIcon("size-3.5 shrink-0", { color: iconColor })}
           <NodeTitle
             value={data.title}
@@ -391,82 +371,80 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           >
             <X />
           </Button>
-        </div>
-        <div className="relative flex-1" style={{ backgroundColor: palette.background }}>
-          <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
-          {!active && (
-            <div
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-5 text-center"
+        </>
+      }
+    >
+      <div className="relative flex-1" style={{ backgroundColor: palette.background }}>
+        <div ref={containerRef} className="nodrag nowheel h-full w-full overflow-hidden p-1" />
+        {!active && (
+          <div
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-5 text-center"
+            style={{
+              backgroundColor: `color-mix(in srgb, ${palette.background} 88%, transparent)`,
+            }}
+          >
+            <span
+              className="flex size-10 items-center justify-center rounded-xl border"
               style={{
-                backgroundColor: `color-mix(in srgb, ${palette.background} 88%, transparent)`,
+                borderColor: `color-mix(in srgb, ${terminalForeground} 14%, transparent)`,
+                backgroundColor: `color-mix(in srgb, ${terminalForeground} 7%, transparent)`,
               }}
             >
-              <span
-                className="flex size-10 items-center justify-center rounded-xl border"
-                style={{
-                  borderColor: `color-mix(in srgb, ${terminalForeground} 14%, transparent)`,
-                  backgroundColor: `color-mix(in srgb, ${terminalForeground} 7%, transparent)`,
-                }}
-              >
-                {renderIcon("size-4", {
-                  color: `color-mix(in oklab, ${accentHex} 72%, ${terminalForeground})`,
-                })}
-              </span>
-              <div className="flex max-w-full flex-col gap-1">
+              {renderIcon("size-4", {
+                color: `color-mix(in oklab, ${accentHex} 72%, ${terminalForeground})`,
+              })}
+            </span>
+            <div className="flex max-w-full flex-col gap-1">
+              <p className="line-clamp-2 text-sm font-medium" style={{ color: terminalForeground }}>
+                {summary}
+              </p>
+              {failure ? (
                 <p
-                  className="line-clamp-2 text-sm font-medium"
-                  style={{ color: terminalForeground }}
+                  className="line-clamp-2 max-w-full text-xs"
+                  style={{ color: terminalRed }}
+                  title={failure}
                 >
-                  {summary}
+                  {failure}
                 </p>
-                {failure ? (
-                  <p
-                    className="line-clamp-2 max-w-full text-xs"
-                    style={{ color: terminalRed }}
-                    title={failure}
-                  >
-                    {failure}
-                  </p>
-                ) : status === "failed" ? (
-                  <p className="text-xs" style={{ color: terminalRed }}>
-                    Failed to start
-                  </p>
-                ) : (
-                  <p
-                    className="text-xs"
-                    style={{
-                      color: `color-mix(in srgb, ${terminalForeground} 60%, transparent)`,
-                    }}
-                  >
-                    {status === "idle" ? "Not started yet" : "Session stopped"}
-                  </p>
-                )}
-              </div>
-              <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
-                {isAgent
-                  ? status === "exited" || status === "stopped" || status === "failed"
-                    ? "Restart agent"
-                    : "Start agent"
-                  : "Restart terminal"}
-              </Button>
+              ) : status === "failed" ? (
+                <p className="text-xs" style={{ color: terminalRed }}>
+                  Failed to start
+                </p>
+              ) : (
+                <p
+                  className="text-xs"
+                  style={{
+                    color: `color-mix(in srgb, ${terminalForeground} 60%, transparent)`,
+                  }}
+                >
+                  {status === "idle" ? "Not started yet" : "Session stopped"}
+                </p>
+              )}
             </div>
-          )}
-        </div>
-        {configOpen && (
-          <EditTerminalDialog
-            nodeId={id}
-            kind={kind}
-            data={data}
-            onClose={() => setConfigOpen(false)}
-          />
+            <Button size="sm" variant="secondary" className="nodrag" onClick={launch}>
+              {isAgent
+                ? status === "exited" || status === "stopped" || status === "failed"
+                  ? "Restart agent"
+                  : "Start agent"
+                : "Restart terminal"}
+            </Button>
+          </div>
         )}
-        <DeleteNodeDialog
-          node={{ type: kind, data }}
-          open={deleteOpen}
-          onOpenChange={setDeleteOpen}
-          onConfirm={() => void deleteElements({ nodes: [{ id }] })}
-        />
       </div>
-    </>
+      {configOpen && (
+        <EditTerminalDialog
+          nodeId={id}
+          kind={kind}
+          data={data}
+          onClose={() => setConfigOpen(false)}
+        />
+      )}
+      <DeleteNodeDialog
+        node={{ type: kind, data }}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onConfirm={() => void deleteElements({ nodes: [{ id }] })}
+      />
+    </NodeFrame>
   );
 }

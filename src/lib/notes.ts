@@ -23,12 +23,14 @@ export function notePreview(note: CanvasNote, max = 160): string {
   return noteContent(note.data).replace(/\n+/g, " ").trim().slice(0, max);
 }
 
+export function resolveNoteColor(color: string | undefined): (typeof NOTE_COLORS)[number] {
+  return NOTE_COLORS.find((candidate) => candidate === color) ?? "slate";
+}
+
 export function noteColorClass(color: string | undefined): string {
-  const key = NOTE_COLORS.find((candidate) => candidate === color) ?? "slate";
-  return NOTE_COLOR_CLASSES[key];
+  return NOTE_COLOR_CLASSES[resolveNoteColor(color)];
 }
 
 export function noteColorHex(color: string | undefined): string {
-  const key = NOTE_COLORS.find((candidate) => candidate === color) ?? "slate";
-  return NOTE_COLOR_HEX[key];
+  return NOTE_COLOR_HEX[resolveNoteColor(color)];
 }

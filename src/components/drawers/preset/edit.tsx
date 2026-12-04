@@ -1,23 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 
 import { removeAgentPreset, updateAgentPreset } from "@/actions/agents";
-import { AgentIcon } from "@/components/agents/agent-icon";
-import { PresetFields } from "@/components/drawers/preset/fields";
-import { PresetPreview } from "@/components/drawers/preset/preview";
-import {
-  DRAWER_DIALOG_CONTENT,
-  DrawerDialogFooter,
-  DrawerDialogHeader,
-} from "@/components/drawers/shell";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { PROVIDER_ICON_COLORS } from "@/constants/agents";
+import { PresetFormDialog } from "@/components/drawers/preset/form-dialog";
 import { runAction } from "@/lib/run-action";
-import { type AgentPresetValues, agentPresetSchema } from "@/schemas/agent";
+import { agentPresetInput, agentPresetSchema, type AgentPresetValues } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
 import type { AgentPreset } from "@/types/agent";
 
@@ -40,14 +29,12 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
   const [deleting, setDeleting] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
-  const { state, setState } = useAgentsStore();
+  const { setState } = useAgentsStore();
 
   const form = useForm<AgentPresetValues>({
     resolver: zodResolver(agentPresetSchema),
     defaultValues: toValues(preset),
   });
-  const { isSubmitting } = form.formState;
-  const provider = useWatch({ control: form.control, name: "provider" });
 
   useEffect(() => {
     if (open) form.reset(toValues(preset));
@@ -55,15 +42,7 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
 
   const onSubmit = async (values: AgentPresetValues) => {
     const updated = await runAction(
-      () =>
-        updateAgentPreset(setState, preset.id, {
-          name: values.name.trim(),
-          provider: values.provider,
-          config: {
-            ...(values.model?.trim() ? { model: values.model.trim() } : {}),
-            ...(values.agent?.trim() ? { agent: values.agent.trim() } : {}),
-          },
-        }),
+      () => updateAgentPreset(setState, preset.id, agentPresetInput(values)),
       "Preset updated",
     );
     if (updated) setOpen(false);
@@ -81,54 +60,20 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
-      <DialogContent showCloseButton={false} className={DRAWER_DIALOG_CONTENT}>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-            <DrawerDialogHeader
-              eyebrow="Presets"
-              title="Edit preset"
-              description="Update the name, provider, and launch configuration."
-              icon={<AgentIcon provider={provider} className="size-5" />}
-              iconColor={provider ? PROVIDER_ICON_COLORS[provider] : undefined}
-            />
-
-            <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-6 py-5 sm:grid-cols-[minmax(0,1fr)_220px]">
-              <PresetFields form={form} providers={state.providers} />
-              <PresetPreview form={form} providers={state.providers} />
-            </div>
-
-            <DrawerDialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-8 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => void onDelete()}
-                disabled={deleting || isSubmitting}
-              >
-                <Trash2 />
-                {deleting ? "Deleting…" : "Delete"}
-              </Button>
-              <span className="h-5 w-px bg-border/70" />
-              <div className="flex-1" />
-              <DialogClose asChild>
-                <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button
-                type="submit"
-                disabled={isSubmitting || deleting || state.providers.length === 0}
-                className="h-8 px-4"
-              >
-                <Check />
-                {isSubmitting ? "Saving…" : "Save changes"}
-              </Button>
-            </DrawerDialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <PresetFormDialog
+      open={open}
+      onOpenChange={setOpen}
+      form={form}
+      title="Edit preset"
+      description="Update the name, provider, and launch configuration."
+      submitLabel="Save changes"
+      submittingLabel="Saving…"
+      submitIcon={<Check />}
+      onSubmit={onSubmit}
+      onDelete={() => void onDelete()}
+      deleting={deleting}
+    >
+      {children}
+    </PresetFormDialog>
   );
 }

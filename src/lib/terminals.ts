@@ -1,5 +1,5 @@
-import { DEFAULT_WORKSPACE_COLOR, WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { sessionSummary } from "@/lib/agents";
+import { nodeAccentHex } from "@/lib/canvas";
 import type { AgentPreset, ProviderInfo } from "@/types/agent";
 import type { CanvasSnapshot } from "@/types/canvas";
 
@@ -50,5 +50,5 @@ export function terminalCommand(terminal: CanvasTerminal, providers: ProviderInf
 }
 
 export function terminalAccentHex(terminal: CanvasTerminal): string {
-  return WORKSPACE_COLOR_HEX[terminal.data.accent ?? DEFAULT_WORKSPACE_COLOR];
+  return nodeAccentHex(terminal.data);
 }

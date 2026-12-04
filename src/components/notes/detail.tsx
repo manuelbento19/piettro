@@ -19,6 +19,8 @@ import { NOTE_COLORS, NOTE_COLOR_CLASSES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
+import { nodeIconColor } from "@/lib/canvas";
+import { formatWordCount, wordCount } from "@/lib/format";
 import {
   type CanvasNote,
   getNote,
@@ -78,7 +80,7 @@ function NoteDetailContent({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const color = (note.data.color as string) ?? "slate";
   const hex = noteColorHex(note.data.color);
-  const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const words = wordCount(content);
 
   const updateNote = useCallback(
     (patch: Partial<CanvasNodeData>) => {
@@ -205,13 +207,10 @@ function NoteDetailContent({
             className="flex items-center gap-2 border-b border-border/70 px-4 py-2"
             style={{ backgroundColor: `color-mix(in oklab, ${hex} 18%, var(--card))` }}
           >
-            <FileText
-              className="size-3.5"
-              style={{ color: `color-mix(in oklab, ${hex} 75%, var(--foreground))` }}
-            />
+            <FileText className="size-3.5" style={{ color: nodeIconColor(hex) }} />
             <span className="text-xs font-medium text-muted-foreground">Markdown</span>
             <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              {words} {words === 1 ? "word" : "words"}
+              {formatWordCount(words)}
             </span>
           </div>
           <div className="h-[62vh] min-h-[22rem]">
