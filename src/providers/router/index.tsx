@@ -1,10 +1,20 @@
+import { lazy } from "react";
 import { createHashRouter, Navigate, RouterProvider } from "react-router-dom";
 
-import { CanvasPage } from "@/components/canvas/page";
 import { AppShell } from "@/components/layouts/shell";
-import { NoteDetailPage } from "@/components/notes/detail";
-import { NotesPage } from "@/components/notes/page";
-import { TerminalsPage } from "@/components/terminals/page";
+
+const CanvasPage = lazy(() =>
+  import("@/components/canvas/page").then((module) => ({ default: module.CanvasPage })),
+);
+const TerminalsPage = lazy(() =>
+  import("@/components/terminals/page").then((module) => ({ default: module.TerminalsPage })),
+);
+const NotesPage = lazy(() =>
+  import("@/components/notes/page").then((module) => ({ default: module.NotesPage })),
+);
+const NoteDetailPage = lazy(() =>
+  import("@/components/notes/detail").then((module) => ({ default: module.NoteDetailPage })),
+);
 
 const router = createHashRouter([
   {

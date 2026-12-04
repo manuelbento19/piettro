@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn } from "cn";
 
-import { MarkdownEditor } from "@/components/markdown-editor";
+import { LazyMarkdownEditor } from "@/components/lazy-markdown-editor";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -215,7 +215,7 @@ function NoteDetailContent({
             </span>
           </div>
           <div className="h-[62vh] min-h-[22rem]">
-            <MarkdownEditor
+            <LazyMarkdownEditor
               value={content}
               onChange={(value) => {
                 setContent(value);

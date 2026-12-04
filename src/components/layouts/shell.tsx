@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { CircleAlert, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import { cn } from "cn";
@@ -28,7 +29,9 @@ export function AppShell() {
           ) : error ? (
             <ErrorState message={error} onRetry={retry} />
           ) : activeWorkspace ? (
-            <Outlet context={{ workspace: activeWorkspace } satisfies WorkspaceOutletContext} />
+            <Suspense fallback={<RouteLoading />}>
+              <Outlet context={{ workspace: activeWorkspace } satisfies WorkspaceOutletContext} />
+            </Suspense>
           ) : (
             <EmptyState />
           )}
@@ -62,6 +65,14 @@ function LoadingState() {
     <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center">
       <LoaderCircle className="size-6 animate-spin text-muted-foreground" />
       <p className="text-sm text-muted-foreground">Loading workspaces...</p>
+    </div>
+  );
+}
+
+function RouteLoading() {
+  return (
+    <div className="flex h-full w-full items-center justify-center">
+      <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
     </div>
   );
 }

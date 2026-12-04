@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Crosshair,
+  LoaderCircle,
   type LucideIcon,
   MousePointer2,
   Plus,
@@ -24,7 +25,7 @@ import {
 } from "@xyflow/react";
 import { cn } from "cn";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
@@ -54,13 +55,29 @@ import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@
 import type { Workspace } from "@/types/workspace";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
-import { TerminalNode as RealTerminalNode } from "./partials/terminal";
 import { WorkspacePathContext } from "./workspace-path";
+
+const RealTerminalNode = lazy(() =>
+  import("./partials/terminal").then((module) => ({ default: module.TerminalNode })),
+);
+
+function TerminalNodeFallback({ kind }: { kind: "terminal" | "agent" }) {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border border-border/80 bg-card text-muted-foreground shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]">
+      <LoaderCircle className="size-5 animate-spin" />
+      <span className="text-xs font-medium capitalize">Loading {kind}...</span>
+    </div>
+  );
+}
 
 function TerminalNode(props: NodeProps<FlowNode>) {
   const data = props.data;
   if (data?.provider !== undefined || data?.title) {
-    return <RealTerminalNode {...props} kind="terminal" />;
+    return (
+      <Suspense fallback={<TerminalNodeFallback kind="terminal" />}>
+        <RealTerminalNode {...props} kind="terminal" />
+      </Suspense>
+    );
   }
   return <PlaceholderNode {...props} kind="terminal" />;
 }
@@ -68,7 +85,11 @@ function TerminalNode(props: NodeProps<FlowNode>) {
 function AgentNode(props: NodeProps<FlowNode>) {
   const data = props.data;
   if (data?.provider) {
-    return <RealTerminalNode {...props} kind="agent" />;
+    return (
+      <Suspense fallback={<TerminalNodeFallback kind="agent" />}>
+        <RealTerminalNode {...props} kind="agent" />
+      </Suspense>
+    );
   }
   return <PlaceholderNode {...props} kind="agent" />;
 }

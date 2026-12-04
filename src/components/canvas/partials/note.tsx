@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { ArrowUpRight, Check, StickyNote } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { MarkdownEditor } from "@/components/markdown-editor";
+import { LazyMarkdownEditor } from "@/components/lazy-markdown-editor";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +90,7 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <MarkdownEditor
+        <LazyMarkdownEditor
           value={content}
           autoFocus={content.length === 0}
           placeholder="Write something…"
