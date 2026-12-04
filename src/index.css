@@ -104,6 +104,11 @@
 
   --canvas: #fafaf9;
   --canvas-grid: #deded9;
+
+  --toast-success: #0f9f6e;
+  --toast-warning: #d97706;
+  --toast-info: #0284c7;
+  --toast-highlight: rgb(255 255 255 / 0.55);
 }
 
 /* Dark theme */
@@ -154,6 +159,11 @@
 
   --canvas: #141413;
   --canvas-grid: #30302c;
+
+  --toast-success: #34d399;
+  --toast-warning: #fbbf24;
+  --toast-info: #38bdf8;
+  --toast-highlight: rgb(255 255 255 / 0.06);
 }
 
 /* Base */
@@ -186,6 +196,183 @@
   #root {
     height: 100%;
   }
+}
+
+/* Toasts */
+.cn-toast {
+  --toast-accent: var(--primary);
+  display: flex;
+  width: var(--width);
+  align-items: flex-start;
+  gap: 0.75rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
+  border-radius: calc(var(--radius) + 4px);
+  background:
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in oklab, var(--toast-accent) 10%, transparent),
+      transparent 48%
+    ),
+    color-mix(in oklab, var(--popover) 88%, transparent);
+  padding: 0.75rem 0.875rem 0.75rem 0.75rem;
+  color: var(--popover-foreground);
+  box-shadow:
+    0 24px 48px -30px rgb(0 0 0 / 0.55),
+    0 1px 0 0 var(--toast-highlight) inset;
+  backdrop-filter: blur(18px);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+}
+
+.cn-toast[data-type="success"] {
+  --toast-accent: var(--toast-success);
+}
+
+.cn-toast[data-type="error"] {
+  --toast-accent: var(--destructive);
+}
+
+.cn-toast[data-type="warning"] {
+  --toast-accent: var(--toast-warning);
+}
+
+.cn-toast[data-type="info"] {
+  --toast-accent: var(--toast-info);
+}
+
+.cn-toast:hover {
+  border-color: color-mix(in oklab, var(--toast-accent) 22%, var(--border));
+}
+
+.cn-toast:focus-visible {
+  box-shadow:
+    0 24px 48px -30px rgb(0 0 0 / 0.55),
+    0 0 0 2px var(--ring);
+}
+
+.cn-toast[data-expanded="false"][data-front="false"] > * {
+  opacity: 0;
+}
+
+.cn-toast [data-icon] {
+  position: relative;
+  display: flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in oklab, var(--toast-accent) 24%, transparent);
+  border-radius: calc(var(--radius) + 1px);
+  background: color-mix(in oklab, var(--toast-accent) 11%, transparent);
+  color: var(--toast-accent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--toast-accent) 6%, transparent) inset;
+}
+
+.cn-toast [data-icon]:empty {
+  display: none;
+}
+
+.cn-toast [data-icon] svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+.cn-toast .sonner-loading-bar {
+  background: var(--toast-accent);
+}
+
+.cn-toast [data-content] {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding-top: 0.0625rem;
+}
+
+.cn-toast [data-title] {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+[data-sonner-toaster] .cn-toast[data-sonner-toast] [data-description] {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.cn-toast [data-button] {
+  display: inline-flex;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) * 0.8);
+  padding: 0 0.625rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.cn-toast [data-button][data-action] {
+  border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.cn-toast [data-button][data-action]:hover {
+  background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+}
+
+.cn-toast [data-button][data-cancel] {
+  border-color: var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.cn-toast [data-button][data-cancel]:hover {
+  background: var(--accent);
+}
+
+.cn-toast [data-close-button] {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--muted-foreground);
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.cn-toast:hover [data-close-button],
+.cn-toast:focus-within [data-close-button] {
+  opacity: 1;
+}
+
+.cn-toast [data-close-button]:hover {
+  background: var(--accent);
+  color: var(--foreground);
 }
 
 /* React Flow resize controls */
