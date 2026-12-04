@@ -1,10 +1,11 @@
 import { AGENT_ICON_COMPONENTS } from "@/constants/agents";
+import type { ProviderIconComponent } from "@/components/agents/provider-icons";
 import type { AgentPreset, ProviderInfo, RoleSpec } from "@/types/agent";
-import { Bot, Terminal, type LucideIcon } from "lucide-react";
+import { Bot, Terminal } from "lucide-react";
 
 const CONFIG_AWARE_PROVIDERS = new Set(["opencode"]);
 
-export function getAgentIcon(providerId: string | null | undefined): LucideIcon {
+export function getAgentIcon(providerId: string | null | undefined): ProviderIconComponent {
   if (!providerId) return Terminal;
   return AGENT_ICON_COMPONENTS[providerId] ?? Bot;
 }

@@ -1,10 +1,22 @@
-import { Bot, Code, Orbit, SquareTerminal, type LucideIcon } from "lucide-react";
+import {
+  AntigravityIcon,
+  ClaudeIcon,
+  CodexIcon,
+  OpenCodeIcon,
+  type ProviderIconComponent,
+} from "@/components/agents/provider-icons";
 
-export const AGENT_ICON_COMPONENTS: Record<string, LucideIcon> = {
-  opencode: SquareTerminal,
-  claude: Bot,
-  antigravity: Orbit,
-  codex: Code,
+export const AGENT_ICON_COMPONENTS: Record<string, ProviderIconComponent> = {
+  opencode: OpenCodeIcon,
+  claude: ClaudeIcon,
+  antigravity: AntigravityIcon,
+  codex: CodexIcon,
+};
+
+export const PROVIDER_ICON_COLORS: Record<string, string> = {
+  claude: "#D97757",
+  antigravity: "#4285F4",
+  codex: "#7A9DFF",
 };
 
 export const DEFAULT_PROVIDER_ID = "opencode";

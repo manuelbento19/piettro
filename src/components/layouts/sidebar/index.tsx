@@ -13,6 +13,8 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "cn";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
+import { AgentIcon } from "@/components/agents/agent-icon";
+import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -230,10 +232,15 @@ export function AppSidebar() {
                     }
                     className={ROW}
                   >
-                    <span className="flex size-4 shrink-0 items-center justify-center">
+                    <span className="relative flex size-4 shrink-0 items-center justify-center">
+                      <AgentIcon
+                        provider={provider.id}
+                        className="size-3.5"
+                        style={{ color: PROVIDER_ICON_COLORS[provider.id] }}
+                      />
                       <span
                         className={cn(
-                          "size-[7px] rounded-full",
+                          "absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
                           provider.installed ? "bg-emerald-400" : "bg-muted-foreground/40",
                         )}
                       />
