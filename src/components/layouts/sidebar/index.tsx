@@ -242,7 +242,7 @@ export function AppSidebar() {
         </SidebarMenu>
         <Separator />
         <span className="px-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
-          Piettro · v0.1.0
+          Piettro · v{__APP_VERSION__}
         </span>
       </SidebarFooter>
       <SidebarRail />
