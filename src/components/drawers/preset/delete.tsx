@@ -5,10 +5,10 @@ import { cn } from "cn";
 import { removeAgentPreset } from "@/actions/agents";
 import { AgentIcon } from "@/components/agents/agent-icon";
 import {
-  PRESET_DIALOG_CONTENT,
-  PresetDialogFooter,
-  PresetDialogHeader,
-} from "@/components/drawers/preset/shell";
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
@@ -50,9 +50,9 @@ export function DeletePresetDialog({ preset, open: openProp, onOpenChange, child
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent
         showCloseButton={false}
-        className={cn(PRESET_DIALOG_CONTENT, "sm:max-w-[460px]")}
+        className={cn(DRAWER_DIALOG_CONTENT, "sm:max-w-[460px]")}
       >
-        <PresetDialogHeader
+        <DrawerDialogHeader
           eyebrow="Presets"
           title="Delete preset?"
           description="Remove this preset from the library."
@@ -79,7 +79,7 @@ export function DeletePresetDialog({ preset, open: openProp, onOpenChange, child
           </p>
         </div>
 
-        <PresetDialogFooter>
+        <DrawerDialogFooter>
           <div className="flex-1" />
           <DialogClose asChild>
             <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
@@ -95,7 +95,7 @@ export function DeletePresetDialog({ preset, open: openProp, onOpenChange, child
             <Trash2 />
             {deleting ? "Deleting…" : "Delete preset"}
           </Button>
-        </PresetDialogFooter>
+        </DrawerDialogFooter>
       </DialogContent>
     </Dialog>
   );

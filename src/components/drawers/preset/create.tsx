@@ -8,10 +8,10 @@ import { AgentIcon } from "@/components/agents/agent-icon";
 import { PresetFields } from "@/components/drawers/preset/fields";
 import { PresetPreview } from "@/components/drawers/preset/preview";
 import {
-  PRESET_DIALOG_CONTENT,
-  PresetDialogFooter,
-  PresetDialogHeader,
-} from "@/components/drawers/preset/shell";
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
@@ -59,10 +59,10 @@ export function CreatePresetDialog({ children }: Props) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent showCloseButton={false} className={PRESET_DIALOG_CONTENT}>
+      <DialogContent showCloseButton={false} className={DRAWER_DIALOG_CONTENT}>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-            <PresetDialogHeader
+            <DrawerDialogHeader
               eyebrow="Presets"
               title="New preset"
               description="Reusable launch settings, available to every agent terminal."
@@ -75,7 +75,7 @@ export function CreatePresetDialog({ children }: Props) {
               <PresetPreview form={form} providers={state.providers} />
             </div>
 
-            <PresetDialogFooter>
+            <DrawerDialogFooter>
               <div className="flex-1" />
               <DialogClose asChild>
                 <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
@@ -90,7 +90,7 @@ export function CreatePresetDialog({ children }: Props) {
                 <Plus />
                 {isSubmitting ? "Creating…" : "Create preset"}
               </Button>
-            </PresetDialogFooter>
+            </DrawerDialogFooter>
           </form>
         </Form>
       </DialogContent>

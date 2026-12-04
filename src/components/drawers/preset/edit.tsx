@@ -8,10 +8,10 @@ import { AgentIcon } from "@/components/agents/agent-icon";
 import { PresetFields } from "@/components/drawers/preset/fields";
 import { PresetPreview } from "@/components/drawers/preset/preview";
 import {
-  PRESET_DIALOG_CONTENT,
-  PresetDialogFooter,
-  PresetDialogHeader,
-} from "@/components/drawers/preset/shell";
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
@@ -83,10 +83,10 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
-      <DialogContent showCloseButton={false} className={PRESET_DIALOG_CONTENT}>
+      <DialogContent showCloseButton={false} className={DRAWER_DIALOG_CONTENT}>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-            <PresetDialogHeader
+            <DrawerDialogHeader
               eyebrow="Presets"
               title="Edit preset"
               description="Update the name, provider, and launch configuration."
@@ -99,7 +99,7 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
               <PresetPreview form={form} providers={state.providers} />
             </div>
 
-            <PresetDialogFooter>
+            <DrawerDialogFooter>
               <Button
                 type="button"
                 variant="ghost"
@@ -125,7 +125,7 @@ export function EditPresetDialog({ preset, open: openProp, onOpenChange, childre
                 <Check />
                 {isSubmitting ? "Saving…" : "Save changes"}
               </Button>
-            </PresetDialogFooter>
+            </DrawerDialogFooter>
           </form>
         </Form>
       </DialogContent>

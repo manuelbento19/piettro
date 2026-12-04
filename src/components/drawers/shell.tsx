@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-export const PRESET_DIALOG_CONTENT =
+export const DRAWER_DIALOG_CONTENT =
   "flex max-h-[calc(100vh-2rem)] w-full flex-col gap-0 overflow-hidden rounded-2xl border border-border/80 bg-popover p-0 text-popover-foreground shadow-[0_40px_100px_-40px_rgba(0,0,0,0.75)] ring-0 sm:max-w-[700px]";
 
 type HeaderProps = {
@@ -17,7 +17,7 @@ type HeaderProps = {
   destructive?: boolean;
 };
 
-export function PresetDialogHeader({
+export function DrawerDialogHeader({
   eyebrow,
   title,
   description,
@@ -62,7 +62,7 @@ export function PresetDialogHeader({
   );
 }
 
-export function PresetDialogFooter({
+export function DrawerDialogFooter({
   children,
   className,
 }: {

@@ -4,10 +4,10 @@ import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
 import {
-  PRESET_DIALOG_CONTENT,
-  PresetDialogFooter,
-  PresetDialogHeader,
-} from "@/components/drawers/preset/shell";
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
@@ -56,9 +56,9 @@ export function PresetDetailsDialog({
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent
         showCloseButton={false}
-        className={cn(PRESET_DIALOG_CONTENT, "sm:max-w-[560px]")}
+        className={cn(DRAWER_DIALOG_CONTENT, "sm:max-w-[560px]")}
       >
-        <PresetDialogHeader
+        <DrawerDialogHeader
           eyebrow="Presets"
           title={preset.name}
           description={`Saved launch configuration for ${providerName}.`}
@@ -136,7 +136,7 @@ export function PresetDetailsDialog({
           </div>
         </div>
 
-        <PresetDialogFooter>
+        <DrawerDialogFooter>
           {onDelete ? (
             <Button
               type="button"
@@ -160,7 +160,7 @@ export function PresetDetailsDialog({
               Edit preset
             </Button>
           ) : null}
-        </PresetDialogFooter>
+        </DrawerDialogFooter>
       </DialogContent>
     </Dialog>
   );

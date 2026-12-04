@@ -4,10 +4,10 @@ import { cn } from "cn";
 
 import { AgentIcon } from "@/components/agents/agent-icon";
 import {
-  PRESET_DIALOG_CONTENT,
-  PresetDialogFooter,
-  PresetDialogHeader,
-} from "@/components/drawers/preset/shell";
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
@@ -35,9 +35,9 @@ export function ProviderDetailsDialog({ provider, open: openProp, onOpenChange, 
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent
         showCloseButton={false}
-        className={cn(PRESET_DIALOG_CONTENT, "sm:max-w-[560px]")}
+        className={cn(DRAWER_DIALOG_CONTENT, "sm:max-w-[560px]")}
       >
-        <PresetDialogHeader
+        <DrawerDialogHeader
           eyebrow="Providers"
           title={provider.displayName}
           description={
@@ -131,14 +131,14 @@ export function ProviderDetailsDialog({ provider, open: openProp, onOpenChange, 
           </div>
         </div>
 
-        <PresetDialogFooter>
+        <DrawerDialogFooter>
           <div className="flex-1" />
           <DialogClose asChild>
             <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
               Close
             </Button>
           </DialogClose>
-        </PresetDialogFooter>
+        </DrawerDialogFooter>
       </DialogContent>
     </Dialog>
   );
