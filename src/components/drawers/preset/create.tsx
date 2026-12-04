@@ -1,22 +1,21 @@
 import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { createAgentPreset } from "@/actions/agents";
+import { AgentIcon } from "@/components/agents/agent-icon";
 import { PresetFields } from "@/components/drawers/preset/fields";
-import { Button } from "@/components/ui/button";
+import { PresetPreview } from "@/components/drawers/preset/preview";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  PRESET_DIALOG_CONTENT,
+  PresetDialogFooter,
+  PresetDialogHeader,
+} from "@/components/drawers/preset/shell";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
+import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { runAction } from "@/lib/run-action";
 import { agentPresetDefaults, agentPresetSchema, type AgentPresetValues } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
@@ -33,6 +32,8 @@ export function CreatePresetDialog({ children }: Props) {
     resolver: zodResolver(agentPresetSchema),
     defaultValues: agentPresetDefaults,
   });
+  const { isSubmitting } = form.formState;
+  const provider = useWatch({ control: form.control, name: "provider" });
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) form.reset(agentPresetDefaults);
@@ -58,28 +59,38 @@ export function CreatePresetDialog({ children }: Props) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Create preset</DialogTitle>
-          <DialogDescription>
-            Reusable launch settings, available to every agent terminal.
-          </DialogDescription>
-        </DialogHeader>
-
+      <DialogContent showCloseButton={false} className={PRESET_DIALOG_CONTENT}>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-            <PresetFields form={form} providers={state.providers} />
-            <DialogFooter>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+            <PresetDialogHeader
+              eyebrow="Presets"
+              title="New preset"
+              description="Reusable launch settings, available to every agent terminal."
+              icon={<AgentIcon provider={provider} className="size-5" />}
+              iconColor={provider ? PROVIDER_ICON_COLORS[provider] : undefined}
+            />
+
+            <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-6 py-5 sm:grid-cols-[minmax(0,1fr)_220px]">
+              <PresetFields form={form} providers={state.providers} autoFocus />
+              <PresetPreview form={form} providers={state.providers} />
+            </div>
+
+            <PresetDialogFooter>
+              <div className="flex-1" />
               <DialogClose asChild>
-                <Button type="button" variant="ghost">
+                <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit">
+              <Button
+                type="submit"
+                disabled={isSubmitting || state.providers.length === 0}
+                className="h-8 px-4"
+              >
                 <Plus />
-                Create preset
+                {isSubmitting ? "Creating…" : "Create preset"}
               </Button>
-            </DialogFooter>
+            </PresetDialogFooter>
           </form>
         </Form>
       </DialogContent>

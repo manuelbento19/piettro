@@ -13,8 +13,6 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "cn";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
-import { AgentIcon } from "@/components/agents/agent-icon";
-import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -34,6 +32,7 @@ import {
 } from "@/components/ui/sidebar";
 import { CreatePresetDialog } from "@/components/drawers/preset/create";
 import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
+import { ProviderRow } from "@/components/layouts/sidebar/partials/provider-row";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
@@ -223,38 +222,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {providers.map((provider) => (
-                <SidebarMenuItem key={provider.id}>
-                  <SidebarMenuButton
-                    tooltip={
-                      provider.installed
-                        ? `${provider.command}${provider.version ? ` · v${provider.version}` : ""}`
-                        : provider.installHint
-                    }
-                    className={ROW}
-                  >
-                    <span className="relative flex size-4 shrink-0 items-center justify-center">
-                      <AgentIcon
-                        provider={provider.id}
-                        className="size-3.5"
-                        style={{ color: PROVIDER_ICON_COLORS[provider.id] }}
-                      />
-                      <span
-                        className={cn(
-                          "absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
-                          provider.installed ? "bg-emerald-400" : "bg-muted-foreground/40",
-                        )}
-                      />
-                    </span>
-                    <span>{provider.displayName}</span>
-                    <span className="ml-auto font-mono text-[10px] text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-                      {provider.installed
-                        ? provider.version
-                          ? `v${provider.version}`
-                          : "installed"
-                        : "not found"}
-                    </span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <ProviderRow key={provider.id} provider={provider} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

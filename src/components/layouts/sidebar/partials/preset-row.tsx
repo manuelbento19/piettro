@@ -1,6 +1,8 @@
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
 
 import { DeletePresetDialog } from "@/components/drawers/preset/delete";
+import { PresetDetailsDialog } from "@/components/drawers/preset/details";
 import { EditPresetDialog } from "@/components/drawers/preset/edit";
 import {
   ContextMenu,
@@ -23,56 +25,79 @@ type Props = {
 };
 
 export function PresetRow({ preset }: Props) {
-  return (
-    <ContextMenu>
-      <SidebarMenuItem>
-        <ContextMenuTrigger asChild>
-          <SidebarMenuButton
-            tooltip={preset.name}
-            className="text-sidebar-foreground/75 hover:text-sidebar-foreground"
-          >
-            <AgentIcon provider={preset.provider} />
-            <span className="min-w-0 flex-1">{preset.name}</span>
-          </SidebarMenuButton>
-        </ContextMenuTrigger>
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuAction showOnHover title="Actions" aria-label="Preset actions">
-              <Ellipsis />
-            </SidebarMenuAction>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="start" className="w-40">
-            <EditPresetDialog preset={preset}>
-              <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+  return (
+    <>
+      <ContextMenu>
+        <SidebarMenuItem>
+          <ContextMenuTrigger asChild>
+            <SidebarMenuButton
+              tooltip={preset.name}
+              className="text-sidebar-foreground/75 hover:text-sidebar-foreground"
+              onClick={() => setDetailsOpen(true)}
+            >
+              <AgentIcon provider={preset.provider} />
+              <span className="min-w-0 flex-1">{preset.name}</span>
+            </SidebarMenuButton>
+          </ContextMenuTrigger>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarMenuAction showOnHover title="Actions" aria-label="Preset actions">
+                <Ellipsis />
+              </SidebarMenuAction>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="start" className="w-40">
+              <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                <Info />
+                Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                 <Pencil />
                 Edit
               </DropdownMenuItem>
-            </EditPresetDialog>
-            <DeletePresetDialog preset={preset}>
-              <DropdownMenuItem variant="destructive" onSelect={(e) => e.preventDefault()}>
+              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
                 <Trash2 />
                 Delete
               </DropdownMenuItem>
-            </DeletePresetDialog>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        <ContextMenuContent className="w-40">
-          <EditPresetDialog preset={preset}>
-            <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+          <ContextMenuContent className="w-40">
+            <ContextMenuItem onSelect={() => setDetailsOpen(true)}>
+              <Info />
+              Details
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => setEditOpen(true)}>
               <Pencil />
               Edit
             </ContextMenuItem>
-          </EditPresetDialog>
-          <DeletePresetDialog preset={preset}>
-            <ContextMenuItem variant="destructive" onSelect={(e) => e.preventDefault()}>
+            <ContextMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
               <Trash2 />
               Delete
             </ContextMenuItem>
-          </DeletePresetDialog>
-        </ContextMenuContent>
-      </SidebarMenuItem>
-    </ContextMenu>
+          </ContextMenuContent>
+        </SidebarMenuItem>
+      </ContextMenu>
+
+      <PresetDetailsDialog
+        preset={preset}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        onEdit={() => {
+          setDetailsOpen(false);
+          setEditOpen(true);
+        }}
+        onDelete={() => {
+          setDetailsOpen(false);
+          setDeleteOpen(true);
+        }}
+      />
+      <EditPresetDialog preset={preset} open={editOpen} onOpenChange={setEditOpen} />
+      <DeletePresetDialog preset={preset} open={deleteOpen} onOpenChange={setDeleteOpen} />
+    </>
   );
 }
