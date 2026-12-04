@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
+import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -135,11 +136,13 @@ function CanvasBoard({
   const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
+  const [deleteNodeId, setDeleteNodeId] = useState<string | null>(null);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
   const [pending, setPending] = useState<{
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
   } | null>(null);
+  const deleteNode = deleteNodeId ? (nodes.find((node) => node.id === deleteNodeId) ?? null) : null;
 
   const updateNodes = useCallback(
     (update: (nodes: FlowNode[]) => FlowNode[]) => {
@@ -365,6 +368,16 @@ function CanvasBoard({
     true,
   );
 
+  useKeyboardShortcut(
+    [{ key: "Delete" }, { key: "Backspace" }],
+    () => {
+      if (isTyping()) return;
+      const selected = getNodes().filter((node) => node.selected);
+      if (selected.length === 1) setDeleteNodeId(selected[0].id);
+    },
+    true,
+  );
+
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -393,6 +406,7 @@ function CanvasBoard({
               setArmedKind(null);
             }}
             nodeTypes={nodeTypes}
+            deleteKeyCode={null}
             onPaneContextMenu={(event) => {
               event.preventDefault();
               setMenuNodeId(null);
@@ -474,8 +488,8 @@ function CanvasBoard({
             <ContextMenuItem onSelect={() => duplicate(menuNodeId)}>
               <Plus /> Duplicate
             </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => remove(menuNodeId)}>
-              <Plus className="rotate-45" /> Delete
+            <ContextMenuItem variant="destructive" onSelect={() => setDeleteNodeId(menuNodeId)}>
+              <Trash2 /> Delete
             </ContextMenuItem>
           </>
         ) : (
@@ -505,6 +519,20 @@ function CanvasBoard({
           }}
         />
       )}
+
+      {deleteNode ? (
+        <DeleteNodeDialog
+          node={deleteNode}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleteNodeId(null);
+          }}
+          onConfirm={() => {
+            remove(deleteNode.id);
+            setDeleteNodeId(null);
+          }}
+        />
+      ) : null}
     </ContextMenu>
   );
 }

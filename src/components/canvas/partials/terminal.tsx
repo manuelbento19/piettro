@@ -9,6 +9,7 @@ import { cn } from "cn";
 import { AgentIcon } from "@/components/agents/agent-icon";
 import { useWorkspacePath } from "@/components/canvas/workspace-path";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
+import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { Button } from "@/components/ui/button";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
@@ -54,6 +55,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const workspacePath = useWorkspacePath();
   const { workspace } = useWorkspaceOutlet();
   const [configOpen, setConfigOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -385,7 +387,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             className="nodrag"
             title={kind === "agent" ? "Delete agent" : "Delete terminal"}
             aria-label={kind === "agent" ? "Delete agent" : "Delete terminal"}
-            onClick={() => void deleteElements({ nodes: [{ id }] })}
+            onClick={() => setDeleteOpen(true)}
           >
             <X />
           </Button>
@@ -458,6 +460,12 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             onClose={() => setConfigOpen(false)}
           />
         )}
+        <DeleteNodeDialog
+          node={{ type: kind, data }}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          onConfirm={() => void deleteElements({ nodes: [{ id }] })}
+        />
       </div>
     </>
   );
