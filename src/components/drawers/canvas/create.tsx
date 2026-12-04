@@ -32,6 +32,7 @@ export function CreateTerminalDialog({ kind = "terminal", onCreate, onClose }: P
   return (
     <ConfigDialog
       form={form}
+      kind={kind}
       title={kind === "agent" ? "New agent" : "New terminal"}
       description="Create the agent, preset, role, and appearance of this terminal."
       fallbackTitle={kind === "agent" ? "Agent" : "Terminal"}

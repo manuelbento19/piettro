@@ -22,12 +22,11 @@ export function RoleTab({
   setValue: UseFormSetValue<ConfigureNodeValues>;
 }) {
   const provider = useWatch({ control, name: "provider" }) ?? null;
-  const roleText = useWatch({ control, name: "roleText" });
   const isAgent = provider !== null;
 
   const chooseRole = (role: (typeof AGENT_ROLE_PRESETS)[number]) => {
     setValue("roleName", role.name, { shouldDirty: true });
-    setValue("roleText", roleText.trim() ? roleText : role.instructions, { shouldDirty: true });
+    setValue("roleText", role.instructions, { shouldDirty: true });
   };
 
   if (!isAgent) {

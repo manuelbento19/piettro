@@ -1,21 +1,33 @@
 import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Bot } from "lucide-react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
+import { cn } from "cn";
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AgentIcon } from "@/components/agents/agent-icon";
+import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
 import { AppearanceTab } from "@/components/drawers/canvas/partials/appearance";
 import { DetailsTab } from "@/components/drawers/canvas/partials/details";
 import { PresetTab } from "@/components/drawers/canvas/partials/preset";
+import { ConfigPreview } from "@/components/drawers/canvas/partials/preview";
 import { RoleTab } from "@/components/drawers/canvas/partials/role";
+import {
+  DRAWER_DIALOG_CONTENT,
+  DrawerDialogFooter,
+  DrawerDialogHeader,
+} from "@/components/drawers/shell";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Form } from "@/components/ui/form";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PROVIDER_ICON_COLORS } from "@/constants/agents";
+import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
 import { useAgentsStore } from "@/stores/agents";
 import type { CanvasNodeData } from "@/types/canvas";
 
 type Props = {
   form: UseFormReturn<ConfigureNodeValues>;
+  kind?: "terminal" | "agent";
   title: string;
   description: string;
   fallbackTitle: string;
@@ -35,10 +47,11 @@ const TABS: Array<{ id: Tab; label: string }> = [
 ];
 
 const PANEL_CLASS =
-  "mt-0 h-full flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
+  "mt-0 min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5 data-[state=inactive]:hidden data-[state=active]:flex";
 
 export function ConfigDialog({
   form,
+  kind = "terminal",
   title,
   description,
   fallbackTitle,
@@ -52,8 +65,21 @@ export function ConfigDialog({
   const [tab, setTab] = useState<Tab>("details");
 
   const provider = useWatch({ control: form.control, name: "provider" });
+  const nodeIcon = useWatch({ control: form.control, name: "icon" });
+  const accent = useWatch({ control: form.control, name: "accent" });
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
   const defaultTitle = selectedProvider?.displayName ?? fallbackTitle;
+  const accentHex = WORKSPACE_COLOR_HEX[accent];
+  const isAgent = provider !== null;
+
+  const headerIcon = provider ? (
+    <AgentIcon provider={provider} className="size-5" />
+  ) : kind === "agent" ? (
+    <Bot className="size-5" />
+  ) : (
+    <WorkspaceGlyph icon={nodeIcon} className="size-5" />
+  );
+  const headerColor = provider ? PROVIDER_ICON_COLORS[provider] : accentHex;
 
   const chooseProvider = (id: string | null) => {
     form.setValue("provider", id, { shouldDirty: true });
@@ -77,66 +103,81 @@ export function ConfigDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[calc(100vh-2rem)] flex-col gap-0 overflow-hidden rounded-[14px] p-0 sm:max-w-[560px]"
+        className={cn(DRAWER_DIALOG_CONTENT, "sm:max-w-[760px]")}
       >
         <Form {...form}>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="flex h-[58px] shrink-0 items-center justify-between px-5">
-              <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
-              <Button type="button" variant="ghost" size="icon-sm" onClick={onClose}>
-                <X />
-                <span className="sr-only">Close</span>
-              </Button>
-            </div>
-            <DialogDescription className="sr-only">{description}</DialogDescription>
+            <DrawerDialogHeader
+              eyebrow={isAgent ? "Agents" : "Terminals"}
+              title={title}
+              description={description}
+              icon={headerIcon}
+              iconColor={headerColor}
+            />
 
-            <Tabs
-              value={tab}
-              onValueChange={(value) => setTab(value as Tab)}
-              className="h-[398px] shrink-0 flex flex-col gap-0"
-            >
-              <TabsList
-                variant="line"
-                className="h-[46px] w-full shrink-0 justify-start gap-6 rounded-none bg-transparent p-0 px-5 group-data-horizontal/tabs:h-[46px]"
+            <div className="grid h-[440px] min-h-0 overflow-hidden sm:grid-cols-[minmax(0,1fr)_248px]">
+              <Tabs
+                value={tab}
+                onValueChange={(value) => setTab(value as Tab)}
+                className="flex min-h-0 min-w-0 flex-col gap-0"
               >
-                {TABS.map((item) => (
-                  <TabsTrigger
-                    key={item.id}
-                    value={item.id}
-                    className="h-[46px] flex-none rounded-none px-0 text-[13px] font-medium text-muted-foreground after:bg-primary group-data-horizontal/tabs:after:bottom-0"
-                  >
-                    {item.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+                <TabsList
+                  variant="line"
+                  className="h-11 w-full shrink-0 justify-start gap-6 rounded-none border-b border-border/70 bg-transparent px-5 group-data-horizontal/tabs:h-11"
+                >
+                  {TABS.map((item) => (
+                    <TabsTrigger
+                      key={item.id}
+                      value={item.id}
+                      className="h-11 flex-none rounded-none px-0 text-[13px] font-medium text-muted-foreground after:bg-primary group-data-horizontal/tabs:after:bottom-0"
+                    >
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
 
-              <TabsContent forceMount value="details" className={PANEL_CLASS}>
-                <DetailsTab
-                  control={form.control}
-                  providers={providers}
-                  onChooseProvider={chooseProvider}
-                />
-              </TabsContent>
-              <TabsContent forceMount value="preset" className={PANEL_CLASS}>
-                <PresetTab control={form.control} providers={providers} presets={presets} />
-              </TabsContent>
-              <TabsContent forceMount value="role" className={PANEL_CLASS}>
-                <RoleTab control={form.control} setValue={form.setValue} />
-              </TabsContent>
-              <TabsContent forceMount value="appearance" className={PANEL_CLASS}>
-                <AppearanceTab control={form.control} providers={providers} />
-              </TabsContent>
-            </Tabs>
+                <TabsContent forceMount value="details" className={PANEL_CLASS}>
+                  <DetailsTab
+                    control={form.control}
+                    providers={providers}
+                    onChooseProvider={chooseProvider}
+                  />
+                </TabsContent>
+                <TabsContent forceMount value="preset" className={PANEL_CLASS}>
+                  <PresetTab control={form.control} providers={providers} presets={presets} />
+                </TabsContent>
+                <TabsContent forceMount value="role" className={PANEL_CLASS}>
+                  <RoleTab control={form.control} setValue={form.setValue} />
+                </TabsContent>
+                <TabsContent forceMount value="appearance" className={PANEL_CLASS}>
+                  <AppearanceTab control={form.control} providers={providers} />
+                </TabsContent>
+              </Tabs>
 
-            <div className="flex h-16 shrink-0 items-center justify-end gap-2 bg-input/30 px-5">
-              <Button type="button" variant="ghost" className="h-[34px] px-3.5" onClick={onClose}>
+              <ConfigPreview
+                control={form.control}
+                providers={providers}
+                presets={presets}
+                kind={kind}
+                fallbackTitle={fallbackTitle}
+              />
+            </div>
+
+            <DrawerDialogFooter>
+              <div className="flex-1" />
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-8 px-3.5 text-muted-foreground"
+                onClick={onClose}
+              >
                 Cancel
               </Button>
-              <Button type="submit" className="h-[34px] px-4">
+              <Button type="submit" className="h-8 px-4">
                 {actionIcon}
                 {actionLabel}
               </Button>
-            </div>
+            </DrawerDialogFooter>
           </form>
         </Form>
       </DialogContent>

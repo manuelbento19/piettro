@@ -28,6 +28,7 @@ export function EditTerminalDialog({ nodeId, kind = "terminal", data, onClose }:
   return (
     <ConfigDialog
       form={form}
+      kind={kind}
       title={kind === "agent" ? "Configure agent" : "Configure terminal"}
       description="Configure the agent, preset, role, and appearance of this terminal."
       fallbackTitle="Terminal"
