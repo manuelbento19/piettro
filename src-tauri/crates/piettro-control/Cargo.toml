@@ -1,6 +1,6 @@
 [package]
 name = "piettro-control"
-version = "0.1.3"
+version = "0.1.4"
 description = "Control protocol, transport and client for Piettro agents."
 authors = ["Manuel Bento"]
 edition = "2024"
