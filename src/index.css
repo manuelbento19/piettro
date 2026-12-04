@@ -234,6 +234,10 @@
   word-break: break-word;
 }
 
+.markdown-editor--document .cm-content {
+  padding: 1.25rem 1.5rem;
+}
+
 .markdown-editor .cm-line.cm-md-h1 {
   padding-top: 0.35em;
   font-size: 1.35em;

@@ -1,7 +1,8 @@
-import { StickyNote } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, StickyNote, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "cn";
 
+import { Button } from "@/components/ui/button";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { getNotes, noteColorClass, notePreview, noteTitle } from "@/lib/notes";
@@ -11,55 +12,94 @@ export function NotesPage() {
   const { snapshot, loading } = useCanvas(workspace.id);
   const notes = getNotes(snapshot);
 
-  if (loading) return null;
-
-  if (notes.length === 0) {
+  if (loading) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center">
-        <span className="flex size-12 items-center justify-center rounded-xl border bg-muted">
-          <StickyNote className="size-6 text-muted-foreground" />
-        </span>
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">No notes yet</p>
-          <p className="text-xs text-muted-foreground">
-            Add a note from the canvas to see it here.
-          </p>
-        </div>
+      <div className="flex h-full w-full items-center justify-center">
+        <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
   return (
     <div className="h-full w-full overflow-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-2 p-6">
-        <div className="mb-2">
-          <p className="text-sm font-medium">Notes</p>
-          <p className="text-xs text-muted-foreground">
-            {notes.length} {notes.length === 1 ? "note" : "notes"} in {workspace.name}
-          </p>
-        </div>
-        {notes.map((note) => {
-          const preview = notePreview(note);
-
-          return (
-            <Link
-              key={note.id}
-              to={`/notes/${note.id}`}
-              className="flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent"
-            >
-              <span
-                className={cn("mt-1 size-2 shrink-0 rounded-full", noteColorClass(note.data.color))}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{noteTitle(note)}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {preview || "Empty note"}
-                </p>
-              </div>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-8 md:px-10 md:py-10">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="truncate text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              {workspace.name}
+            </span>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
+              <span className="rounded-full border bg-card px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                {notes.length}
+              </span>
+            </div>
+            <p className="max-w-prose text-sm text-muted-foreground">
+              Everything you captured on the canvas, in one place.
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/canvas">
+              <Workflow />
+              Open canvas
             </Link>
-          );
-        })}
+          </Button>
+        </header>
+
+        {notes.length === 0 ? (
+          <EmptyNotes />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {notes.map((note) => {
+              const preview = notePreview(note, 200);
+
+              return (
+                <Link
+                  key={note.id}
+                  to={`/notes/${note.id}`}
+                  className="group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-border/80 bg-card p-4 transition-all outline-none hover:-translate-y-0.5 hover:border-border hover:shadow-[0_18px_40px_-28px_rgba(0,0,0,0.65)] focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <span
+                    className={cn(
+                      "absolute inset-x-0 top-0 h-[3px]",
+                      noteColorClass(note.data.color),
+                    )}
+                  />
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-sm font-medium">{noteTitle(note)}</p>
+                    <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
+                  </div>
+                  <p className="line-clamp-3 min-h-[4.25rem] text-sm leading-relaxed text-muted-foreground">
+                    {preview || "Empty note"}
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function EmptyNotes() {
+  return (
+    <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-16 text-center">
+      <span className="flex size-12 items-center justify-center rounded-xl border bg-muted/60">
+        <StickyNote className="size-6 text-muted-foreground" />
+      </span>
+      <div className="flex max-w-sm flex-col gap-1">
+        <p className="text-sm font-medium">No notes yet</p>
+        <p className="text-xs text-muted-foreground">
+          Drop a note on the canvas and it will show up here.
+        </p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <Link to="/canvas">
+          <Workflow />
+          Open canvas
+        </Link>
+      </Button>
     </div>
   );
 }
