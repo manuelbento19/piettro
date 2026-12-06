@@ -8,17 +8,35 @@ type KeyCombo = {
   alt?: boolean;
 };
 
+type Options = {
+  ignoreEditable?: boolean;
+};
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    target.isContentEditable ||
+    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+  );
+}
+
 export function useKeyboardShortcut(
   combo: KeyCombo | KeyCombo[],
   callback: VoidFunction,
   enabled: boolean = true,
+  options: Options = {},
 ): void {
   const comboRef = useRef(combo);
   const callbackRef = useRef(callback);
+  const optionsRef = useRef(options);
 
   useEffect(() => {
     comboRef.current = combo;
     callbackRef.current = callback;
+    optionsRef.current = options;
   });
 
   useEffect(() => {
@@ -35,6 +53,8 @@ export function useKeyboardShortcut(
     };
 
     const handler = (event: KeyboardEvent) => {
+      if (optionsRef.current.ignoreEditable && isEditableTarget(event.target)) return;
+
       const combos = Array.isArray(comboRef.current) ? comboRef.current : [comboRef.current];
       for (const current of combos) {
         if (matchCombo(event, current)) {

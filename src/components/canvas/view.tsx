@@ -357,30 +357,23 @@ function CanvasBoard({
     updateEdges((current) => current.filter((e) => e.source !== id && e.target !== id));
   };
 
-  const isTyping = () => {
-    const target = document.activeElement as HTMLElement | null;
-    const tag = target?.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable;
-  };
-
   useKeyboardShortcut(
     [
       { meta: true, key: "d" },
       { ctrl: true, key: "d" },
     ],
     () => {
-      if (isTyping()) return;
       const selected = getNodes().filter((node) => node.selected) as FlowNode[];
       if (selected.length === 0) return;
       cloneNodes(selected);
     },
     true,
+    { ignoreEditable: true },
   );
 
   useKeyboardShortcut(
     { key: "Escape" },
     () => {
-      if (isTyping()) return;
       if (armedKind) {
         setArmedKind(null);
         return;
@@ -388,16 +381,17 @@ function CanvasBoard({
       clearSelection();
     },
     true,
+    { ignoreEditable: true },
   );
 
   useKeyboardShortcut(
     [{ key: "Delete" }, { key: "Backspace" }],
     () => {
-      if (isTyping()) return;
       const selected = getNodes().filter((node) => node.selected);
       if (selected.length === 1) setDeleteNodeId(selected[0].id);
     },
     true,
+    { ignoreEditable: true },
   );
 
   return (
