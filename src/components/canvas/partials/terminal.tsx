@@ -3,13 +3,21 @@ import { NodeProps, useReactFlow } from "@xyflow/react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { CircleStop, Settings2, X } from "lucide-react";
+import { CircleStop, Ellipsis, Eraser, Eye, Pencil, Play, RotateCw, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useWorkspacePath } from "@/components/canvas/workspace-path";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
+import { TerminalDetailsDialog } from "@/components/drawers/canvas/terminal-details";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
 import { nodeAccentHex, nodeIconColor } from "@/lib/canvas";
@@ -54,7 +62,9 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
   const workspacePath = useWorkspacePath();
   const { workspace } = useWorkspaceOutlet();
   const [configOpen, setConfigOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -148,6 +158,26 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     if (sessionId) void terminalService.kill(sessionId).catch(() => {});
     setStatus("stopped");
     setActive(false);
+  };
+
+  const waitForSessionRelease = async () => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const sessions = await terminalService.list().catch(() => []);
+      if (!sessions.some((session) => session.nodeId === id)) return;
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+  };
+
+  const reset = () => {
+    terminalRef.current?.reset();
+  };
+
+  const restart = () => {
+    stop();
+    void waitForSessionRelease().then(() => {
+      setSessionKey((key) => key + 1);
+      launch();
+    });
   };
 
   useEffect(() => {
@@ -294,6 +324,7 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
     workspacePath,
     workspace.id,
     id,
+    sessionKey,
     scheduleFit,
   ]);
 
@@ -339,38 +370,57 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
             <span className={cn("size-1.5 rounded-full", statusMeta.dot)} />
             {statusMeta.label}
           </span>
-          {(status === "running" || status === "starting") && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              className="nodrag"
-              title="Stop session"
-              aria-label="Stop session"
-              onClick={stop}
-            >
-              <CircleStop />
-            </Button>
-          )}
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            className="nodrag"
-            title={kind === "agent" ? "Configure agent" : "Configure terminal"}
-            aria-label={kind === "agent" ? "Configure agent" : "Configure terminal"}
-            onClick={() => setConfigOpen(true)}
-          >
-            <Settings2 />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            className="nodrag"
-            title={kind === "agent" ? "Delete agent" : "Delete terminal"}
-            aria-label={kind === "agent" ? "Delete agent" : "Delete terminal"}
-            onClick={() => setDeleteOpen(true)}
-          >
-            <X />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                className="nodrag"
+                title={kind === "agent" ? "Agent actions" : "Terminal actions"}
+                aria-label={kind === "agent" ? "Agent actions" : "Terminal actions"}
+              >
+                <Ellipsis />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+              <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                <Eye />
+                Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfigOpen(true)}>
+                <Pencil />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={launch}
+                disabled={status === "running" || status === "starting"}
+              >
+                <Play />
+                Start
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={stop}
+                disabled={status !== "running" && status !== "starting"}
+              >
+                <CircleStop />
+                Stop
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={reset} disabled={!terminal}>
+                <Eraser />
+                Reset
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={restart}>
+                <RotateCw />
+                Restart
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                <Trash2 />
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>
       }
     >
@@ -439,6 +489,15 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
           onClose={() => setConfigOpen(false)}
         />
       )}
+      <TerminalDetailsDialog
+        terminal={{ type: kind, data }}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        onDelete={() => {
+          setDetailsOpen(false);
+          setDeleteOpen(true);
+        }}
+      />
       <DeleteNodeDialog
         node={{ type: kind, data }}
         open={deleteOpen}

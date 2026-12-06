@@ -7,26 +7,28 @@ export type CanvasTerminal = CanvasSnapshot["nodes"][number] & {
   type: "terminal" | "agent";
 };
 
+export type TerminalLike = Pick<CanvasTerminal, "type" | "data">;
+
 export function getTerminals(snapshot: CanvasSnapshot): CanvasTerminal[] {
   return snapshot.nodes.filter(
     (node): node is CanvasTerminal => node.type === "terminal" || node.type === "agent",
   );
 }
 
-export function terminalTitle(terminal: CanvasTerminal): string {
+export function terminalTitle(terminal: TerminalLike): string {
   return terminal.data.title?.trim() || (terminal.type === "agent" ? "Agent" : "Terminal");
 }
 
-export function terminalIsAgent(terminal: CanvasTerminal): boolean {
+export function terminalIsAgent(terminal: TerminalLike): boolean {
   return terminal.type === "agent" || Boolean(terminal.data.provider);
 }
 
-export function terminalKindLabel(terminal: CanvasTerminal): string {
+export function terminalKindLabel(terminal: TerminalLike): string {
   return terminalIsAgent(terminal) ? "Agent" : "Shell";
 }
 
 export function terminalSummary(
-  terminal: CanvasTerminal,
+  terminal: TerminalLike,
   providers: ProviderInfo[],
   presets: AgentPreset[],
 ): string {
@@ -34,7 +36,7 @@ export function terminalSummary(
 }
 
 export function terminalDescription(
-  terminal: CanvasTerminal,
+  terminal: TerminalLike,
   providers: ProviderInfo[],
   presets: AgentPreset[],
 ): string {
@@ -43,12 +45,12 @@ export function terminalDescription(
   return terminalSummary(terminal, providers, presets);
 }
 
-export function terminalCommand(terminal: CanvasTerminal, providers: ProviderInfo[]): string {
+export function terminalCommand(terminal: TerminalLike, providers: ProviderInfo[]): string {
   const provider = terminal.data.provider;
   if (!provider) return terminal.type === "agent" ? "Not configured" : "System default shell";
   return providers.find((candidate) => candidate.id === provider)?.command ?? provider;
 }
 
-export function terminalAccentHex(terminal: CanvasTerminal): string {
+export function terminalAccentHex(terminal: TerminalLike): string {
   return nodeAccentHex(terminal.data);
 }

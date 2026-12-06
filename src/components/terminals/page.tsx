@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { SquareTerminal, Trash2, Workflow } from "lucide-react";
+import { Eye, SquareTerminal, Trash2, Workflow } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
+import { TerminalDetailsDialog } from "@/components/drawers/canvas/terminal-details";
 import {
   EmptyEntityState,
   EntityCard,
@@ -33,8 +34,14 @@ export function TerminalsPage() {
   const terminals = getTerminals(snapshot);
   const navigate = useNavigate();
   const [deleteTarget, setDeleteTarget] = useState<CanvasTerminal | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<CanvasTerminal | null>(null);
 
   const actionsFor = (terminal: CanvasTerminal): EntityCardAction[] => [
+    {
+      label: "Details",
+      icon: Eye,
+      onSelect: () => setDetailsTarget(terminal),
+    },
     {
       label: "Open on canvas",
       icon: Workflow,
@@ -135,6 +142,23 @@ export function TerminalsPage() {
           </EntityGrid>
         )}
       </EntityListPage>
+      {detailsTarget ? (
+        <TerminalDetailsDialog
+          terminal={detailsTarget}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDetailsTarget(null);
+          }}
+          onOpenCanvas={() => {
+            navigate(`/canvas?node=${detailsTarget.id}`);
+            setDetailsTarget(null);
+          }}
+          onDelete={() => {
+            setDeleteTarget(detailsTarget);
+            setDetailsTarget(null);
+          }}
+        />
+      ) : null}
       {deleteTarget ? (
         <DeleteNodeDialog
           node={{ type: deleteTarget.type, data: deleteTarget.data }}
