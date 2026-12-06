@@ -1,6 +1,6 @@
 [package]
 name = "piettro-cli"
-version = "0.1.6"
+version = "0.1.7"
 description = "Command-line control client for Piettro."
 authors = ["Manuel Bento"]
 edition = "2024"
