@@ -18,6 +18,7 @@ export function PlaceholderNode({
   data,
   selected,
   kind,
+  isConnectable,
 }: NodeProps<FlowNode> & { kind: "terminal" | "agent" }) {
   const { updateNodeData } = useReactFlow();
   const { state } = useAgentsStore();
@@ -36,6 +37,8 @@ export function PlaceholderNode({
       accentHex={accentHex}
       minWidth={320}
       minHeight={220}
+      connectable
+      isConnectable={isConnectable}
       header={
         <>
           <NodeGlyph

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NodeResizer } from "@xyflow/react";
+import { Handle, NodeResizer, Position } from "@xyflow/react";
 import { cn } from "cn";
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   children: ReactNode;
   onResizeEnd?: () => void;
   className?: string;
+  connectable?: boolean;
+  isConnectable?: boolean;
 };
 
 export function NodeFrame({
@@ -22,6 +24,8 @@ export function NodeFrame({
   children,
   onResizeEnd,
   className,
+  connectable = false,
+  isConnectable = true,
 }: Props) {
   return (
     <>
@@ -51,6 +55,12 @@ export function NodeFrame({
         </div>
         {children}
       </div>
+      {connectable && (
+        <>
+          <Handle id="out" type="source" position={Position.Right} isConnectable={isConnectable} />
+          <Handle id="in" type="target" position={Position.Left} isConnectable={isConnectable} />
+        </>
+      )}
     </>
   );
 }

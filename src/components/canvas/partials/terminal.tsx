@@ -56,7 +56,7 @@ const STATUS_META: Record<Status, { label: string; dot: string; text: string }> 
   failed: { label: "Failed", dot: "bg-destructive", text: "text-destructive" },
 };
 
-export function TerminalNode({ id, data, selected, kind }: Props) {
+export function TerminalNode({ id, data, selected, kind, isConnectable }: Props) {
   const { updateNodeData, deleteElements } = useReactFlow();
   const { state } = useAgentsStore();
   const workspacePath = useWorkspacePath();
@@ -352,6 +352,8 @@ export function TerminalNode({ id, data, selected, kind }: Props) {
       accentHex={accentHex}
       minWidth={320}
       minHeight={220}
+      connectable
+      isConnectable={isConnectable}
       onResizeEnd={scheduleFit}
       header={
         <>
