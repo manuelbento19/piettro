@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
-import { ArrowUpRight, LoaderCircle, Workflow } from "lucide-react";
+import { cn } from "cn";
+import { ArrowUpRight, Ellipsis, LoaderCircle, Workflow, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type EntityListPageProps = {
   workspaceName: string;
@@ -62,12 +75,20 @@ export function EntityGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
 }
 
+export type EntityCardAction = {
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+  destructive?: boolean;
+};
+
 type EntityCardProps = {
   to: string;
   hex: string;
   icon: ReactNode;
   title: string;
   headerRight?: ReactNode;
+  actions?: EntityCardAction[];
   children: ReactNode;
   footerLeft: ReactNode;
 };
@@ -78,33 +99,86 @@ export function EntityCard({
   icon,
   title,
   headerRight,
+  actions = [],
   children,
   footerLeft,
 }: EntityCardProps) {
-  return (
-    <Link
-      to={to}
-      className="group relative flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card transition-all outline-none hover:-translate-y-0.5 hover:border-border hover:shadow-[0_18px_40px_-28px_rgba(0,0,0,0.65)] focus-visible:ring-2 focus-visible:ring-ring/50"
-      style={{ backgroundColor: `color-mix(in oklab, ${hex} 6%, var(--card))` }}
-    >
-      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: hex }} />
-      <div
-        className="flex h-9 items-center gap-2 border-b border-border/70 px-4"
-        style={{ backgroundColor: `color-mix(in oklab, ${hex} 18%, var(--card))` }}
+  const card = (
+    <div className="group relative">
+      <Link
+        to={to}
+        className="relative flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card transition-all outline-none hover:-translate-y-0.5 hover:border-border hover:shadow-[0_18px_40px_-28px_rgba(0,0,0,0.65)] focus-visible:ring-2 focus-visible:ring-ring/50"
+        style={{ backgroundColor: `color-mix(in oklab, ${hex} 6%, var(--card))` }}
       >
-        {icon}
-        <p className="min-w-0 flex-1 truncate text-sm font-medium">{title}</p>
-        {headerRight}
-      </div>
-      {children}
-      <div className="flex h-7 items-center justify-between gap-2 border-t border-border/70 px-4">
-        {footerLeft}
-        <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-          Open
-          <ArrowUpRight className="size-3" />
-        </span>
-      </div>
-    </Link>
+        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: hex }} />
+        <div
+          className={cn(
+            "flex h-9 items-center gap-2 border-b border-border/70 px-4",
+            actions.length > 0 && "pr-10",
+          )}
+          style={{ backgroundColor: `color-mix(in oklab, ${hex} 18%, var(--card))` }}
+        >
+          {icon}
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{title}</p>
+          {headerRight}
+        </div>
+        {children}
+        <div className="flex h-7 items-center justify-between gap-2 border-t border-border/70 px-4">
+          {footerLeft}
+          <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+            Open
+            <ArrowUpRight className="size-3" />
+          </span>
+        </div>
+      </Link>
+      {actions.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute top-1.5 right-1.5 z-20 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+              aria-label={`Actions for ${title}`}
+            >
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+            {actions.map(({ label, icon: Icon, onSelect, destructive }) => (
+              <DropdownMenuItem
+                key={label}
+                variant={destructive ? "destructive" : "default"}
+                onSelect={onSelect}
+              >
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
+  );
+
+  if (actions.length === 0) return card;
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        {actions.map(({ label, icon: Icon, onSelect, destructive }) => (
+          <ContextMenuItem
+            key={label}
+            variant={destructive ? "destructive" : "default"}
+            onSelect={onSelect}
+          >
+            <Icon />
+            {label}
+          </ContextMenuItem>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
