@@ -32,14 +32,18 @@ export function toCanvasEdge(edge: Edge): CanvasEdge {
 }
 
 export function toFlowNode(node: CanvasSnapshot["nodes"][number]): FlowNode {
+  const width = node.width ?? DEFAULT_SIZES[node.type].width;
+  const height = node.height ?? DEFAULT_SIZES[node.type].height;
+
   return {
     id: node.id,
     type: node.type,
     position: node.position,
     data: node.data,
     dragHandle: ".node-drag-handle",
-    width: node.width ?? DEFAULT_SIZES[node.type].width,
-    height: node.height ?? DEFAULT_SIZES[node.type].height,
+    width,
+    height,
+    measured: { width, height },
     selected: node.selected,
   };
 }

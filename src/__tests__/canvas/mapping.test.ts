@@ -42,7 +42,12 @@ describe("canvas mapping", () => {
       width: 420,
       height: 260,
     });
-    expect(stored).toMatchObject({ width: 420, height: 260, dragHandle: ".node-drag-handle" });
+    expect(stored).toMatchObject({
+      width: 420,
+      height: 260,
+      measured: { width: 420, height: 260 },
+      dragHandle: ".node-drag-handle",
+    });
 
     const fallback = toFlowNode({
       id: "n-2",
@@ -52,6 +57,10 @@ describe("canvas mapping", () => {
     });
     expect(fallback.width).toBe(DEFAULT_SIZES.note.width);
     expect(fallback.height).toBe(DEFAULT_SIZES.note.height);
+    expect(fallback.measured).toEqual({
+      width: DEFAULT_SIZES.note.width,
+      height: DEFAULT_SIZES.note.height,
+    });
   });
 
   it("keeps transient selection flags while mapping", () => {
