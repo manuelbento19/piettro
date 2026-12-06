@@ -1,6 +1,6 @@
 [package]
 name = "piettro"
-version = "0.1.10"
+version = "1.0.0"
 description = "A canvas for managing workspaces, terminals, and agents."
 authors = ["Manuel Bento"]
 license = "Apache-2.0"
