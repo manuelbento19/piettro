@@ -29,7 +29,19 @@ lets sessions inspect and change the workspace over a local control channel.
 
 ## Install
 
-Download a bundle from [GitHub Releases](https://github.com/manuelbento19/piettro/releases), or build from source. Builds are unsigned: macOS uses right-click → Open; Windows uses More info → Run anyway; Linux needs WebKitGTK 4.1 and the AppImage, `.deb`, or `.rpm` asset.
+Download a bundle from [GitHub Releases](https://github.com/manuelbento19/piettro/releases), or build from source. Builds are unsigned: on macOS, open **System Settings → Privacy & Security → Open Anyway** (or use the installer below); on Windows, use **More info → Run anyway**; Linux needs WebKitGTK 4.1 and the AppImage, `.deb`, or `.rpm` asset.
+
+### macOS installer
+
+The script downloads the latest universal DMG with `curl`, verifies its SHA-256 checksum, installs `piettro.app` to `/Applications`, and removes the quarantine flag:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/manuelbento19/piettro/main/scripts/install-macos.sh -o /tmp/piettro-install.sh
+less /tmp/piettro-install.sh
+bash /tmp/piettro-install.sh
+```
+
+Use `--version 0.1.9` to install a specific release, or set `PIETTRO_INSTALL_DIR` to change the install location.
 
 Building requires Node.js 24, pnpm 11, Rust stable (edition 2024), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
 
