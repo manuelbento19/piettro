@@ -58,6 +58,12 @@ pub fn terminal_kill(state: State<'_, AppState>, session_id: String) -> AppResul
     state.terminals.kill(&session_id)
 }
 
+/// Request termination of the session attached to a canvas node, if any.
+#[tauri::command]
+pub fn terminal_kill_by_node(state: State<'_, AppState>, node_id: String) -> AppResult<()> {
+    state.terminals.kill_by_node(&node_id)
+}
+
 #[tauri::command]
 pub fn terminal_attach_by_node(
     state: State<'_, AppState>,

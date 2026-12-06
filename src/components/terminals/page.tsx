@@ -25,6 +25,7 @@ import {
   terminalTitle,
   type CanvasTerminal,
 } from "@/lib/terminals";
+import * as terminalService from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
 
 export function TerminalsPage() {
@@ -56,6 +57,7 @@ export function TerminalsPage() {
   ];
 
   const deleteTerminal = (terminal: CanvasTerminal) => {
+    void terminalService.killByNode(terminal.id).catch(() => {});
     updateSnapshot((current) => ({
       ...current,
       nodes: current.nodes.filter((node) => node.id !== terminal.id),

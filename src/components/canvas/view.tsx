@@ -51,6 +51,7 @@ import {
   toFlowNode,
 } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
+import * as terminalService from "@/services/terminal";
 import * as workspaceService from "@/services/workspace";
 import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
@@ -353,6 +354,7 @@ function CanvasBoard({
   };
 
   const remove = (id: string) => {
+    void terminalService.killByNode(id).catch(() => {});
     updateNodes((current) => current.filter((n) => n.id !== id));
     updateEdges((current) => current.filter((e) => e.source !== id && e.target !== id));
   };

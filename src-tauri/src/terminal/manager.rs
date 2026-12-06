@@ -19,6 +19,9 @@ pub struct TerminalManager {
     sessions: Arc<Mutex<HashMap<String, Arc<TerminalSession>>>>,
     env: Arc<Mutex<HashMap<String, String>>>,
     cli: Arc<Mutex<Option<PathBuf>>>,
+    /// Serializes the "look up existing node session, otherwise spawn" sequence
+    /// so a rapid re-attach cannot start a second PTY for the same node.
+    start_lock: Arc<Mutex<()>>,
 }
 
 impl TerminalManager {
@@ -38,11 +41,26 @@ impl TerminalManager {
     }
 
     /// Spawn a new PTY session and begin streaming its output to `sink`.
+    ///
+    /// Starting a node that already has a live session is idempotent: the sink
+    /// is attached to the existing session instead of spawning a duplicate.
     pub fn start(
         &self,
         spec: &TerminalSpec,
         sink: Arc<dyn TerminalSink>,
     ) -> AppResult<SessionInfo> {
+        let _guard = self
+            .start_lock
+            .lock()
+            .map_err(|_| spawn_err("start lock poisoned"))?;
+
+        if let Some(node_id) = spec.node_id.as_deref()
+            && let Some(session) = self.session_by_node(node_id)
+        {
+            session.attach(sink);
+            return Ok(session.info.clone());
+        }
+
         let (cwd, cols, rows) = spec.validated()?;
         let (program, args) = resolve_launch(spec)?;
         let cwd = match spec.kind {
@@ -194,6 +212,14 @@ impl TerminalManager {
 
     pub fn kill(&self, id: &str) -> AppResult<()> {
         self.get(id)?.kill()
+    }
+
+    /// Terminate the live session attached to a canvas node, if any.
+    pub fn kill_by_node(&self, node_id: &str) -> AppResult<()> {
+        if let Some(session) = self.session_by_node(node_id) {
+            session.kill()?;
+        }
+        Ok(())
     }
 
     pub fn list(&self) -> Vec<SessionInfo> {

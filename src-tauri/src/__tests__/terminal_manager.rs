@@ -227,6 +227,56 @@ fn finds_a_session_by_canvas_node() {
 }
 
 #[test]
+fn starting_the_same_node_reuses_the_live_session() {
+    let manager = TerminalManager::new();
+    let first = Arc::new(Collector::default());
+    let second = Arc::new(Collector::default());
+    let mut spec = shell_spec();
+    spec.node_id = Some("node-idempotent".into());
+
+    let info = manager
+        .start(&spec, first.clone())
+        .expect("session should start");
+    let again = manager
+        .start(&spec, second)
+        .expect("a second start should attach instead of spawning");
+
+    assert_eq!(again.id, info.id);
+    assert_eq!(manager.list().len(), 1);
+
+    manager.kill(&info.id).expect("kill should succeed");
+    assert!(wait_until(
+        || manager.list().is_empty(),
+        Duration::from_secs(20)
+    ));
+}
+
+#[test]
+fn kills_a_session_by_canvas_node() {
+    let manager = TerminalManager::new();
+    let collector = Arc::new(Collector::default());
+    let mut spec = shell_spec();
+    spec.node_id = Some("node-kill".into());
+
+    manager
+        .start(&spec, collector.clone())
+        .expect("session should start");
+
+    manager
+        .kill_by_node("node-kill")
+        .expect("kill by node should succeed");
+
+    assert!(wait_until(|| collector.exited(), Duration::from_secs(20)));
+    assert!(wait_until(
+        || manager.find_by_node("node-kill").is_none(),
+        Duration::from_secs(20)
+    ));
+    manager
+        .kill_by_node("missing")
+        .expect("killing a missing node should be a no-op");
+}
+
+#[test]
 fn attached_sink_receives_replay_and_live_output() {
     let manager = TerminalManager::new();
     let first = Arc::new(Collector::default());

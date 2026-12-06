@@ -16,14 +16,15 @@ Each workspace points at a project folder; connect agent sessions with edges to
 control messaging, and use **Terminals**/**Notes** to browse them. A bundled CLI
 lets sessions inspect and change the workspace over a local control channel.
 
-> **Status:** pre-1.0. Portals and Files are placeholders; PTY sessions are not
-> restored after a restart.
+> **Status:** v1.0. Portals and Files are placeholders. PTY sessions keep
+> running when you switch workspaces or browse Terminals/Notes, but are not
+> restored after quitting and reopening the app.
 
 ## Features
 
 - **Workspaces** — one canvas per project folder, with icons, colors, a remembered viewport, and `⌘K` search.
 - **Canvas** — terminal, agent, and Markdown note nodes; connect, resize, duplicate, and delete.
-- **Terminals and agents** — shells or detected providers with start/stop/restart, presets, roles, and appearance.
+- **Terminals and agents** — shells or detected providers with start/stop/restart, presets, roles, and appearance. Sessions keep running while you switch workspaces or pages.
 - **Notes** — Markdown notes with autosave.
 - **Local control and storage** — token-guarded socket or pipe, CLI access, and SQLite persistence.
 
@@ -41,7 +42,7 @@ less /tmp/piettro-install.sh
 bash /tmp/piettro-install.sh
 ```
 
-Use `--version 0.1.9` to install a specific release, or set `PIETTRO_INSTALL_DIR` to change the install location.
+Use `--version 1.0.0` to install a specific release, or set `PIETTRO_INSTALL_DIR` to change the install location.
 
 Building requires Node.js 24, pnpm 11, Rust stable (edition 2024), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
 
@@ -60,7 +61,7 @@ Bundles land in `src-tauri/target/release/bundle/`. `pnpm dev` starts only the f
 3. **Configure** — pick **Shell (no agent)** or a detected provider; Preset, Role, and Appearance are optional.
 4. **Connect** — drag between node handles. Only connected agent sessions can message each other.
 5. **Work** — shells start in the workspace root; agents get generated instructions and the `piettro` CLI on `PATH`.
-6. **Browse** — **Terminals** and **Notes** list sessions and notes; **Open** returns to the canvas. Notes autosave.
+6. **Browse** — **Terminals** and **Notes** list sessions and notes; **Open** returns to the canvas without stopping running sessions. Notes autosave.
 
 ## Agents and providers
 
@@ -98,7 +99,7 @@ piettro <workspace-id> tell <node-or-session-id> "Review the diff" --wait
 
 ## Data and logs
 
-State lives in `com.manuelbento.piettro` under the Tauri app-data directory: `piettro.db` (workspaces, canvas, presets, settings), `piettro.log`, and `control.sock` (Unix; Windows uses a named pipe). Canvas state persists; PTYs do not. Agent roles write `.piettro/agents/` into the project, so add `.piettro/` to `.gitignore` if needed. Remove `piettro.db` to reset.
+State lives in `com.manuelbento.piettro` under the Tauri app-data directory: `piettro.db` (workspaces, canvas, presets, settings), `piettro.log`, and `control.sock` (Unix; Windows uses a named pipe). Canvas state persists. Live PTYs are held in memory and survive switching workspaces and browsing pages, but not quitting the app. Agent roles write `.piettro/agents/` into the project, so add `.piettro/` to `.gitignore` if needed. Remove `piettro.db` to reset.
 
 ## Development
 

@@ -81,6 +81,14 @@ describe("terminal service", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_list");
   });
 
+  it("kills a session by node id", async () => {
+    invokeMock.mockResolvedValue(undefined);
+
+    await terminalService.killByNode("node-1");
+
+    expect(invokeMock).toHaveBeenCalledWith("terminal_kill_by_node", { nodeId: "node-1" });
+  });
+
   it("attaches to a live session by node id and forwards events", async () => {
     invokeMock.mockResolvedValue(session);
     const onEvent = vi.fn<(event: TerminalEvent) => void>();

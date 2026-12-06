@@ -64,6 +64,7 @@ pub fn run() {
             commands::terminal::terminal_write,
             commands::terminal::terminal_resize,
             commands::terminal::terminal_kill,
+            commands::terminal::terminal_kill_by_node,
             commands::terminal::terminal_list,
             commands::terminal::terminal_attach_by_node,
             commands::control::control_respond,

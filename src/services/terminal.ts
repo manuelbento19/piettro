@@ -32,6 +32,10 @@ export function kill(sessionId: string): Promise<void> {
   return invoke("terminal_kill", { sessionId });
 }
 
+export function killByNode(nodeId: string): Promise<void> {
+  return invoke("terminal_kill_by_node", { nodeId });
+}
+
 export function list(): Promise<SessionInfo[]> {
   return invoke<SessionInfo[]>("terminal_list");
 }
