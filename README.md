@@ -10,6 +10,9 @@
   <a href="https://github.com/manuelbento19/piettro/releases"><img src="https://img.shields.io/github/v/release/manuelbento19/piettro?display_name=tag" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License" /></a>
 </p>
+<p align="center">
+  <img src="assets/screenshots/canvas.png" alt="Piettro canvas with agent terminals, notes, and connected sessions" width="1000" />
+</p>
 
 Piettro is a local-first desktop canvas for terminals, coding agents, and notes.
 Each workspace points at a project folder; connect agent sessions with edges to
