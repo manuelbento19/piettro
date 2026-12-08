@@ -111,20 +111,33 @@ impl TerminalSession {
     }
 
     pub fn kill(&self) -> AppResult<()> {
-        let mut killer = self
-            .killer
-            .lock()
-            .map_err(|_| AppError::Spawn("terminal killer lock poisoned".into()))?;
         #[cfg(windows)]
         {
+            let mut killer = self
+                .killer
+                .lock()
+                .map_err(|_| AppError::Spawn("terminal killer lock poisoned".into()))?;
             let _ = killer.kill();
             Ok(())
         }
         #[cfg(not(windows))]
         {
-            killer
-                .kill()
-                .map_err(|error| AppError::Spawn(error.to_string()))
+            // portable-pty's Unix killer sends SIGHUP, which an interactive
+            // shell can ignore. That leaves the process (and its PTY) alive, so
+            // the session never reports an exit. Escalate to SIGKILL across the
+            // process group and descendants so a stop request always lands.
+            if self.pid == 0 {
+                let mut killer = self
+                    .killer
+                    .lock()
+                    .map_err(|_| AppError::Spawn("terminal killer lock poisoned".into()))?;
+                return killer
+                    .kill()
+                    .map_err(|error| AppError::Spawn(error.to_string()));
+            }
+            self.signal_descendants(nix::sys::signal::Signal::SIGKILL);
+            self.signal_group(nix::sys::signal::Signal::SIGKILL);
+            Ok(())
         }
     }
 
