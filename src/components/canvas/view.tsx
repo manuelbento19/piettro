@@ -1,14 +1,4 @@
-import {
-  ArrowLeftRight,
-  Crosshair,
-  LoaderCircle,
-  type LucideIcon,
-  MousePointer2,
-  Plus,
-  SquareTerminal,
-  StickyNote,
-  Trash2,
-} from "lucide-react";
+import { Crosshair, LoaderCircle } from "lucide-react";
 import {
   Background,
   Controls,
@@ -19,33 +9,15 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChangeset,
-  type NodeChangeset,
   type NodeProps,
-  type Viewport,
 } from "@xyflow/react";
-import { cn } from "cn";
 
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DEFAULT_SIZES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
@@ -54,21 +26,22 @@ import {
   CanvasRole,
   DEFAULT_SPAWN_CENTER,
   nextGridPosition,
-  removeCanvasNode,
   setSpawnCenterResolver,
-  toCanvasEdge,
-  toCanvasNode,
   toFlowEdge,
   toFlowNode,
 } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
-import * as terminalService from "@/services/terminal";
 import * as workspaceService from "@/services/workspace";
-import type { CanvasNodeData, CanvasNodeKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
+import type { CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
+import { CanvasContextMenu } from "./partials/context-menu";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
+import { CanvasStats } from "./partials/stats";
+import { CanvasToolbar } from "./partials/toolbar";
 import { WorkspacePathContext } from "./workspace-path";
+import { useCanvasMutations } from "./use-canvas-mutations";
+import { useNodeMaximize } from "./use-node-maximize";
 
 const RealTerminalNode = lazy(() =>
   import("./partials/terminal").then((module) => ({ default: module.TerminalNode })),
@@ -113,34 +86,6 @@ const nodeTypes = {
   agent: AgentNode,
 };
 
-function ToolButton({
-  icon: Icon,
-  label,
-  active,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
-        active
-          ? "bg-primary text-primary-foreground shadow-[0_0_22px_-6px_var(--primary)]"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground",
-      )}
-    >
-      <Icon className="size-3.5" />
-      <span className="hidden sm:inline">{label}</span>
-    </button>
-  );
-}
-
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
 
@@ -166,8 +111,6 @@ function CanvasBoard({
   const [searchParams, setSearchParams] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
   const focusedNode = useRef(false);
-  const [maximized, setMaximized] = useState<{ id: string; viewport: Viewport } | null>(null);
-  const maximizedRef = useRef<{ id: string; viewport: Viewport } | null>(null);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
   const [deleteNodeId, setDeleteNodeId] = useState<string | null>(null);
@@ -176,6 +119,21 @@ function CanvasBoard({
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
   } | null>(null);
+  const {
+    updateNodes,
+    updateEdges,
+    onNodesChange,
+    onEdgesChange,
+    clearSelection,
+    cloneNodes,
+    add,
+    duplicate,
+    remove,
+  } = useCanvasMutations(updateSnapshot);
+  const { maximized, maximizedRef, restoreView, onNodeDoubleClick } = useNodeMaximize(
+    snapshot.nodes,
+    clearSelection,
+  );
   const nodes = useMemo(
     () =>
       snapshot.nodes.map(toFlowNode).map((node) => {
@@ -196,107 +154,6 @@ function CanvasBoard({
     [maximized, snapshot.edges],
   );
   const deleteNode = deleteNodeId ? (nodes.find((node) => node.id === deleteNodeId) ?? null) : null;
-
-  const updateNodes = useCallback(
-    (update: (nodes: FlowNode[]) => FlowNode[]) => {
-      updateSnapshot((current) => ({
-        ...current,
-        nodes: update(current.nodes.map(toFlowNode)).map(toCanvasNode),
-      }));
-    },
-    [updateSnapshot],
-  );
-
-  const updateEdges = useCallback(
-    (update: (edges: Edge[]) => Edge[]) => {
-      updateSnapshot((current) => ({
-        ...current,
-        edges: update(current.edges.map(toFlowEdge)).map(toCanvasEdge),
-      }));
-    },
-    [updateSnapshot],
-  );
-
-  const onNodesChange = useCallback(
-    (changes: NodeChangeset<FlowNode>) => {
-      updateNodes((current) => changes.applyTo(current));
-    },
-    [updateNodes],
-  );
-
-  const onEdgesChange = useCallback(
-    (changes: EdgeChangeset<Edge>) => {
-      updateEdges((current) => changes.applyTo(current));
-    },
-    [updateEdges],
-  );
-
-  const clearSelection = useCallback(() => {
-    updateNodes((current) => current.map((node) => ({ ...node, selected: false })));
-    updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
-  }, [updateEdges, updateNodes]);
-
-  useEffect(() => {
-    maximizedRef.current = maximized;
-  }, [maximized]);
-
-  const restoreView = useCallback(() => {
-    const current = maximizedRef.current;
-    if (!current) return;
-    maximizedRef.current = null;
-    setMaximized(null);
-    void setViewport(current.viewport, { duration: 250 });
-  }, [setViewport]);
-
-  const onNodeDoubleClick = useCallback(
-    (event: ReactMouseEvent, node: FlowNode) => {
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest(".node-drag-handle")) return;
-      if (target.closest("button, a, input, textarea, select, [role='menuitem'], .nodrag")) return;
-      event.preventDefault();
-      if (maximizedRef.current) {
-        restoreView();
-        return;
-      }
-      const next = { id: node.id, viewport: getViewport() };
-      clearSelection();
-      maximizedRef.current = next;
-      setMaximized(next);
-    },
-    [clearSelection, getViewport, restoreView],
-  );
-
-  useEffect(() => {
-    if (!maximized) return;
-    const node = getNodes().find((candidate) => candidate.id === maximized.id);
-    if (!node) {
-      restoreView();
-      return;
-    }
-    void fitView({ nodes: [{ id: maximized.id }], padding: { x: "7%", y: "11%" }, duration: 250 });
-  }, [fitView, getNodes, maximized, restoreView]);
-
-  useEffect(() => {
-    if (!maximized) return;
-    if (snapshot.nodes.some((node) => node.id === maximized.id)) return;
-    restoreView();
-  }, [maximized, restoreView, snapshot.nodes]);
-
-  const cloneNodes = useCallback(
-    (source: FlowNode[]) => {
-      updateNodes((current) => [
-        ...current,
-        ...source.map((node) => ({
-          ...node,
-          id: generateRandomId(),
-          position: { x: node.position.x + 40, y: node.position.y + 40 },
-          selected: false,
-          type: node.type as CanvasNodeKind,
-        })),
-      ]);
-    },
-    [updateNodes],
-  );
 
   useEffect(() => {
     void setViewport(
@@ -400,39 +257,9 @@ function CanvasBoard({
     [getNodes, updateEdges],
   );
 
-  const add = (kind: CanvasNodeKind, at?: { x: number; y: number }, data?: CanvasNodeData) => {
-    const flowNodes = getNodes();
-    const position = at ?? nextGridPosition(flowNodes, DEFAULT_SPAWN_CENTER);
-    const id = generateRandomId();
-    const nodeData: CanvasNodeData =
-      data ??
-      (kind === "note"
-        ? { title: "", content: "", color: "slate" }
-        : { title: kind === "agent" ? "Agent" : "Terminal" });
-    const node: FlowNode = {
-      id,
-      type: kind,
-      position,
-      data: nodeData,
-      width: DEFAULT_SIZES[kind].width,
-      height: DEFAULT_SIZES[kind].height,
-    };
-    updateNodes((current) => [...current, node]);
-  };
-
   const openCreate = (kind: "terminal" | "agent" | "note") => {
     const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
     setPending({ kind, position });
-  };
-
-  const duplicate = (id: string) => {
-    const node = nodes.find((candidate) => candidate.id === id);
-    if (node) cloneNodes([node]);
-  };
-
-  const remove = (id: string) => {
-    void terminalService.killByNode(id).catch(() => {});
-    updateSnapshot((current) => removeCanvasNode(current, id));
   };
 
   useKeyboardShortcut(
@@ -536,38 +363,15 @@ function CanvasBoard({
               <>
                 <Background gap={26} size={2} color="var(--canvas-grid)" />
                 <Controls showInteractive={false} />
-                <Panel position="top-center">
-                  <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-popover/80 p-1 shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-                    <ToolButton
-                      icon={MousePointer2}
-                      label="Select"
-                      active={!armedKind}
-                      onClick={() => {
-                        setArmedKind(null);
-                        clearSelection();
-                      }}
-                    />
-                    <ToolButton
-                      icon={StickyNote}
-                      label="Note"
-                      active={armedKind === "note"}
-                      onClick={() => setArmedKind("note")}
-                    />
-                    <ToolButton
-                      icon={SquareTerminal}
-                      label="Terminal"
-                      active={armedKind === "terminal"}
-                      onClick={() => setArmedKind("terminal")}
-                    />
-                  </div>
-                </Panel>
-                <Panel position="bottom-right">
-                  <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-popover/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground backdrop-blur">
-                    <span>{nodes.length} nodes</span>
-                    <span className="text-border">·</span>
-                    <span>{edges.length} links</span>
-                  </div>
-                </Panel>
+                <CanvasToolbar
+                  armedKind={armedKind}
+                  onSelect={() => {
+                    setArmedKind(null);
+                    clearSelection();
+                  }}
+                  onArm={setArmedKind}
+                />
+                <CanvasStats nodes={nodes.length} edges={edges.length} />
                 {armedKind && (
                   <Panel position="bottom-center">
                     <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-popover/90 px-3 py-1.5 text-xs text-muted-foreground shadow-[0_0_30px_-10px_var(--primary)] backdrop-blur">
@@ -588,41 +392,19 @@ function CanvasBoard({
           )}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent>
-        {menuEdgeId ? (
-          <>
-            <ContextMenuItem onSelect={() => reverseEdge(menuEdgeId)}>
-              <ArrowLeftRight /> Reverse
-            </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => removeEdge(menuEdgeId)}>
-              <Trash2 /> Delete edge
-            </ContextMenuItem>
-          </>
-        ) : menuNodeId ? (
-          <>
-            <ContextMenuItem onSelect={() => duplicate(menuNodeId)}>
-              <Plus /> Duplicate
-            </ContextMenuItem>
-            <ContextMenuItem variant="destructive" onSelect={() => setDeleteNodeId(menuNodeId)}>
-              <Trash2 /> Delete
-            </ContextMenuItem>
-          </>
-        ) : (
-          <>
-            <ContextMenuItem
-              onSelect={() => {
-                const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
-                add("note", position);
-              }}
-            >
-              <StickyNote /> Add Note
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => openCreate("terminal")}>
-              <SquareTerminal /> Add Terminal
-            </ContextMenuItem>
-          </>
-        )}
-      </ContextMenuContent>
+      <CanvasContextMenu
+        edgeId={menuEdgeId}
+        nodeId={menuNodeId}
+        onReverseEdge={reverseEdge}
+        onRemoveEdge={removeEdge}
+        onDuplicateNode={duplicate}
+        onDeleteNode={setDeleteNodeId}
+        onAddNote={() => {
+          const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
+          add("note", position);
+        }}
+        onAddTerminal={() => openCreate("terminal")}
+      />
 
       {pending && pending.kind !== "note" && (
         <CreateTerminalDialog
