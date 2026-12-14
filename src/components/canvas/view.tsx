@@ -38,6 +38,7 @@ import * as workspaceService from "@/services/workspace";
 import type { CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
 import { CanvasContextMenu } from "./partials/context-menu";
+import { MaximizeBackdrop } from "./partials/maximize-backdrop";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { CanvasStats } from "./partials/stats";
@@ -143,6 +144,7 @@ function CanvasBoard({
         }
         return {
           ...node,
+          style: { ...node.style, pointerEvents: "none" as const },
           className: "pointer-events-none opacity-0 transition-opacity duration-200",
         };
       }),
@@ -306,7 +308,10 @@ function CanvasBoard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={boardRef} className="relative h-full w-full border border-border/70 rounded-md">
+        <div
+          ref={boardRef}
+          className="relative h-full w-full overflow-hidden rounded-md border border-border/70"
+        >
           <ReactFlow<FlowNode, Edge>
             nodes={nodes}
             edges={edges}
@@ -319,7 +324,10 @@ function CanvasBoard({
             maxZoom={maximized ? 4 : 2}
             onMoveEnd={persistViewport}
             onPaneClick={(event) => {
-              if (maximized) return;
+              if (maximized) {
+                restoreView();
+                return;
+              }
               if (!armedKind) return;
               const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
               if (armedKind === "note") {
@@ -359,9 +367,10 @@ function CanvasBoard({
             }}
             isValidConnection={(connection) => CanvasRole.canConnect(connection, getNodes(), edges)}
           >
+            <Background gap={26} size={2} color="var(--canvas-grid)" />
+            {maximized && <MaximizeBackdrop />}
             {!maximized && (
               <>
-                <Background gap={26} size={2} color="var(--canvas-grid)" />
                 <Controls showInteractive={false} />
                 <CanvasToolbar
                   armedKind={armedKind}
