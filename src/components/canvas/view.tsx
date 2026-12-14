@@ -19,12 +19,12 @@ import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DEFAULT_SIZES } from "@/constants/canvas";
-import { useCanvas } from "@/hooks/use-canvas";
-import { useCanvasMutations } from "@/hooks/use-canvas-mutations";
-import { useDebouncedCallback } from "@/hooks/use-debounce";
-import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { useNodeMaximize } from "@/hooks/use-node-maximize";
-import { WorkspacePathContext } from "@/hooks/use-workspace-path";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useCanvasMutations } from "@/hooks/canvas/use-canvas-mutations";
+import { useDebouncedCallback } from "@/hooks/ui/use-debounce";
+import { useKeyboardShortcut } from "@/hooks/ui/use-keyboard";
+import { useNodeMaximize } from "@/hooks/canvas/use-node-maximize";
+import { WorkspacePathContext } from "@/hooks/workspace/use-workspace-path";
 import {
   CanvasRole,
   DEFAULT_SPAWN_CENTER,

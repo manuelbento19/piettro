@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useDebouncedCallback } from "@/hooks/use-debounce";
+import { useDebouncedCallback } from "@/hooks/ui/use-debounce";
 import { reportError } from "@/lib/ipc";
 import * as canvasService from "@/services/canvas";
 import { getSnapshot, updateSnapshotInState, useCanvasStore, withSnapshot } from "@/stores/canvas";

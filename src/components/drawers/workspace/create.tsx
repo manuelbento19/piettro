@@ -20,7 +20,7 @@ import {
   DEFAULT_WORKSPACE_ICON,
   WORKSPACE_COLOR_HEX,
 } from "@/constants/workspace";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { runAction } from "@/lib/run-action";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/schemas/workspace";
 

@@ -2,11 +2,11 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { NodeProps, useReactFlow } from "@xyflow/react";
 import { cn } from "cn";
 
-import { useWorkspacePath } from "@/hooks/use-workspace-path";
+import { useWorkspacePath } from "@/hooks/workspace/use-workspace-path";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { TerminalDetailsDialog } from "@/components/drawers/canvas/terminal-details";
-import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
+import { useWorkspaceOutlet } from "@/hooks/workspace/use-workspace-outlet";
 import { presetAppliesTo, sessionSummary } from "@/lib/agents";
 import { nodeAccentHex, nodeIconColor } from "@/lib/canvas";
 import * as terminalService from "@/services/terminal";
@@ -19,7 +19,7 @@ import { NodeGlyph } from "./node-glyph";
 import { NodeTitle } from "./node-title";
 import { TerminalIdleOverlay } from "./terminal/idle-overlay";
 import { TerminalMenu } from "./terminal/menu";
-import { useTerminalSession, type TerminalStatus } from "@/hooks/use-terminal-session";
+import { useTerminalSession, type TerminalStatus } from "@/hooks/canvas/use-terminal-session";
 
 type Props = NodeProps<FlowNode> & { kind: "terminal" | "agent" };
 

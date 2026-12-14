@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-import { useCanvas } from "@/hooks/use-canvas";
-import { useLatest } from "@/hooks/use-latest";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useLatest } from "@/hooks/ui/use-latest";
 import { IPC_ERROR_CODES, errorMessage, reportError } from "@/lib/ipc";
 import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import * as controlService from "@/services/control";

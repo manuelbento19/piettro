@@ -12,8 +12,8 @@ import {
   EntityListPage,
   type EntityCardAction,
 } from "@/components/entity-list";
-import { useCanvas } from "@/hooks/use-canvas";
-import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useWorkspaceOutlet } from "@/hooks/workspace/use-workspace-outlet";
 import { nodeIconColor, removeCanvasNode } from "@/lib/canvas";
 import {
   getTerminals,

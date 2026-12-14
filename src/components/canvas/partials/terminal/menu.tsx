@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import type { TerminalStatus } from "@/hooks/use-terminal-session";
+import type { TerminalStatus } from "@/hooks/canvas/use-terminal-session";
 
 type Props = {
   kind: "terminal" | "agent";

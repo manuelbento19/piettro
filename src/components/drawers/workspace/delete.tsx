@@ -3,7 +3,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
 import { DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { runAction } from "@/lib/run-action";
 import { getWorkspaceColorHex } from "@/lib/workspace";
 import type { Workspace } from "@/types/workspace";

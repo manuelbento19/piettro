@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { TERMINAL_THEMES } from "@/constants/canvas";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
-import { useResolvedTheme } from "@/hooks/use-resolved-theme";
+import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
 import { sessionSummary } from "@/lib/agents";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import type { ConfigureNodeValues } from "@/schemas/canvas";

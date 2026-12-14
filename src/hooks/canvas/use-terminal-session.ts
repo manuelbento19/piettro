@@ -3,7 +3,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
-import { useResolvedTheme } from "@/hooks/use-resolved-theme";
+import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
 import { roleFromData } from "@/lib/agents";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";

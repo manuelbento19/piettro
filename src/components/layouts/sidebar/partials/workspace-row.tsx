@@ -2,10 +2,10 @@ import { DeleteWorkspaceDialog } from "@/components/drawers/workspace/delete";
 import { WorkspaceDetailsDialog } from "@/components/drawers/workspace/details";
 import { EditWorkspaceDialog } from "@/components/drawers/workspace/edit";
 import { EntityActions } from "@/components/layouts/sidebar/partials/entity-actions";
-import { useEntityDialogState } from "@/hooks/use-entity-dialog-state";
+import { useEntityDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { getWorkspaceColorHex, getWorkspaceIcon } from "@/lib/workspace";
 import type { Workspace } from "@/types/workspace";
 

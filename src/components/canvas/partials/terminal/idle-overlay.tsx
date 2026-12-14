@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import type { TerminalStatus } from "@/hooks/use-terminal-session";
+import type { TerminalStatus } from "@/hooks/canvas/use-terminal-session";
 
 type Props = {
   background: string;

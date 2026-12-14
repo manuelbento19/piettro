@@ -3,7 +3,7 @@ import { DeletePresetDialog } from "@/components/drawers/preset/delete";
 import { PresetDetailsDialog } from "@/components/drawers/preset/details";
 import { EditPresetDialog } from "@/components/drawers/preset/edit";
 import { EntityActions } from "@/components/layouts/sidebar/partials/entity-actions";
-import { useEntityDialogState } from "@/hooks/use-entity-dialog-state";
+import { useEntityDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import type { AgentPreset } from "@/types/agent";
