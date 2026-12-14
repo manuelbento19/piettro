@@ -613,3 +613,16 @@
 .react-flow__attribution {
   display: none;
 }
+
+/* Maximized node (dialog-like) */
+.react-flow__node.canvas-node-maximized .canvas-node-card {
+  border-radius: 16px;
+  border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
+  box-shadow:
+    0 0 0 100vmax rgb(0 0 0 / 0.45),
+    0 40px 80px -24px rgb(0 0 0 / 0.85);
+}
+
+.react-flow__node.canvas-node-maximized .react-flow__handle {
+  display: none;
+}
