@@ -1,17 +1,10 @@
-import { NOTE_COLOR_CLASSES, NOTE_COLORS } from "@/constants/canvas";
 import { FlowNode } from "@/types/canvas";
 import { NodeProps, useReactFlow } from "@xyflow/react";
-import { cn } from "cn";
-import { ArrowUpRight, Check, StickyNote } from "lucide-react";
+import { ArrowUpRight, StickyNote } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { LazyMarkdownEditor } from "@/components/lazy-markdown-editor";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { NoteColorMenu } from "@/components/notes/color-picker";
 import { nodeIconColor } from "@/lib/canvas";
 import { formatWordCount, wordCount } from "@/lib/format";
 import { noteColorHex, noteContent } from "@/lib/notes";
@@ -22,7 +15,6 @@ import { NodeTitle } from "./node-title";
 export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
   const { updateNodeData } = useReactFlow();
   const content = noteContent(data);
-  const color = (data.color as string) ?? "slate";
   const hex = noteColorHex(data.color);
   const words = wordCount(content);
 
@@ -41,39 +33,7 @@ export function NoteNode({ id, data, selected }: NodeProps<FlowNode>) {
             placeholder="Note"
             onChange={(title) => updateNodeData(id, { title })}
           />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                title="Note color"
-                aria-label="Note color"
-                className="nodrag flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                <span
-                  className="size-3 rounded-full border border-black/10 dark:border-white/10"
-                  style={{ backgroundColor: hex }}
-                />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={6} className="min-w-36">
-              {NOTE_COLORS.map((key) => (
-                <DropdownMenuItem
-                  key={key}
-                  onSelect={() => updateNodeData(id, { color: key })}
-                  className="capitalize"
-                >
-                  <span
-                    className={cn(
-                      "size-3 rounded-full border border-black/10 dark:border-white/10",
-                      NOTE_COLOR_CLASSES[key],
-                    )}
-                  />
-                  {key}
-                  {color === key && <Check className="ml-auto size-3.5" />}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NoteColorMenu value={data.color} onChange={(color) => updateNodeData(id, { color })} />
         </>
       }
     >

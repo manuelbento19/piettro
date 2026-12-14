@@ -54,6 +54,7 @@ import {
   CanvasRole,
   DEFAULT_SPAWN_CENTER,
   nextGridPosition,
+  removeCanvasNode,
   setSpawnCenterResolver,
   toCanvasEdge,
   toCanvasNode,
@@ -431,8 +432,7 @@ function CanvasBoard({
 
   const remove = (id: string) => {
     void terminalService.killByNode(id).catch(() => {});
-    updateNodes((current) => current.filter((n) => n.id !== id));
-    updateEdges((current) => current.filter((e) => e.source !== id && e.target !== id));
+    updateSnapshot((current) => removeCanvasNode(current, id));
   };
 
   useKeyboardShortcut(

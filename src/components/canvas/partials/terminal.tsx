@@ -19,15 +19,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
+import { useResolvedTheme } from "@/hooks/use-resolved-theme";
 import { presetAppliesTo, roleFromData, sessionSummary } from "@/lib/agents";
 import { nodeAccentHex, nodeIconColor } from "@/lib/canvas";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import * as terminalService from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
-import { useThemeStore } from "@/stores/theme";
 import { FlowNode } from "@/types/canvas";
-import type { ResolvedTheme } from "@/lib/terminal-theme";
 import type { RoleSpec } from "@/types/agent";
 import type { SessionKind, TerminalEvent } from "@/types/terminal";
 
@@ -106,11 +105,7 @@ export function TerminalNode({ id, data, selected, kind, isConnectable }: Props)
       workspaceId: workspace.id,
     };
   }, [sessionKind, provider, config, launchRole, workspacePath, workspace.id]);
-  const appTheme = useThemeStore((state) => state.theme);
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-  );
-  const appResolvedTheme = appTheme === "system" ? systemTheme : appTheme;
+  const appResolvedTheme = useResolvedTheme();
   const palette = useMemo(
     () => resolveTerminalTheme(data.theme, appResolvedTheme),
     [data.theme, appResolvedTheme],
@@ -155,15 +150,6 @@ export function TerminalNode({ id, data, selected, kind, isConnectable }: Props)
       { replace: true },
     );
   }, [data.autoStart, id, updateNodeData]);
-
-  useEffect(() => {
-    if (appTheme !== "system") return;
-    const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemTheme(query.matches ? "dark" : "light");
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, [appTheme]);
 
   const launch = () => {
     desiredRef.current = true;

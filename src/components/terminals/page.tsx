@@ -14,7 +14,7 @@ import {
 } from "@/components/entity-list";
 import { useCanvas } from "@/hooks/use-canvas";
 import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { nodeIconColor } from "@/lib/canvas";
+import { nodeIconColor, removeCanvasNode } from "@/lib/canvas";
 import {
   getTerminals,
   terminalAccentHex,
@@ -58,13 +58,7 @@ export function TerminalsPage() {
 
   const deleteTerminal = (terminal: CanvasTerminal) => {
     void terminalService.killByNode(terminal.id).catch(() => {});
-    updateSnapshot((current) => ({
-      ...current,
-      nodes: current.nodes.filter((node) => node.id !== terminal.id),
-      edges: current.edges.filter(
-        (edge) => edge.source !== terminal.id && edge.target !== terminal.id,
-      ),
-    }));
+    updateSnapshot((current) => removeCanvasNode(current, terminal.id));
     setDeleteTarget(null);
   };
 
