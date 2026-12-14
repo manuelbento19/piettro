@@ -20,8 +20,11 @@ import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DEFAULT_SIZES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/use-canvas";
+import { useCanvasMutations } from "@/hooks/use-canvas-mutations";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard";
+import { useNodeMaximize } from "@/hooks/use-node-maximize";
+import { WorkspacePathContext } from "@/hooks/use-workspace-path";
 import {
   CanvasRole,
   DEFAULT_SPAWN_CENTER,
@@ -39,9 +42,6 @@ import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { CanvasStats } from "./partials/stats";
 import { CanvasToolbar } from "./partials/toolbar";
-import { WorkspacePathContext } from "./workspace-path";
-import { useCanvasMutations } from "./use-canvas-mutations";
-import { useNodeMaximize } from "./use-node-maximize";
 
 const RealTerminalNode = lazy(() =>
   import("./partials/terminal").then((module) => ({ default: module.TerminalNode })),
