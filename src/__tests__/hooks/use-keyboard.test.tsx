@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { useKeyboardShortcut } from "@/hooks/use-keyboard";
+import { useKeyboardShortcut } from "@/hooks/ui/use-keyboard";
 
 function keydown(target: EventTarget, key: string) {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });

@@ -37,9 +37,9 @@ import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
-import { useAgentPresets } from "@/hooks/use-agent-presets";
-import { useAgentProviders } from "@/hooks/use-agent-providers";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import { useAgentPresets } from "@/hooks/agent/use-agent-presets";
+import { useAgentProviders } from "@/hooks/agent/use-agent-providers";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { runAction } from "@/lib/run-action";
 
 const DOCS_URL = "https://github.com/manuelbento19/piettro#readme";

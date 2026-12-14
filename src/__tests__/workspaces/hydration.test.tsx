@@ -35,7 +35,7 @@ function workspace(id: string): Workspace {
 }
 
 async function renderWorkspaces() {
-  const { useWorkspaces } = await import("@/hooks/use-workspaces");
+  const { useWorkspaces } = await import("@/hooks/workspace/use-workspaces");
   return renderHook(() => useWorkspaces());
 }
 

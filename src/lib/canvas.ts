@@ -63,6 +63,14 @@ export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
   };
 }
 
+export function removeCanvasNode(snapshot: CanvasSnapshot, nodeId: string): CanvasSnapshot {
+  return {
+    ...snapshot,
+    nodes: snapshot.nodes.filter((node) => node.id !== nodeId),
+    edges: snapshot.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+  };
+}
+
 export function nodeAccentHex(data: CanvasNodeData): string {
   return WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
 }

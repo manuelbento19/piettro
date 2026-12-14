@@ -17,8 +17,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useKeyboardShortcut } from "@/hooks/use-keyboard";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import { useKeyboardShortcut } from "@/hooks/ui/use-keyboard";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import type { Command } from "@/types/command";
 import { getWorkspaceIcon } from "@/lib/workspace";
 

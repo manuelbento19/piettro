@@ -4,31 +4,15 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn } from "cn";
 
 import { LazyMarkdownEditor } from "@/components/lazy-markdown-editor";
+import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
+import { NoteColorSwatches } from "@/components/notes/color-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { NOTE_COLORS, NOTE_COLOR_CLASSES } from "@/constants/canvas";
-import { useCanvas } from "@/hooks/use-canvas";
-import { useDebouncedCallback } from "@/hooks/use-debounce";
-import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { nodeIconColor } from "@/lib/canvas";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useDebouncedCallback } from "@/hooks/ui/use-debounce";
+import { useWorkspaceOutlet } from "@/hooks/workspace/use-workspace-outlet";
+import { nodeIconColor, removeCanvasNode } from "@/lib/canvas";
 import { formatWordCount, wordCount } from "@/lib/format";
-import {
-  type CanvasNote,
-  getNote,
-  noteColorClass,
-  noteColorHex,
-  noteContent,
-  noteTitle,
-} from "@/lib/notes";
+import { type CanvasNote, getNote, noteColorClass, noteColorHex, noteContent } from "@/lib/notes";
 import type { CanvasNodeData, CanvasSnapshot } from "@/types/canvas";
 
 export function NoteDetailPage() {
@@ -78,7 +62,6 @@ function NoteDetailContent({
   const navigate = useNavigate();
   const [content, setContent] = useState(noteContent(note.data));
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const color = (note.data.color as string) ?? "slate";
   const hex = noteColorHex(note.data.color);
   const words = wordCount(content);
 
@@ -100,11 +83,7 @@ function NoteDetailContent({
   );
 
   const deleteNote = () => {
-    updateSnapshot((current) => ({
-      ...current,
-      nodes: current.nodes.filter((node) => node.id !== note.id),
-      edges: current.edges.filter((edge) => edge.source !== note.id && edge.target !== note.id),
-    }));
+    updateSnapshot((current) => removeCanvasNode(current, note.id));
     navigate("/notes");
   };
 
@@ -124,35 +103,21 @@ function NoteDetailContent({
             </Link>
           </Button>
           <div className="flex items-center gap-1">
-            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 />
-                  Delete
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Delete note?</DialogTitle>
-                  <DialogDescription>
-                    “{noteTitle(note)}” will be permanently removed from the canvas.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <DialogClose asChild>
-                    <Button variant="ghost">Cancel</Button>
-                  </DialogClose>
-                  <Button variant="destructive" onClick={deleteNote}>
-                    <Trash2 />
-                    Delete note
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <DeleteNodeDialog
+              node={{ type: "note", data: note.data }}
+              open={deleteOpen}
+              onOpenChange={setDeleteOpen}
+              onConfirm={deleteNote}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 />
+                Delete
+              </Button>
+            </DeleteNodeDialog>
             <Button asChild variant="outline" size="sm">
               <Link to={`/canvas?node=${note.id}`}>
                 <Workflow />
@@ -168,26 +133,10 @@ function NoteDetailContent({
               <span className={cn("size-2 rounded-full", noteColorClass(note.data.color))} />
               Note
             </span>
-            <div className="flex items-center gap-0.5">
-              {NOTE_COLORS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-label={`Set color ${key}`}
-                  title={key}
-                  onClick={() => updateNote({ color: key })}
-                  className="flex size-6 items-center justify-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring/50"
-                >
-                  <span
-                    className={cn(
-                      "size-4 rounded-full border border-black/10 dark:border-white/10",
-                      NOTE_COLOR_CLASSES[key],
-                      color === key && "ring-2 ring-foreground/40 ring-offset-2 ring-offset-canvas",
-                    )}
-                  />
-                </button>
-              ))}
-            </div>
+            <NoteColorSwatches
+              value={note.data.color}
+              onChange={(color) => updateNote({ color })}
+            />
           </div>
           <input
             value={note.data.title ?? ""}

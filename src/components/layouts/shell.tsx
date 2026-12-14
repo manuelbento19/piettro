@@ -8,8 +8,8 @@ import { ControlBridge } from "@/components/layouts/control-bridge";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
-import type { WorkspaceOutletContext } from "@/hooks/use-workspace-outlet";
-import { useWorkspaces } from "@/hooks/use-workspaces";
+import type { WorkspaceOutletContext } from "@/hooks/workspace/use-workspace-outlet";
+import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { AppSidebar } from "@/components/layouts/sidebar";
 
 export function AppShell() {

@@ -10,9 +10,9 @@ import {
   EntityListPage,
   type EntityCardAction,
 } from "@/components/entity-list";
-import { useCanvas } from "@/hooks/use-canvas";
-import { useWorkspaceOutlet } from "@/hooks/use-workspace-outlet";
-import { nodeIconColor } from "@/lib/canvas";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useWorkspaceOutlet } from "@/hooks/workspace/use-workspace-outlet";
+import { nodeIconColor, removeCanvasNode } from "@/lib/canvas";
 import { formatWordCount, wordCount } from "@/lib/format";
 import {
   getNotes,
@@ -50,11 +50,7 @@ export function NotesPage() {
   ];
 
   const deleteNote = (note: CanvasNote) => {
-    updateSnapshot((current) => ({
-      ...current,
-      nodes: current.nodes.filter((node) => node.id !== note.id),
-      edges: current.edges.filter((edge) => edge.source !== note.id && edge.target !== note.id),
-    }));
+    updateSnapshot((current) => removeCanvasNode(current, note.id));
     setDeleteTarget(null);
   };
 

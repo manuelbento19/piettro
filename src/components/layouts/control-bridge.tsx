@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
-import { useCanvas } from "@/hooks/use-canvas";
+import { useCanvas } from "@/hooks/canvas/use-canvas";
+import { useLatest } from "@/hooks/ui/use-latest";
 import { IPC_ERROR_CODES, errorMessage, reportError } from "@/lib/ipc";
 import { applyControlNote, createControlEdge, createControlNode } from "@/lib/control";
 import * as controlService from "@/services/control";
@@ -54,17 +55,10 @@ function ControlEvents({
   loading: boolean;
   updateSnapshot?: UpdateSnapshot;
 }) {
-  const workspaceRef = useRef(workspaceId);
-  const snapshotRef = useRef(snapshot);
-  const loadingRef = useRef(loading);
-  const updateRef = useRef(updateSnapshot);
-
-  useEffect(() => {
-    workspaceRef.current = workspaceId;
-    snapshotRef.current = snapshot;
-    loadingRef.current = loading;
-    updateRef.current = updateSnapshot;
-  }, [loading, snapshot, updateSnapshot, workspaceId]);
+  const workspaceRef = useLatest(workspaceId);
+  const snapshotRef = useLatest(snapshot);
+  const loadingRef = useLatest(loading);
+  const updateRef = useLatest(updateSnapshot);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,7 +206,7 @@ function ControlEvents({
       cancelled = true;
       unlistens.forEach((stop) => stop());
     };
-  }, []);
+  }, [loadingRef, snapshotRef, updateRef, workspaceRef]);
 
   return null;
 }

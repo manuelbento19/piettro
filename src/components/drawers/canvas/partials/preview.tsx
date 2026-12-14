@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
 import { useWatch, type Control } from "react-hook-form";
 import { cn } from "cn";
 
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { TERMINAL_THEMES } from "@/constants/canvas";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
+import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
 import { sessionSummary } from "@/lib/agents";
-import { resolveTerminalTheme, type ResolvedTheme } from "@/lib/terminal-theme";
+import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
-import { useThemeStore } from "@/stores/theme";
 import type { AgentPreset, ProviderInfo } from "@/types/agent";
 
 type Props = {
@@ -28,7 +27,7 @@ export function ConfigPreview({ control, providers, presets, kind, fallbackTitle
   const font = useWatch({ control, name: "font" });
   const presetId = useWatch({ control, name: "presetId" });
   const roleName = useWatch({ control, name: "roleName" });
-  const resolvedTheme = useAppResolvedTheme();
+  const resolvedTheme = useResolvedTheme();
 
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
   const selectedPreset = presets.find((candidate) => candidate.id === presetId) ?? null;
@@ -133,22 +132,4 @@ function Chip({ label }: { label: string }) {
       {label}
     </span>
   );
-}
-
-function useAppResolvedTheme(): ResolvedTheme {
-  const appTheme = useThemeStore((state) => state.theme);
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-  );
-
-  useEffect(() => {
-    if (appTheme !== "system") return;
-    const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemTheme(query.matches ? "dark" : "light");
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, [appTheme]);
-
-  return appTheme === "system" ? systemTheme : appTheme;
 }
