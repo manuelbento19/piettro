@@ -63,19 +63,22 @@ export function NodeTitle({ value = "", placeholder, onChange, className }: Prop
   }
 
   return (
-    <span
-      className={cn(
-        "min-w-0 flex-1 cursor-grab truncate text-sm font-medium select-none",
-        !value && "text-muted-foreground",
-        className,
-      )}
-      title={value || placeholder}
-      onDoubleClick={(event) => {
-        event.stopPropagation();
-        start();
-      }}
-    >
-      {value || placeholder}
-    </span>
+    <>
+      <span
+        className={cn(
+          "min-w-0 shrink cursor-grab truncate text-sm font-medium select-none",
+          !value && "text-muted-foreground",
+          className,
+        )}
+        title={value || placeholder}
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          start();
+        }}
+      >
+        {value || placeholder}
+      </span>
+      <span aria-hidden className="h-full min-w-0 flex-1 cursor-grab" />
+    </>
   );
 }

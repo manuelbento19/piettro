@@ -40,7 +40,7 @@ export function NodeFrame({
       />
       <div
         className={cn(
-          "relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
+          "canvas-node-card relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]",
           selected ? "border-primary/40 ring-2 ring-primary/60" : "border-border/80",
           className,
         )}

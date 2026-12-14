@@ -22,10 +22,20 @@ import {
   type EdgeChangeset,
   type NodeChangeset,
   type NodeProps,
+  type Viewport,
 } from "@xyflow/react";
 import { cn } from "cn";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
@@ -151,12 +161,12 @@ function CanvasBoard({
   snapshot: CanvasSnapshot;
   updateSnapshot: (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
 }) {
-  const nodes = useMemo(() => snapshot.nodes.map(toFlowNode), [snapshot.nodes]);
-  const edges = useMemo(() => snapshot.edges.map(toFlowEdge), [snapshot.edges]);
   const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
   const [searchParams, setSearchParams] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
   const focusedNode = useRef(false);
+  const [maximized, setMaximized] = useState<{ id: string; viewport: Viewport } | null>(null);
+  const maximizedRef = useRef<{ id: string; viewport: Viewport } | null>(null);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
   const [deleteNodeId, setDeleteNodeId] = useState<string | null>(null);
@@ -165,6 +175,25 @@ function CanvasBoard({
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
   } | null>(null);
+  const nodes = useMemo(
+    () =>
+      snapshot.nodes.map(toFlowNode).map((node) => {
+        if (!maximized) return node;
+        if (node.id === maximized.id) {
+          return { ...node, zIndex: 50, className: "canvas-node-maximized" };
+        }
+        return {
+          ...node,
+          className: "pointer-events-none opacity-0 transition-opacity duration-200",
+        };
+      }),
+    [maximized, snapshot.nodes],
+  );
+  const edges = useMemo(
+    () =>
+      snapshot.edges.map(toFlowEdge).map((edge) => (maximized ? { ...edge, hidden: true } : edge)),
+    [maximized, snapshot.edges],
+  );
   const deleteNode = deleteNodeId ? (nodes.find((node) => node.id === deleteNodeId) ?? null) : null;
 
   const updateNodes = useCallback(
@@ -205,6 +234,52 @@ function CanvasBoard({
     updateNodes((current) => current.map((node) => ({ ...node, selected: false })));
     updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
   }, [updateEdges, updateNodes]);
+
+  useEffect(() => {
+    maximizedRef.current = maximized;
+  }, [maximized]);
+
+  const restoreView = useCallback(() => {
+    const current = maximizedRef.current;
+    if (!current) return;
+    maximizedRef.current = null;
+    setMaximized(null);
+    void setViewport(current.viewport, { duration: 250 });
+  }, [setViewport]);
+
+  const onNodeDoubleClick = useCallback(
+    (event: ReactMouseEvent, node: FlowNode) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest(".node-drag-handle")) return;
+      if (target.closest("button, a, input, textarea, select, [role='menuitem'], .nodrag")) return;
+      event.preventDefault();
+      if (maximizedRef.current) {
+        restoreView();
+        return;
+      }
+      const next = { id: node.id, viewport: getViewport() };
+      clearSelection();
+      maximizedRef.current = next;
+      setMaximized(next);
+    },
+    [clearSelection, getViewport, restoreView],
+  );
+
+  useEffect(() => {
+    if (!maximized) return;
+    const node = getNodes().find((candidate) => candidate.id === maximized.id);
+    if (!node) {
+      restoreView();
+      return;
+    }
+    void fitView({ nodes: [{ id: maximized.id }], padding: { x: "7%", y: "11%" }, duration: 250 });
+  }, [fitView, getNodes, maximized, restoreView]);
+
+  useEffect(() => {
+    if (!maximized) return;
+    if (snapshot.nodes.some((node) => node.id === maximized.id)) return;
+    restoreView();
+  }, [maximized, restoreView, snapshot.nodes]);
 
   const cloneNodes = useCallback(
     (source: FlowNode[]) => {
@@ -267,6 +342,7 @@ function CanvasBoard({
   }, [fitView, getNodes, searchParams, setSearchParams, updateEdges, updateNodes]);
 
   const persistViewport = useDebouncedCallback(() => {
+    if (maximizedRef.current) return;
     const viewport = getViewport();
     void workspaceService.setViewport({
       id: workspace.id,
@@ -376,6 +452,10 @@ function CanvasBoard({
   useKeyboardShortcut(
     { key: "Escape" },
     () => {
+      if (maximizedRef.current) {
+        restoreView();
+        return;
+      }
       if (armedKind) {
         setArmedKind(null);
         return;
@@ -399,15 +479,20 @@ function CanvasBoard({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={boardRef} className="h-full w-full border border-border/70 rounded-md">
+        <div ref={boardRef} className="relative h-full w-full border border-border/70 rounded-md">
           <ReactFlow<FlowNode, Edge>
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onNodeDoubleClick={onNodeDoubleClick}
+            nodesDraggable={!maximized}
+            zoomOnDoubleClick={!maximized}
+            maxZoom={maximized ? 4 : 2}
             onMoveEnd={persistViewport}
             onPaneClick={(event) => {
+              if (maximized) return;
               if (!armedKind) return;
               const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
               if (armedKind === "note") {
@@ -427,6 +512,7 @@ function CanvasBoard({
             deleteKeyCode={null}
             onPaneContextMenu={(event) => {
               event.preventDefault();
+              if (maximized) return;
               setMenuNodeId(null);
               setMenuEdgeId(null);
               clearSelection();
@@ -446,49 +532,60 @@ function CanvasBoard({
             }}
             isValidConnection={(connection) => CanvasRole.canConnect(connection, getNodes(), edges)}
           >
-            <Background gap={26} size={2} color="var(--canvas-grid)" />
-            <Controls showInteractive={false} />
-            <Panel position="top-center">
-              <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-popover/80 p-1 shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-                <ToolButton
-                  icon={MousePointer2}
-                  label="Select"
-                  active={!armedKind}
-                  onClick={() => {
-                    setArmedKind(null);
-                    clearSelection();
-                  }}
-                />
-                <ToolButton
-                  icon={StickyNote}
-                  label="Note"
-                  active={armedKind === "note"}
-                  onClick={() => setArmedKind("note")}
-                />
-                <ToolButton
-                  icon={SquareTerminal}
-                  label="Terminal"
-                  active={armedKind === "terminal"}
-                  onClick={() => setArmedKind("terminal")}
-                />
-              </div>
-            </Panel>
-            <Panel position="bottom-right">
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-popover/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground backdrop-blur">
-                <span>{nodes.length} nodes</span>
-                <span className="text-border">·</span>
-                <span>{edges.length} links</span>
-              </div>
-            </Panel>
-            {armedKind && (
-              <Panel position="bottom-center">
-                <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-popover/90 px-3 py-1.5 text-xs text-muted-foreground shadow-[0_0_30px_-10px_var(--primary)] backdrop-blur">
-                  <Crosshair className="size-3.5 text-primary" />
-                  Click anywhere to place the {armedKind} · Esc cancels
-                </div>
-              </Panel>
+            {!maximized && (
+              <>
+                <Background gap={26} size={2} color="var(--canvas-grid)" />
+                <Controls showInteractive={false} />
+                <Panel position="top-center">
+                  <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-popover/80 p-1 shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+                    <ToolButton
+                      icon={MousePointer2}
+                      label="Select"
+                      active={!armedKind}
+                      onClick={() => {
+                        setArmedKind(null);
+                        clearSelection();
+                      }}
+                    />
+                    <ToolButton
+                      icon={StickyNote}
+                      label="Note"
+                      active={armedKind === "note"}
+                      onClick={() => setArmedKind("note")}
+                    />
+                    <ToolButton
+                      icon={SquareTerminal}
+                      label="Terminal"
+                      active={armedKind === "terminal"}
+                      onClick={() => setArmedKind("terminal")}
+                    />
+                  </div>
+                </Panel>
+                <Panel position="bottom-right">
+                  <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-popover/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground backdrop-blur">
+                    <span>{nodes.length} nodes</span>
+                    <span className="text-border">·</span>
+                    <span>{edges.length} links</span>
+                  </div>
+                </Panel>
+                {armedKind && (
+                  <Panel position="bottom-center">
+                    <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-popover/90 px-3 py-1.5 text-xs text-muted-foreground shadow-[0_0_30px_-10px_var(--primary)] backdrop-blur">
+                      <Crosshair className="size-3.5 text-primary" />
+                      Click anywhere to place the {armedKind} · Esc cancels
+                    </div>
+                  </Panel>
+                )}
+              </>
             )}
           </ReactFlow>
+          {maximized && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[60] flex justify-center">
+              <div className="flex items-center gap-2 rounded-full border border-border/60 bg-popover/90 px-3 py-1.5 text-xs text-muted-foreground shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] backdrop-blur">
+                Esc or double-click the header to restore
+              </div>
+            </div>
+          )}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
