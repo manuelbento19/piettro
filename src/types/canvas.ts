@@ -17,6 +17,7 @@ export interface CanvasNodeData extends Record<string, unknown> {
   agent?: string;
   roleName?: string;
   roleText?: string;
+  promptIds?: string[];
   autoStart?: boolean;
   icon?: WorkspaceIcon;
   accent?: WorkspaceColor;

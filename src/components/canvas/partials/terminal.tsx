@@ -80,6 +80,7 @@ export function TerminalNode({ id, data, selected, kind, isConnectable }: Props)
     sessionKind,
     provider,
     config,
+    prompts: state.prompts,
     workspacePath,
     workspaceId: workspace.id,
   });

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { TERMINAL_THEMES } from "@/constants/canvas";
-import { getProviderName, providerConsumesConfig } from "@/lib/agents";
+import { getProviderName, providerConsumesConfig, resolvePromptEntries } from "@/lib/agents";
 import { nodeIconColor } from "@/lib/canvas";
 import {
   terminalAccentHex,
@@ -86,6 +86,11 @@ export function TerminalDetailsDialog({
   const agent = configAware ? terminal.data.agent?.trim() : "";
   const roleName = terminal.data.roleName?.trim() ?? "";
   const roleText = terminal.data.roleText?.trim() ?? "";
+  const promptIds = Array.isArray(terminal.data.promptIds) ? terminal.data.promptIds : [];
+  const selectedPrompts = resolvePromptEntries(promptIds, state.prompts);
+  const missingPromptCount = promptIds.filter(
+    (id) => !state.prompts.some((prompt) => prompt.id === id),
+  ).length;
 
   const handleOpenCanvas = () => {
     setOpen(false);
@@ -173,7 +178,7 @@ export function TerminalDetailsDialog({
             <DetailCard label="Accent" value={accentLabel} fallback="Default" />
           </div>
 
-          {isAgent && (roleName || roleText) ? (
+          {isAgent && (roleName || roleText || promptIds.length > 0) ? (
             <div className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
               <div className="flex items-center gap-2">
                 <UserRound className="size-3.5 text-muted-foreground" />
@@ -181,11 +186,35 @@ export function TerminalDetailsDialog({
                   Role
                 </p>
               </div>
-              <p className="mt-2 text-[12px] font-medium">{roleName || "Custom role"}</p>
+              <p className="mt-2 text-[12px] font-medium">
+                {roleName || selectedPrompts[0]?.name || "Custom role"}
+              </p>
               {roleText ? (
                 <p className="mt-1 line-clamp-4 text-[11px] leading-relaxed text-muted-foreground">
                   {roleText}
                 </p>
+              ) : null}
+              {promptIds.length > 0 ? (
+                <div className="mt-3 border-t border-border/60 pt-2.5">
+                  <p className="text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                    Prompt vault
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {selectedPrompts.map((prompt) => (
+                      <span
+                        key={prompt.id}
+                        className="max-w-full truncate rounded-full border border-border/70 bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground"
+                      >
+                        {prompt.name}
+                      </span>
+                    ))}
+                    {missingPromptCount > 0 ? (
+                      <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+                        {missingPromptCount} unavailable
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
               ) : null}
             </div>
           ) : null}

@@ -19,6 +19,8 @@ import { Form } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
+import { composeRoleInstructions, resolvePromptEntries } from "@/lib/agents";
+import { MAX_INSTRUCTION_BYTES, utf8ByteLength } from "@/lib/text";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
 import { useAgentsStore } from "@/stores/agents";
 import type { CanvasNodeData } from "@/types/canvas";
@@ -59,7 +61,7 @@ export function ConfigDialog({
   onSubmit,
 }: Props) {
   const { state } = useAgentsStore();
-  const { providers, presets } = state;
+  const { providers, presets, prompts } = state;
   const [tab, setTab] = useState<Tab>("details");
 
   const provider = useWatch({ control: form.control, name: "provider" });
@@ -80,12 +82,26 @@ export function ConfigDialog({
   };
 
   const submit = form.handleSubmit((values) => {
+    form.clearErrors("roleText");
+    if (values.provider) {
+      const selected = resolvePromptEntries(values.promptIds, prompts);
+      const combined = composeRoleInstructions(values.roleText, selected);
+      if (utf8ByteLength(combined) > MAX_INSTRUCTION_BYTES) {
+        form.setError("roleText", {
+          message: `Role and attached prompts exceed the ${MAX_INSTRUCTION_BYTES}-byte limit.`,
+        });
+        setTab("role");
+        return;
+      }
+    }
+
     onSubmit({
       title: values.title || defaultTitle,
       provider: values.provider,
       presetId: values.provider ? values.presetId : "",
       roleName: values.provider ? values.roleName.trim() : "",
       roleText: values.provider ? values.roleText.trim() : "",
+      promptIds: values.provider ? values.promptIds : [],
       icon: values.provider ? undefined : values.icon,
       accent: values.accent,
       theme: values.theme,
@@ -152,6 +168,7 @@ export function ConfigDialog({
                 control={form.control}
                 providers={providers}
                 presets={presets}
+                prompts={prompts}
                 kind={kind}
                 fallbackTitle={fallbackTitle}
               />

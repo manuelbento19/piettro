@@ -1,15 +1,17 @@
-import type { AgentPreset, ProviderInfo } from "@/types/agent";
+import type { AgentPreset, PromptEntry, ProviderInfo } from "@/types/agent";
 import { create } from "@bentoo/state-man";
 
 export interface AgentsState {
   providers: ProviderInfo[];
   presets: AgentPreset[];
+  prompts: PromptEntry[];
   refreshing: boolean;
 }
 
 export const AGENTS_INITIAL: AgentsState = {
   providers: [],
   presets: [],
+  prompts: [],
   refreshing: false,
 };
 

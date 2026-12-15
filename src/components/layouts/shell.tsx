@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
 import type { WorkspaceOutletContext } from "@/hooks/workspace/use-workspace-outlet";
+import { usePromptVault } from "@/hooks/agent/use-prompt-vault";
 import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { AppSidebar } from "@/components/layouts/sidebar";
 
 export function AppShell() {
+  usePromptVault();
   const { workspaces, activeId, loading, error, retry } = useWorkspaces();
   const activeWorkspace = workspaces.find((w) => w.id === activeId) ?? null;
   const { pathname } = useLocation();

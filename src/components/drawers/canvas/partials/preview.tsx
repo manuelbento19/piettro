@@ -5,20 +5,28 @@ import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { TERMINAL_THEMES } from "@/constants/canvas";
 import { WORKSPACE_COLOR_HEX } from "@/constants/workspace";
 import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
-import { sessionSummary } from "@/lib/agents";
+import { resolvePromptEntries, sessionSummary } from "@/lib/agents";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import type { ConfigureNodeValues } from "@/schemas/canvas";
-import type { AgentPreset, ProviderInfo } from "@/types/agent";
+import type { AgentPreset, PromptEntry, ProviderInfo } from "@/types/agent";
 
 type Props = {
   control: Control<ConfigureNodeValues>;
   providers: ProviderInfo[];
   presets: AgentPreset[];
+  prompts: PromptEntry[];
   kind: "terminal" | "agent";
   fallbackTitle: string;
 };
 
-export function ConfigPreview({ control, providers, presets, kind, fallbackTitle }: Props) {
+export function ConfigPreview({
+  control,
+  providers,
+  presets,
+  prompts,
+  kind,
+  fallbackTitle,
+}: Props) {
   const provider = useWatch({ control, name: "provider" }) ?? null;
   const title = useWatch({ control, name: "title" });
   const icon = useWatch({ control, name: "icon" });
@@ -27,6 +35,7 @@ export function ConfigPreview({ control, providers, presets, kind, fallbackTitle
   const font = useWatch({ control, name: "font" });
   const presetId = useWatch({ control, name: "presetId" });
   const roleName = useWatch({ control, name: "roleName" });
+  const promptIds = useWatch({ control, name: "promptIds" }) ?? [];
   const resolvedTheme = useResolvedTheme();
 
   const selectedProvider = providers.find((candidate) => candidate.id === provider) ?? null;
@@ -42,6 +51,7 @@ export function ConfigPreview({ control, providers, presets, kind, fallbackTitle
       ? `"${font}", "Geist Mono", Menlo, monospace`
       : '"Geist Mono", Menlo, monospace';
   const summary = sessionSummary({ provider, presetId, roleName }, providers, presets);
+  const selectedPrompts = resolvePromptEntries(promptIds, prompts);
 
   const glyph = (
     <NodeGlyph
@@ -112,6 +122,9 @@ export function ConfigPreview({ control, providers, presets, kind, fallbackTitle
         <Chip label={font} />
         {selectedPreset ? <Chip label={selectedPreset.name} /> : null}
         {roleName.trim() ? <Chip label={roleName.trim()} /> : null}
+        {selectedPrompts.map((prompt) => (
+          <Chip key={prompt.id} label={prompt.name} />
+        ))}
       </div>
 
       <p className="mt-auto text-[10px] leading-relaxed text-muted-foreground">

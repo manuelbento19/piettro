@@ -11,6 +11,7 @@ export const configureNodeSchema = z.object({
   presetId: z.string(),
   roleName: z.string().trim().max(60, "Keep the role name under 60 characters."),
   roleText: z.string().max(8000, "Keep the responsibility under 8000 characters."),
+  promptIds: z.array(z.string()),
   icon: z.enum(WORKSPACE_ICON_CHOICES),
   accent: z.enum(WORKSPACE_COLOR_CHOICES),
   theme: z.enum(TERMINAL_THEME_IDS),
@@ -35,6 +36,7 @@ export function configureNodeDefaults(
     presetId: data.presetId ?? "",
     roleName: data.roleName ?? "",
     roleText: data.roleText ?? "",
+    promptIds: Array.isArray(data.promptIds) ? data.promptIds : [],
     icon: data.icon ?? "terminal",
     accent: data.accent ?? "cobalt",
     theme: TERMINAL_THEME_IDS.includes(data.theme as TerminalTheme)

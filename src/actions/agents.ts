@@ -1,6 +1,12 @@
 import * as agentService from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
-import type { AgentPreset, AgentPresetInput, ProviderInfo } from "@/types/agent";
+import type {
+  AgentPreset,
+  AgentPresetInput,
+  PromptEntry,
+  PromptInput,
+  ProviderInfo,
+} from "@/types/agent";
 
 export async function loadProviders(setState: AgentsSetState): Promise<ProviderInfo[]> {
   const providers = await agentService.listProviders();
@@ -50,5 +56,41 @@ export async function removeAgentPreset(setState: AgentsSetState, id: string): P
   setState((prev) => ({
     ...prev!,
     presets: prev!.presets.filter((preset) => preset.id !== id),
+  }));
+}
+
+export async function loadPrompts(setState: AgentsSetState): Promise<PromptEntry[]> {
+  const prompts = await agentService.listPrompts();
+  setState((prev) => ({ ...prev!, prompts }));
+  return prompts;
+}
+
+export async function createPrompt(
+  setState: AgentsSetState,
+  input: PromptInput,
+): Promise<PromptEntry> {
+  const prompt = await agentService.createPrompt(input);
+  setState((prev) => ({ ...prev!, prompts: [...prev!.prompts, prompt] }));
+  return prompt;
+}
+
+export async function updatePrompt(
+  setState: AgentsSetState,
+  id: string,
+  input: PromptInput,
+): Promise<PromptEntry> {
+  const prompt = await agentService.updatePrompt({ id, ...input });
+  setState((prev) => ({
+    ...prev!,
+    prompts: prev!.prompts.map((candidate) => (candidate.id === id ? prompt : candidate)),
+  }));
+  return prompt;
+}
+
+export async function removePrompt(setState: AgentsSetState, id: string): Promise<void> {
+  await agentService.deletePrompt(id);
+  setState((prev) => ({
+    ...prev!,
+    prompts: prev!.prompts.filter((prompt) => prompt.id !== id),
   }));
 }

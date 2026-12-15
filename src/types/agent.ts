@@ -14,6 +14,19 @@ export interface RoleSpec {
   instructions: string;
 }
 
+export interface PromptEntry {
+  id: string;
+  name: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PromptInput {
+  name: string;
+  content: string;
+}
+
 interface ProviderCapabilities {
   interactivePty: boolean;
   structuredMessages: boolean;

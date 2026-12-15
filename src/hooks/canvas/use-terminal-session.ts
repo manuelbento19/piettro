@@ -8,7 +8,7 @@ import { roleFromData } from "@/lib/agents";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
 import * as terminalService from "@/services/terminal";
-import type { AgentLaunchConfig, RoleSpec } from "@/types/agent";
+import type { AgentLaunchConfig, PromptEntry, RoleSpec } from "@/types/agent";
 import type { CanvasNodeData } from "@/types/canvas";
 import type { SessionKind, TerminalEvent } from "@/types/terminal";
 
@@ -21,6 +21,7 @@ type Options = {
   sessionKind: SessionKind;
   provider: string | undefined;
   config: AgentLaunchConfig | undefined;
+  prompts: PromptEntry[];
   workspacePath: string | undefined;
   workspaceId: string;
 };
@@ -32,6 +33,7 @@ export function useTerminalSession({
   sessionKind,
   provider,
   config,
+  prompts,
   workspacePath,
   workspaceId,
 }: Options) {
@@ -45,7 +47,7 @@ export function useTerminalSession({
   const [status, setStatus] = useState<TerminalStatus>(isAgent ? "idle" : "starting");
   const [failure, setFailure] = useState<string | null>(null);
   const [launchRole, setLaunchRole] = useState<RoleSpec | undefined>(() =>
-    isAgent ? roleFromData(data) : undefined,
+    isAgent ? roleFromData(data, prompts) : undefined,
   );
   const startSpecRef = useRef({
     kind: sessionKind,
@@ -102,7 +104,7 @@ export function useTerminalSession({
 
   const launch = () => {
     desiredRef.current = true;
-    setLaunchRole(isAgent ? roleFromData(data) : undefined);
+    setLaunchRole(isAgent ? roleFromData(data, prompts) : undefined);
     setFailure(null);
     setStatus("starting");
     setActive(true);

@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import type { AgentPreset, AgentPresetInput, ProviderInfo } from "@/types/agent";
+import type {
+  AgentPreset,
+  AgentPresetInput,
+  PromptEntry,
+  PromptInput,
+  ProviderInfo,
+} from "@/types/agent";
 
 type UpdatePresetDTO = AgentPresetInput & {
   id: string;
@@ -29,4 +35,24 @@ export function updatePreset({
 
 export function deletePreset(id: string): Promise<void> {
   return invoke("agent_preset_delete", { id });
+}
+
+type UpdatePromptDTO = PromptInput & {
+  id: string;
+};
+
+export function listPrompts(): Promise<PromptEntry[]> {
+  return invoke<PromptEntry[]>("prompt_list");
+}
+
+export function createPrompt({ name, content }: PromptInput): Promise<PromptEntry> {
+  return invoke<PromptEntry>("prompt_create", { name, content });
+}
+
+export function updatePrompt({ id, name, content }: UpdatePromptDTO): Promise<PromptEntry> {
+  return invoke<PromptEntry>("prompt_update", { id, name, content });
+}
+
+export function deletePrompt(id: string): Promise<void> {
+  return invoke("prompt_delete", { id });
 }
