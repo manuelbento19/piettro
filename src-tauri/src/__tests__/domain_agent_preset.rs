@@ -13,6 +13,7 @@ fn rejects_an_empty_name() {
 #[test]
 fn only_accepts_known_providers() {
     assert_eq!(validate_provider("opencode").unwrap(), "opencode");
+    assert_eq!(validate_provider("copilot").unwrap(), "copilot");
     assert_eq!(
         validate_provider("not-a-provider").unwrap_err().code(),
         "invalid_input"

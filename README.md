@@ -76,8 +76,9 @@ Piettro detects these CLIs on `PATH` and shows their status in the sidebar:
 | `claude` | `claude` | Claude Code |
 | `antigravity` | `agy` | Antigravity |
 | `codex` | `codex` | Codex |
+| `copilot` | `copilot` | [Muse](https://github.com/github/copilot-cli); uses preset `model` and `agent`; sign in once with `copilot login` |
 
-Restart Piettro or refresh Providers after installing a CLI. Commands come from a fixed allowlist; arbitrary commands are not accepted. **Presets** are reusable launch settings (only OpenCode consumes `model` and `agent`). **Roles** are short instructions written to `.piettro/agents/<slug>/` as `AGENTS.md` and `CLAUDE.md`.
+Restart Piettro or refresh Providers after installing a CLI. Commands come from a fixed allowlist; arbitrary commands are not accepted. **Presets** are reusable launch settings (only OpenCode and Copilot consume `model` and `agent`). **Roles** are short instructions written to `.piettro/agents/<slug>/` as `AGENTS.md` and `CLAUDE.md`.
 
 ## CLI
 

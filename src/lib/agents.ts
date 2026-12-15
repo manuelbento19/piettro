@@ -3,7 +3,7 @@ import type { ProviderIconComponent } from "@/components/agents/provider-icons";
 import type { AgentPreset, ProviderInfo, RoleSpec } from "@/types/agent";
 import { Bot, Terminal } from "lucide-react";
 
-const CONFIG_AWARE_PROVIDERS = new Set(["opencode"]);
+const CONFIG_AWARE_PROVIDERS = new Set(["opencode", "copilot"]);
 
 export function getAgentIcon(providerId: string | null | undefined): ProviderIconComponent {
   if (!providerId) return Terminal;

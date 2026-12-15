@@ -9,7 +9,7 @@ const MAX_CONFIG_VALUE_LEN: usize = 200;
 
 /// Every provider the application knows about. The registry is a closed
 /// allowlist: a preset can only ever reference a provider named here.
-pub const ALLOWED_PROVIDERS: [&str; 4] = ["opencode", "claude", "antigravity", "codex"];
+pub const ALLOWED_PROVIDERS: [&str; 5] = ["opencode", "claude", "antigravity", "codex", "copilot"];
 
 /// Provider-specific launch configuration. Only some providers consume it, but
 /// it is always validated before it can reach a launch path.
