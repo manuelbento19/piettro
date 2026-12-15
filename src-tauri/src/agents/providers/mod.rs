@@ -8,6 +8,7 @@ use crate::domain::agent_preset::AgentLaunchConfig;
 use crate::errors::{AppError, AppResult};
 
 pub mod cli;
+pub mod copilot;
 pub mod opencode;
 
 /// A supported coding-agent CLI.

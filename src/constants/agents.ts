@@ -2,6 +2,7 @@ import {
   AntigravityIcon,
   ClaudeIcon,
   CodexIcon,
+  CopilotIcon,
   OpenCodeIcon,
   type ProviderIconComponent,
 } from "@/components/agents/provider-icons";
@@ -11,12 +12,14 @@ export const AGENT_ICON_COMPONENTS: Record<string, ProviderIconComponent> = {
   claude: ClaudeIcon,
   antigravity: AntigravityIcon,
   codex: CodexIcon,
+  copilot: CopilotIcon,
 };
 
 export const PROVIDER_ICON_COLORS: Record<string, string> = {
   claude: "#D97757",
   antigravity: "#4285F4",
   codex: "#7A9DFF",
+  copilot: "#8957E5",
 };
 
 export const DEFAULT_PROVIDER_ID = "opencode";

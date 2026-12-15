@@ -174,6 +174,7 @@ describe("agent presets", () => {
 describe("agent helpers", () => {
   it("knows which providers consume config", () => {
     expect(providerConsumesConfig("opencode")).toBe(true);
+    expect(providerConsumesConfig("copilot")).toBe(true);
     expect(providerConsumesConfig("claude")).toBe(false);
   });
 
@@ -181,6 +182,7 @@ describe("agent helpers", () => {
     const reviewer: AgentPreset = { ...preset, provider: "claude", config: {} };
     expect(presetAppliesTo(reviewer, "claude")).toBe(true);
     expect(presetAppliesTo(reviewer, "opencode")).toBe(true);
+    expect(presetAppliesTo(reviewer, "copilot")).toBe(true);
     expect(presetAppliesTo(reviewer, "codex")).toBe(false);
   });
 
@@ -211,6 +213,7 @@ describe("agent helpers", () => {
     expect(getProviderName(providers, "opencode")).toBe("OpenCode");
     expect(getProviderName(providers, "missing")).toBe("missing");
     expect(getAgentIcon("opencode")).toBeTruthy();
+    expect(getAgentIcon("copilot")).toBeTruthy();
     expect(getAgentIcon(null)).toBeTruthy();
   });
 });

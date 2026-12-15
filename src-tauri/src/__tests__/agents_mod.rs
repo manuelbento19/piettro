@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn registry_lists_every_agent_with_a_unique_id() {
     let ids: Vec<&str> = all().iter().map(|provider| provider.id()).collect();
-    for expected in ["opencode", "claude", "antigravity", "codex"] {
+    for expected in ["opencode", "claude", "antigravity", "codex", "copilot"] {
         assert!(ids.contains(&expected), "{expected} should be registered");
     }
     let mut unique = ids.clone();

@@ -53,6 +53,7 @@ pub fn all() -> Vec<Box<dyn providers::AgentProvider>> {
         Box::new(CLAUDE),
         Box::new(ANTIGRAVITY),
         Box::new(CODEX),
+        Box::new(providers::copilot::CopilotProvider),
     ]
 }
 
