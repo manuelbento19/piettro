@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { RoleSpec } from "@/types/agent";
 import type { SessionInfo, TerminalEvent, TerminalSpec } from "@/types/terminal";
 
 export function start(
@@ -38,4 +39,8 @@ export function killByNode(nodeId: string): Promise<void> {
 
 export function list(): Promise<SessionInfo[]> {
   return invoke<SessionInfo[]>("terminal_list");
+}
+
+export function syncRole(nodeId: string, role?: RoleSpec): Promise<{ live: boolean }> {
+  return invoke<{ live: boolean }>("terminal_sync_role", { nodeId, role: role ?? null });
 }

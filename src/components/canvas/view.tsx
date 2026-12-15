@@ -43,6 +43,7 @@ import { MaximizeBackdrop } from "./partials/maximize-backdrop";
 import { CanvasMiniMap } from "./partials/minimap";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
+import { PromptVaultPopover } from "./partials/prompt-vault";
 import { CanvasStats } from "./partials/stats";
 import { CanvasToolbar } from "./partials/toolbar";
 
@@ -394,6 +395,7 @@ function CanvasBoard({
                   }}
                   onArm={setArmedKind}
                 />
+                <PromptVaultPopover />
                 <CanvasStats nodes={nodes.length} edges={edges.length} />
                 {armedKind && (
                   <Panel position="bottom-center">
