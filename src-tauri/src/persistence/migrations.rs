@@ -7,6 +7,9 @@ pub fn migrations() -> Migrations<'static> {
         M::up(include_str!("migrations/0002_canvas.sql")),
         M::up(include_str!("migrations/0003_agent_presets.sql")),
         M::up(include_str!("migrations/0004_app_settings.sql")),
+        M::up(include_str!("migrations/0005_prompts.sql")),
+        M::up(include_str!("migrations/0006_seed_prompts.sql")),
+        M::up(include_str!("migrations/0007_update_master_prompts.sql")),
     ])
 }
 

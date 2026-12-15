@@ -8,6 +8,7 @@ mod session;
 pub use events::TerminalEvent;
 pub use manager::TerminalManager;
 pub use role::RoleSpec;
+pub(crate) use role::prepare as prepare_role;
 
 use serde::{Deserialize, Serialize};
 

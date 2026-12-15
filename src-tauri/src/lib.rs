@@ -58,6 +58,10 @@ pub fn run() {
             commands::agent::agent_preset_create,
             commands::agent::agent_preset_update,
             commands::agent::agent_preset_delete,
+            commands::prompt::prompt_list,
+            commands::prompt::prompt_create,
+            commands::prompt::prompt_update,
+            commands::prompt::prompt_delete,
             commands::settings::settings_get,
             commands::settings::settings_set,
             commands::terminal::terminal_start,
@@ -66,6 +70,7 @@ pub fn run() {
             commands::terminal::terminal_kill,
             commands::terminal::terminal_kill_by_node,
             commands::terminal::terminal_list,
+            commands::terminal::terminal_sync_role,
             commands::terminal::terminal_attach_by_node,
             commands::control::control_respond,
         ])
