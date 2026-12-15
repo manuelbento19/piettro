@@ -582,6 +582,24 @@
   fill: currentColor;
 }
 
+.react-flow__controls-button.canvas-minimap-toggle svg {
+  fill: none;
+  stroke: currentColor;
+}
+
+.react-flow__controls-button.canvas-minimap-toggle[aria-pressed="true"] {
+  color: var(--primary);
+}
+
+.react-flow__minimap.canvas-minimap {
+  --xy-minimap-background-color: color-mix(in oklab, var(--popover) 82%, transparent);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  box-shadow: 0 24px 48px -30px rgb(0 0 0 / 0.85);
+  backdrop-filter: blur(14px);
+}
+
 .react-flow__edge-path {
   stroke: var(--border);
   stroke-width: 1.5;

@@ -1,6 +1,7 @@
-import { Crosshair, LoaderCircle } from "lucide-react";
+import { Crosshair, LoaderCircle, Map as MapIcon } from "lucide-react";
 import {
   Background,
+  ControlButton,
   Controls,
   Panel,
   ReactFlow,
@@ -39,6 +40,7 @@ import type { CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
 import { CanvasContextMenu } from "./partials/context-menu";
 import { MaximizeBackdrop } from "./partials/maximize-backdrop";
+import { CanvasMiniMap } from "./partials/minimap";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { CanvasStats } from "./partials/stats";
@@ -116,6 +118,7 @@ function CanvasBoard({
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
   const [deleteNodeId, setDeleteNodeId] = useState<string | null>(null);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
+  const [minimapVisible, setMinimapVisible] = useState(true);
   const [pending, setPending] = useState<{
     kind: "terminal" | "agent" | "note";
     position: { x: number; y: number };
@@ -371,7 +374,18 @@ function CanvasBoard({
             {maximized && <MaximizeBackdrop />}
             {!maximized && (
               <>
-                <Controls showInteractive={false} />
+                <Controls showInteractive={false}>
+                  <ControlButton
+                    className="canvas-minimap-toggle"
+                    onClick={() => setMinimapVisible((visible) => !visible)}
+                    title={minimapVisible ? "Hide minimap" : "Show minimap"}
+                    aria-label={minimapVisible ? "Hide minimap" : "Show minimap"}
+                    aria-pressed={minimapVisible}
+                  >
+                    <MapIcon className="size-3.5" />
+                  </ControlButton>
+                </Controls>
+                {minimapVisible && <CanvasMiniMap />}
                 <CanvasToolbar
                   armedKind={armedKind}
                   onSelect={() => {
