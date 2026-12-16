@@ -19,6 +19,7 @@ permissions:
 jobs:
   publish:
     name: publish (${{ matrix.platform }} ${{ matrix.target }})
+    environment: prod
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 90
     strategy:
