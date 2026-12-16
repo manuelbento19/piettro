@@ -147,7 +147,8 @@ describe("SettingsDialog analytics consent", () => {
 
     expect(await screen.findByText("Piettro")).toBeInTheDocument();
     expect(screen.getByText(`v${__APP_VERSION__}`)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /report an issue/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /report an issue/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /email/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /contact & social/i }));
 

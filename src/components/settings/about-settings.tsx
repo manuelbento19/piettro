@@ -82,17 +82,17 @@ export function AboutSettings() {
             description="Help others discover Piettro"
           />
           <LinkCard
-              href={LINKS.issues}
-              icon={LifeBuoy}
-              title="Report an issue"
-              description="Bugs and feature requests"
-            />
-            <LinkCard
-              href={LINKS.github}
-              icon={GithubIcon}
-              title="GitHub"
-              description="Follow @manuelbento19"
-            />
+            href={LINKS.issues}
+            icon={LifeBuoy}
+            title="Report an issue"
+            description="Bugs and feature requests"
+          />
+          <LinkCard
+            href={LINKS.github}
+            icon={GithubIcon}
+            title="GitHub"
+            description="Follow @manuelbento19"
+          />
         </div>
       </section>
 
@@ -129,7 +129,7 @@ export function AboutSettings() {
             Contact &amp; social
           </span>
           <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            {connectOpen ? "Hide" : "6 links"}
+            {connectOpen ? "Hide" : "4 links"}
             <ChevronDown
               className={cn("size-4 transition-transform", connectOpen && "rotate-180")}
             />
@@ -138,14 +138,13 @@ export function AboutSettings() {
 
         {connectOpen && (
           <div id="contact-social-links" className="mt-2 grid gap-2 sm:grid-cols-2">
-            
             <LinkCard
               href={LINKS.email}
               icon={Mail}
               title="Email"
               description="manuelbentomb.223@hotmail.com"
             />
-            
+
             <LinkCard href={LINKS.x} icon={XIcon} title="X" description="Follow @manuelbentomb" />
             <LinkCard
               href={LINKS.linkedin}
