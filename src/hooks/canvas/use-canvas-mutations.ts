@@ -2,6 +2,8 @@ import { useCallback } from "react";
 import { useReactFlow, type Edge, type EdgeChangeset, type NodeChangeset } from "@xyflow/react";
 
 import { DEFAULT_SIZES } from "@/constants/canvas";
+import { capture } from "@/lib/analytics";
+import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import {
   DEFAULT_SPAWN_CENTER,
   nextGridPosition,
@@ -93,6 +95,7 @@ export function useCanvasMutations(
         height: DEFAULT_SIZES[kind].height,
       };
       updateNodes((current) => [...current, node]);
+      capture(ANALYTICS_EVENTS.canvasNodeAdded, { kind });
     },
     [getNodes, updateNodes],
   );

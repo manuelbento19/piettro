@@ -1,3 +1,5 @@
+import { capture, log } from "@/lib/analytics";
+import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import * as agentService from "@/services/agent";
 import type { AgentsSetState } from "@/stores/agents";
 import type {
@@ -35,6 +37,8 @@ export async function createAgentPreset(
 ): Promise<AgentPreset> {
   const preset = await agentService.createPreset(input);
   setState((prev) => ({ ...prev!, presets: [...prev!.presets, preset] }));
+  capture(ANALYTICS_EVENTS.agentPresetCreated);
+  log("info", "agent preset created");
   return preset;
 }
 
@@ -71,6 +75,7 @@ export async function createPrompt(
 ): Promise<PromptEntry> {
   const prompt = await agentService.createPrompt(input);
   setState((prev) => ({ ...prev!, prompts: [...prev!.prompts, prompt] }));
+  capture(ANALYTICS_EVENTS.promptCreated);
   return prompt;
 }
 

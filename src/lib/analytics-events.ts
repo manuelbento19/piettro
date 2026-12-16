@@ -7,6 +7,9 @@ export const ANALYTICS_EVENTS = {
   agentSessionCreated: "agent_session_created",
   agentMessageSent: "agent_message_sent",
   multiAgentWorkflowStarted: "multi_agent_workflow_started",
+  canvasNodeAdded: "canvas_node_added",
+  agentPresetCreated: "agent_preset_created",
+  promptCreated: "prompt_created",
 } as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS];

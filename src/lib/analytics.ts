@@ -5,27 +5,39 @@ import { listen } from "@tauri-apps/api/event";
 
 type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;
 
-const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
-const HOST =
-  (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? "https://us.i.posthog.com";
+const KEY = (import.meta.env.VITE_POSTHOG_KEY ?? "").trim();
+const HOST = (import.meta.env.VITE_POSTHOG_HOST ?? "").trim() || "https://us.i.posthog.com";
 const VERSION_KEY = "piettro:last_seen_version";
 const INSTALLED_KEY = "piettro:installed";
 
 let enabled = false;
 
 function canUseAnalytics(): boolean {
-  return typeof window !== "undefined" && Boolean(KEY);
+  return typeof window !== "undefined" && KEY.length > 0;
 }
 
 export function initAnalytics(): void {
+  if (typeof window !== "undefined" && KEY.length === 0 && import.meta.env.DEV) {
+    console.error(
+      "VITE_POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once VITE_POSTHOG_KEY is configured",
+    );
+  }
   if (!canUseAnalytics() || enabled) return;
-  posthog.init(KEY!, {
+  posthog.init(KEY, {
     api_host: HOST,
     autocapture: false,
     capture_pageview: false,
     capture_pageleave: false,
     persistence: "localStorage",
     disable_session_recording: true,
+    // Global handler: captures uncaught errors and unhandled promise rejections as $exception events.
+    capture_exceptions: true,
+    // Structured logs via posthog.logger only; console output is not forwarded.
+    logs: {
+      serviceName: "piettro-desktop",
+      environment: import.meta.env.MODE,
+      serviceVersion: import.meta.env.VITE_APP_VERSION,
+    },
   });
   enabled = true;
 }
@@ -33,6 +45,21 @@ export function initAnalytics(): void {
 export function capture(event: string, properties?: AnalyticsProps): void {
   if (!enabled) return;
   posthog.capture(event, properties);
+}
+
+type LogLevel = "debug" | "info" | "warn" | "error";
+
+/**
+ * Dedicated PostHog log line. Goes to PostHog Logs only (not the browser console).
+ * Do not pass secrets, user content or other PII in attributes.
+ */
+export function log(level: LogLevel, message: string, attributes?: AnalyticsProps): void {
+  if (!enabled) return;
+  try {
+    posthog.logger[level](message, attributes);
+  } catch {
+    // logging must never affect the app
+  }
 }
 
 export async function trackAppLifecycle(): Promise<void> {
@@ -57,6 +84,7 @@ export async function trackAppLifecycle(): Promise<void> {
 
   window.localStorage.setItem(VERSION_KEY, version);
   capture("app_opened", { version, platform: platformName() });
+  log("info", "piettro app started", { version, platform: platformName() });
 
   let closed = false;
   const onClosed = () => {
@@ -79,6 +107,7 @@ async function listenControlAnalytics(): Promise<void> {
     });
   } catch {
     // analytics bridge unavailable
+    log("warn", "analytics bridge unavailable");
   }
 }
 
