@@ -80,7 +80,10 @@ export function useWorkspaces() {
         activeId: workspace.id,
       });
       void settingsService.setActiveWorkspace(workspace.id).catch(() => {});
-      capture(ANALYTICS_EVENTS.workspaceCreated, { has_icon: Boolean(icon), has_color: Boolean(color) });
+      capture(ANALYTICS_EVENTS.workspaceCreated, {
+        has_icon: Boolean(icon),
+        has_color: Boolean(color),
+      });
       return workspace;
     },
     [refresh],

@@ -6,7 +6,8 @@ import { listen } from "@tauri-apps/api/event";
 type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
-const HOST = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? "https://us.i.posthog.com";
+const HOST =
+  (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? "https://us.i.posthog.com";
 const VERSION_KEY = "piettro:last_seen_version";
 const INSTALLED_KEY = "piettro:installed";
 
@@ -47,7 +48,11 @@ export async function trackAppLifecycle(): Promise<void> {
     capture("app_installed", { version, platform: platformName() });
     window.localStorage.setItem(INSTALLED_KEY, "1");
   } else if (lastSeenVersion && lastSeenVersion !== version) {
-    capture("app_updated", { version, previous_version: lastSeenVersion, platform: platformName() });
+    capture("app_updated", {
+      version,
+      previous_version: lastSeenVersion,
+      platform: platformName(),
+    });
   }
 
   window.localStorage.setItem(VERSION_KEY, version);
