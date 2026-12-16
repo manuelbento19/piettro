@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export const LAST_WORKSPACE_KEY = "lastOpenedWorkspaceId";
+export const ANALYTICS_CONSENT_KEY = "analyticsConsent";
 
 export function get<T = unknown>(key: string): Promise<T | null> {
   return invoke<T | null>("settings_get", { key });

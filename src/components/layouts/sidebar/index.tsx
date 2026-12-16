@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings2,
   SquareTerminal,
   Upload,
   Workflow,
@@ -39,6 +40,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { CreatePresetDialog } from "@/components/drawers/preset/create";
+import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
 import { ProviderRow } from "@/components/layouts/sidebar/partials/provider-row";
 import { CommandPalette } from "@/components/command-palette";
@@ -267,6 +269,14 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SettingsDialog>
+              <SidebarMenuButton tooltip="Settings" className={ROW}>
+                <Settings2 />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SettingsDialog>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="Documentation" className={ROW}>
               <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">

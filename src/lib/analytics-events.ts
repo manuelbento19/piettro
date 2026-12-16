@@ -12,6 +12,7 @@ export const ANALYTICS_EVENTS = {
   canvasNodeAdded: "canvas_node_added",
   agentPresetCreated: "agent_preset_created",
   promptCreated: "prompt_created",
+  analyticsConsentGranted: "analytics_consent_granted",
 } as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS];

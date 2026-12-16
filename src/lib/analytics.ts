@@ -3,6 +3,8 @@ import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
+
 type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;
 
 const KEY = (import.meta.env.VITE_POSTHOG_KEY ?? "").trim();
@@ -10,10 +12,20 @@ const HOST = (import.meta.env.VITE_POSTHOG_HOST ?? "").trim() || "https://us.i.p
 const VERSION_KEY = "piettro:last_seen_version";
 const INSTALLED_KEY = "piettro:installed";
 
-let enabled = false;
+let initialized = false;
+let consentGranted = false;
+let lifecycleStarted = false;
 
 function canUseAnalytics(): boolean {
   return typeof window !== "undefined" && KEY.length > 0;
+}
+
+function isEnabled(): boolean {
+  return consentGranted && initialized;
+}
+
+export function analyticsAvailable(): boolean {
+  return KEY.length > 0;
 }
 
 export function initAnalytics(): void {
@@ -22,7 +34,7 @@ export function initAnalytics(): void {
       "VITE_POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once VITE_POSTHOG_KEY is configured",
     );
   }
-  if (!canUseAnalytics() || enabled) return;
+  if (!canUseAnalytics() || !consentGranted || initialized) return;
   posthog.init(KEY, {
     api_host: HOST,
     autocapture: false,
@@ -39,11 +51,28 @@ export function initAnalytics(): void {
       serviceVersion: import.meta.env.VITE_APP_VERSION,
     },
   });
-  enabled = true;
+  posthog.opt_in_capturing({ captureEventName: false });
+  initialized = true;
+}
+
+export function setAnalyticsConsent(granted: boolean): void {
+  consentGranted = granted;
+  if (!granted) {
+    if (initialized) {
+      posthog.reset();
+      posthog.opt_out_capturing();
+    }
+    return;
+  }
+  if (!initialized) {
+    initAnalytics();
+    return;
+  }
+  posthog.opt_in_capturing({ captureEventName: false });
 }
 
 export function capture(event: string, properties?: AnalyticsProps): void {
-  if (!enabled) return;
+  if (!isEnabled()) return;
   posthog.capture(event, properties);
 }
 
@@ -54,7 +83,7 @@ type LogLevel = "debug" | "info" | "warn" | "error";
  * Do not pass secrets, user content or other PII in attributes.
  */
 export function log(level: LogLevel, message: string, attributes?: AnalyticsProps): void {
-  if (!enabled) return;
+  if (!isEnabled()) return;
   try {
     posthog.logger[level](message, attributes);
   } catch {
@@ -63,19 +92,20 @@ export function log(level: LogLevel, message: string, attributes?: AnalyticsProp
 }
 
 export async function trackAppLifecycle(): Promise<void> {
-  if (!canUseAnalytics()) return;
+  if (!canUseAnalytics() || !consentGranted || lifecycleStarted) return;
   initAnalytics();
-  if (!enabled) return;
+  if (!isEnabled()) return;
+  lifecycleStarted = true;
 
   const version = await getAppVersion();
   const lastSeenVersion = window.localStorage.getItem(VERSION_KEY);
   const installed = window.localStorage.getItem(INSTALLED_KEY);
 
   if (!installed) {
-    capture("app_installed", { version, platform: platformName() });
+    capture(ANALYTICS_EVENTS.appInstalled, { version, platform: platformName() });
     window.localStorage.setItem(INSTALLED_KEY, "1");
   } else if (lastSeenVersion && lastSeenVersion !== version) {
-    capture("app_updated", {
+    capture(ANALYTICS_EVENTS.appUpdated, {
       version,
       previous_version: lastSeenVersion,
       platform: platformName(),
@@ -83,18 +113,28 @@ export async function trackAppLifecycle(): Promise<void> {
   }
 
   window.localStorage.setItem(VERSION_KEY, version);
-  capture("app_opened", { version, platform: platformName() });
+  capture(ANALYTICS_EVENTS.appOpened, { version, platform: platformName() });
   log("info", "piettro app started", { version, platform: platformName() });
 
+  await setupAnalyticsListeners(version);
+}
+
+export async function startAnalyticsSession(): Promise<void> {
+  if (!isEnabled() || lifecycleStarted) return;
+  lifecycleStarted = true;
+  const version = await getAppVersion();
+  await setupAnalyticsListeners(version);
+}
+
+async function setupAnalyticsListeners(version: string): Promise<void> {
   let closed = false;
   const onClosed = () => {
     if (closed) return;
     closed = true;
-    capture("app_closed", { version, platform: platformName() });
+    capture(ANALYTICS_EVENTS.appClosed, { version, platform: platformName() });
   };
 
   window.addEventListener("beforeunload", onClosed);
-
   await listenControlAnalytics();
 }
 
