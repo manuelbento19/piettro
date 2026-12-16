@@ -27,10 +27,10 @@ jobs:
       matrix:
         include:
           - platform: macos-latest
-            args: --target universal-apple-darwin --bundles dmg
+            args: --target universal-apple-darwin --bundles app,dmg
             target: aarch64-apple-darwin,x86_64-apple-darwin
           - platform: ubuntu-22.04
-            args: --bundles deb,rpm
+            args: --bundles appimage,deb,rpm
             target: ""
           - platform: windows-latest
             args: --bundles nsis
@@ -54,6 +54,7 @@ jobs:
             libssl-dev \
             libwebkit2gtk-4.1-dev \
             libxdo-dev \
+            libfuse2 \
             patchelf \
             wget
 
@@ -80,6 +81,8 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
         with:
@@ -88,6 +91,8 @@ jobs:
           releaseBody: "See the assets to download and install this version."
           releaseDraft: true
           prerelease: false
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
 
   publish-release:
@@ -105,6 +110,26 @@ jobs:
         run: |
           mkdir -p release-assets
           gh release download "$TAG" --dir release-assets --clobber
+
+      - name: Validate updater manifest
+        working-directory: release-assets
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("latest.json").read_text())
+          platforms = manifest.get("platforms", {})
+          if not manifest.get("version"):
+              raise SystemExit("latest.json is missing a version")
+          for prefix in ("darwin-", "linux-", "windows-"):
+              if not any(key.startswith(prefix) for key in platforms):
+                  raise SystemExit(f"latest.json is missing a {prefix}* platform")
+          for name, entry in platforms.items():
+              if not entry.get("url") or not entry.get("signature"):
+                  raise SystemExit(f"latest.json platform {name} is missing url or signature")
+          print("latest.json OK:", ", ".join(sorted(platforms)))
+          PY
 
       - name: Generate checksums
         working-directory: release-assets

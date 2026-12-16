@@ -5,6 +5,7 @@ import { cn } from "cn";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
 import { GithubIcon, InstagramIcon, LinkedinIcon, XIcon } from "@/components/settings/social-icons";
+import { UpdateCard } from "@/components/settings/update-card";
 
 type IconComponent = LucideIcon | ((props: { className?: string }) => ReactNode);
 
@@ -114,6 +115,7 @@ export function AboutSettings() {
             </p>
           </div>
         </div>
+        <UpdateCard />
       </section>
 
       <section>

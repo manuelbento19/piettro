@@ -34,7 +34,7 @@ lets sessions inspect and change the workspace over a local control channel.
 
 ## Install
 
-Download a bundle from [GitHub Releases](https://github.com/manuelbento19/piettro/releases), or build from source. Builds are unsigned: on macOS, open **System Settings → Privacy & Security → Open Anyway** (or use the installer below); on Windows, use **More info → Run anyway**; Linux needs WebKitGTK 4.1 and the AppImage, `.deb`, or `.rpm` asset.
+Download a bundle from [GitHub Releases](https://github.com/manuelbento19/piettro/releases), or build from source. Builds are unsigned: on macOS, open **System Settings → Privacy & Security → Open Anyway** (or use the installer below); on Windows, use **More info → Run anyway**; Linux needs WebKitGTK 4.1 and the AppImage, `.deb`, or `.rpm` asset. Once installed, Piettro can update itself from **Settings → About** on macOS, Windows, and Linux AppImage. `.deb` and `.rpm` installs do not auto-update; download new packages manually.
 
 ### macOS installer
 
@@ -121,7 +121,7 @@ pnpm tauri dev
 
 Before a pull request, run `pnpm format && pnpm typecheck && pnpm lint && pnpm test`; from `src-tauri/`, run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `RUST_TEST_THREADS=1 cargo test --workspace`.
 
-Releases are built by GitHub Actions on `v*` tags as unsigned drafts for macOS (universal), Ubuntu 22.04, and Windows. Cut one with `pnpm release <version>`; use `--dry-run` or `--no-push` as needed. Compose vendored shadcn/ui primitives from `src/components/ui/` instead of editing them.
+Releases are built by GitHub Actions on `v*` tags as unsigned drafts for macOS (universal), Ubuntu 22.04, and Windows. Cut one with `pnpm release <version>`; use `--dry-run` or `--no-push` as needed. The `prod` environment needs `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets (the updater public key lives in `src-tauri/tauri.conf.json`) to sign update artifacts and publish `latest.json`. Compose vendored shadcn/ui primitives from `src/components/ui/` instead of editing them.
 
 ## License
 

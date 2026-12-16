@@ -40,9 +40,21 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg2N0I4NkMxRkE3RjAwM0MKUldROEFILzZ3WVo3aHJBSE9NUzZoL2pGTUpTenJmdEVQaktsanptaEc5RnU4UGVFTWtUelpJTHMK",
+      "endpoints": [
+        "https://github.com/manuelbento19/piettro/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
