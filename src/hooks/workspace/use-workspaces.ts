@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { capture } from "@/lib/analytics";
+import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import { errorMessage, reportError } from "@/lib/ipc";
 import * as settingsService from "@/services/settings";
 import * as workspaceService from "@/services/workspace";
@@ -78,6 +80,7 @@ export function useWorkspaces() {
         activeId: workspace.id,
       });
       void settingsService.setActiveWorkspace(workspace.id).catch(() => {});
+      capture(ANALYTICS_EVENTS.workspaceCreated, { has_icon: Boolean(icon), has_color: Boolean(color) });
       return workspace;
     },
     [refresh],

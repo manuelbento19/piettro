@@ -4,6 +4,8 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
 import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
+import { capture } from "@/lib/analytics";
+import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import { roleFromData } from "@/lib/agents";
 import { errorCode, errorMessage, IPC_ERROR_CODES } from "@/lib/ipc";
 import { resolveTerminalTheme } from "@/lib/terminal-theme";
@@ -273,6 +275,12 @@ export function useTerminalSession({
           setStatus("running");
           setActive(true);
           scheduleFit();
+          if (startSpecRef.current.kind === "agent") {
+            capture(ANALYTICS_EVENTS.agentSessionCreated, {
+              provider: startSpecRef.current.provider ?? "unknown",
+              has_role: Boolean(startSpecRef.current.role),
+            });
+          }
         } catch (error) {
           if (disposed) return;
           fail(error);

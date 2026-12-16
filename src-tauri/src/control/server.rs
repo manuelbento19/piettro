@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,6 +34,7 @@ const CREATE_TERMINAL_EVENT: &str = "control:create-terminal";
 const CREATE_EDGE_EVENT: &str = "control:create-edge";
 const DELETE_EDGE_EVENT: &str = "control:delete-edge";
 const NOTE_EVENT: &str = "control:note";
+const ANALYTICS_EVENT: &str = "control:analytics";
 const MAX_NAME_LEN: usize = 80;
 
 type EmitterFn = Box<dyn Fn(&str, Value) -> Result<(), String> + Send + Sync>;
@@ -59,6 +60,7 @@ struct Context {
     pending: Mutex<HashMap<String, Pending>>,
     mailboxes: Mutex<HashMap<String, Vec<StoredMessage>>>,
     waiters: Mutex<HashMap<String, Waiter>>,
+    workflow_started: Mutex<HashSet<String>>,
 }
 
 struct Waiter {
@@ -121,6 +123,7 @@ impl AppControl {
             pending: Mutex::new(HashMap::new()),
             mailboxes: Mutex::new(HashMap::new()),
             waiters: Mutex::new(HashMap::new()),
+            workflow_started: Mutex::new(HashSet::new()),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = stop.clone();
@@ -214,6 +217,29 @@ impl Context {
             .sender
             .send(FrontendResponse { result, error })
             .is_ok()
+    }
+
+    fn emit_analytics(&self, name: &str, props: Value) {
+        if let Err(error) = self.emit(ANALYTICS_EVENT, json!({ "name": name, "props": props })) {
+            log::debug!("analytics emit skipped ({name}): {error}");
+        }
+    }
+
+    fn emit_workflow_started_once(&self, workspace_id: &str) {
+        let Ok(mut started) = lock(
+            &self.workflow_started,
+            "the control analytics state is unavailable",
+        ) else {
+            return;
+        };
+        if !started.insert(workspace_id.to_string()) {
+            return;
+        }
+        drop(started);
+        self.emit_analytics(
+            "multi_agent_workflow_started",
+            json!({ "workspace_id": workspace_id }),
+        );
     }
 
     fn emit(&self, event: &str, payload: Value) -> Result<(), String> {
@@ -591,7 +617,7 @@ where
         } else {
             SessionKind::Shell
         },
-        provider,
+        provider: provider.clone(),
         config: None,
         role: None,
         cwd: Some(cwd.to_string_lossy().into_owned()),
@@ -604,6 +630,15 @@ where
         Ok(session) => session,
         Err(error) => return control_error_response(request, error),
     };
+    if session.kind == SessionKind::Agent.as_str() {
+        context.emit_analytics(
+            "agent_session_created",
+            json!({
+                "provider": provider.unwrap_or_else(|| "unknown".into()),
+                "source": "control",
+            }),
+        );
+    }
 
     ControlResponse::ok(
         request.id.clone(),
@@ -919,6 +954,17 @@ where
     } else {
         None
     };
+    context.emit_analytics(
+        "agent_message_sent",
+        json!({
+            "from_kind": from.kind,
+            "to_kind": to.kind,
+            "wait": params.wait,
+        }),
+    );
+    if from.kind == SessionKind::Agent.as_str() && to.kind == SessionKind::Agent.as_str() {
+        context.emit_workflow_started_once(&request.workspace_id);
+    }
     ControlResponse::ok(
         request.id.clone(),
         json!({

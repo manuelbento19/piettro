@@ -46,6 +46,7 @@ fn test_context(root: &Path) -> (Context, String) {
         pending: Mutex::new(HashMap::new()),
         mailboxes: Mutex::new(HashMap::new()),
         waiters: Mutex::new(HashMap::new()),
+        workflow_started: Mutex::new(HashSet::new()),
     };
     (context, workspace.id)
 }
