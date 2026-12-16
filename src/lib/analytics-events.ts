@@ -4,6 +4,8 @@ export const ANALYTICS_EVENTS = {
   appClosed: "app_closed",
   appUpdated: "app_updated",
   workspaceCreated: "workspace_created",
+  workspaceExported: "workspace_exported",
+  workspaceImported: "workspace_imported",
   agentSessionCreated: "agent_session_created",
   agentMessageSent: "agent_message_sent",
   multiAgentWorkflowStarted: "multi_agent_workflow_started",

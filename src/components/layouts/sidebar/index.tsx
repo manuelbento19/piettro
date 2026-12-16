@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   FileText,
   FolderTree,
@@ -7,12 +8,19 @@ import {
   RefreshCw,
   Search,
   SquareTerminal,
+  Upload,
   Workflow,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "cn";
 
 import { PiettroIcon } from "@/components/brand/piettro-icon";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -35,12 +43,14 @@ import { PresetRow } from "@/components/layouts/sidebar/partials/preset-row";
 import { ProviderRow } from "@/components/layouts/sidebar/partials/provider-row";
 import { CommandPalette } from "@/components/command-palette";
 import { CreateWorkspaceDialog } from "@/components/drawers/workspace/create";
+import { ImportWorkspaceDialog } from "@/components/drawers/workspace/import";
 import { WorkspaceRow } from "@/components/layouts/sidebar/partials/workspace-row";
 import { ModeToggle } from "@/components/theme/mode-toggle";
 import { useAgentPresets } from "@/hooks/agent/use-agent-presets";
 import { useAgentProviders } from "@/hooks/agent/use-agent-providers";
 import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { runAction } from "@/lib/run-action";
+import type { PendingWorkspaceImport } from "@/types/workspace";
 
 const DOCS_URL = "https://github.com/manuelbento19/piettro#readme";
 
@@ -67,12 +77,19 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppSidebar() {
-  const { workspaces, activeId } = useWorkspaces();
+  const { workspaces, activeId, pickImportFile } = useWorkspaces();
   const { presets } = useAgentPresets();
   const { providers, refreshing, refresh } = useAgentProviders();
   const { pathname } = useLocation();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [importPending, setImportPending] = useState<PendingWorkspaceImport | null>(null);
 
   const handleRefreshProviders = () => runAction(() => refresh(), "Providers refreshed");
+
+  const startImport = async () => {
+    const picked = await pickImportFile();
+    if (picked) setImportPending(picked);
+  };
 
   return (
     <Sidebar collapsible="icon" variant="floating">
@@ -162,12 +179,23 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel className={GROUP_LABEL}>Workspaces</SidebarGroupLabel>
-          <CreateWorkspaceDialog>
-            <SidebarGroupAction title="New workspace">
-              <Plus />
-              <span className="sr-only">New workspace</span>
-            </SidebarGroupAction>
-          </CreateWorkspaceDialog>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarGroupAction title="Workspace actions" aria-label="Workspace actions">
+                <Plus />
+              </SidebarGroupAction>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="start" className="w-48">
+              <DropdownMenuItem onSelect={() => setCreateOpen(true)}>
+                <Plus />
+                New workspace
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void startImport()}>
+                <Upload />
+                Import workspace…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <SidebarGroupContent>
             <SidebarMenu>
               {workspaces.map((workspace) => (
@@ -177,6 +205,14 @@ export function AppSidebar() {
                   active={workspace.id === activeId}
                 />
               ))}
+              {workspaces.length === 0 && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={() => void startImport()} className={ROW}>
+                    <Upload />
+                    <span>Import workspace</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -246,6 +282,13 @@ export function AppSidebar() {
         </span>
       </SidebarFooter>
       <SidebarRail />
+      <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <ImportWorkspaceDialog
+        pending={importPending}
+        onOpenChange={(open) => {
+          if (!open) setImportPending(null);
+        }}
+      />
     </Sidebar>
   );
 }

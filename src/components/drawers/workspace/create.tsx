@@ -25,11 +25,14 @@ import { runAction } from "@/lib/run-action";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/schemas/workspace";
 
 type Props = {
-  children: ReactNode;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function CreateWorkspaceDialog({ children }: Props) {
-  const [open, setOpen] = useState(false);
+export function CreateWorkspaceDialog({ children, open: openProp, onOpenChange }: Props) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
   const { create } = useWorkspaces();
 
   const form = useForm<CreateWorkspaceValues>({
@@ -48,9 +51,10 @@ export function CreateWorkspaceDialog({ children }: Props) {
   const projectPath = useWatch({ control: form.control, name: "projectPath" });
   const colorHex = WORKSPACE_COLOR_HEX[color];
 
-  const handleOpenChange = (nextOpen: boolean) => {
+  const setOpen = (nextOpen: boolean) => {
     if (!nextOpen) form.reset();
-    setOpen(nextOpen);
+    if (openProp === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
   };
 
   const browse = async () => {
@@ -75,8 +79,8 @@ export function CreateWorkspaceDialog({ children }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent showCloseButton={false} className={DRAWER_DIALOG_CONTENT}>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">

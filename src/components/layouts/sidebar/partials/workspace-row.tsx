@@ -15,7 +15,7 @@ type Props = {
 };
 
 export function WorkspaceRow({ workspace, active }: Props) {
-  const { select } = useWorkspaces();
+  const { select, exportOne } = useWorkspaces();
   const {
     detailsOpen,
     setDetailsOpen,
@@ -55,8 +55,10 @@ export function WorkspaceRow({ workspace, active }: Props) {
             onDetails={() => setDetailsOpen(true)}
             onEdit={() => setEditOpen(true)}
             onDelete={() => setDeleteOpen(true)}
+            onExport={() => void exportOne(workspace)}
             editLabel="Edit workspace"
             deleteLabel="Delete workspace"
+            exportLabel="Export workspace"
             widthClassName="w-44"
           />
         </SidebarMenuItem>
@@ -69,6 +71,7 @@ export function WorkspaceRow({ workspace, active }: Props) {
         onOpenChange={setDetailsOpen}
         onEdit={openEdit}
         onDelete={openDelete}
+        onExport={() => void exportOne(workspace)}
       />
       <EditWorkspaceDialog workspace={workspace} open={editOpen} onOpenChange={setEditOpen} />
       <DeleteWorkspaceDialog workspace={workspace} open={deleteOpen} onOpenChange={setDeleteOpen} />

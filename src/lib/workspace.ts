@@ -14,3 +14,17 @@ export function getWorkspaceIcon(workspace: Pick<Workspace, "icon">): LucideIcon
 export function getWorkspaceColorHex(workspace: Pick<Workspace, "color">): string {
   return WORKSPACE_COLOR_HEX[workspace.color ?? DEFAULT_WORKSPACE_COLOR];
 }
+
+export function workspaceSlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "workspace";
+}
+
+export function workspaceFileName(name: string, id: string): string {
+  const slug = workspaceSlug(name);
+  const shortId = id.slice(0, 8);
+  return shortId ? `${slug}-${shortId}.piettro` : `${slug}.piettro`;
+}

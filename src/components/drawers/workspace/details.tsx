@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Clock3, Folder, Monitor, Pencil, Trash2 } from "lucide-react";
+import { Clock3, Download, Folder, Monitor, Pencil, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
@@ -23,6 +23,7 @@ type Props = {
   onOpenChange?: (open: boolean) => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onExport?: () => void;
   children?: ReactNode;
 };
 
@@ -33,6 +34,7 @@ export function WorkspaceDetailsDialog({
   onOpenChange,
   onEdit,
   onDelete,
+  onExport,
   children,
 }: Props) {
   const [internalOpen, setInternalOpen] = useState(false);
@@ -138,6 +140,17 @@ export function WorkspaceDetailsDialog({
             </Button>
           ) : null}
           <div className="flex-1" />
+          {onExport ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-8 px-3 text-muted-foreground"
+              onClick={onExport}
+            >
+              <Download />
+              Export
+            </Button>
+          ) : null}
           <DialogClose asChild>
             <Button type="button" variant="ghost" className="h-8 px-3.5 text-muted-foreground">
               Close

@@ -17,3 +17,28 @@ export interface Workspace {
   icon: WorkspaceIcon | null;
   color: WorkspaceColor | null;
 }
+
+export interface WorkspaceFileCounts {
+  nodes: number;
+  notes: number;
+  agents: number;
+  terminals: number;
+  edges: number;
+  presets: number;
+  prompts: number;
+}
+
+export interface WorkspaceFilePreview {
+  name: string;
+  icon: WorkspaceIcon | null;
+  color: WorkspaceColor | null;
+  projectPath: string;
+  exportedAt: string;
+  appVersion: string;
+  counts: WorkspaceFileCounts;
+}
+
+export interface PendingWorkspaceImport {
+  path: string;
+  preview: WorkspaceFilePreview;
+}

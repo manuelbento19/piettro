@@ -1,4 +1,4 @@
-import { Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
+import { Download, Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
 
 import { ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
 import {
@@ -13,8 +13,10 @@ type EntityActionsProps = {
   onDetails: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onExport?: () => void;
   editLabel?: string;
   deleteLabel?: string;
+  exportLabel?: string;
   widthClassName?: string;
 };
 
@@ -22,8 +24,10 @@ export function EntityActions({
   onDetails,
   onEdit,
   onDelete,
+  onExport,
   editLabel = "Edit",
   deleteLabel = "Delete",
+  exportLabel = "Export",
   widthClassName = "w-40",
 }: EntityActionsProps) {
   return (
@@ -35,6 +39,12 @@ export function EntityActions({
           </SidebarMenuAction>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="start" className={widthClassName}>
+          {onExport ? (
+            <DropdownMenuItem onSelect={onExport}>
+              <Download />
+              {exportLabel}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onSelect={onDetails}>
             <Info />
             Details
@@ -51,6 +61,12 @@ export function EntityActions({
       </DropdownMenu>
 
       <ContextMenuContent className={widthClassName}>
+        {onExport ? (
+          <ContextMenuItem onSelect={onExport}>
+            <Download />
+            {exportLabel}
+          </ContextMenuItem>
+        ) : null}
         <ContextMenuItem onSelect={onDetails}>
           <Info />
           Details

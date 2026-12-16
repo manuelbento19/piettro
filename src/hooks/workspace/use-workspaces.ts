@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { toast } from "sonner";
 
 import { capture } from "@/lib/analytics";
 import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import { errorMessage, reportError } from "@/lib/ipc";
+import { workspaceFileName } from "@/lib/workspace";
 import * as settingsService from "@/services/settings";
 import * as workspaceService from "@/services/workspace";
 import { useWorkspacesStore, type WorkspacesState } from "@/stores/workspaces";
-import type { WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
+import type {
+  PendingWorkspaceImport,
+  Workspace,
+  WorkspaceColor,
+  WorkspaceIcon,
+} from "@/types/workspace";
 
 let initialLoad: Promise<void> | null = null;
 
@@ -115,6 +123,81 @@ export function useWorkspaces() {
     [refresh],
   );
 
+  const exportOne = useCallback(async (workspace: Workspace) => {
+    try {
+      const path = await saveDialog({
+        title: "Export workspace",
+        defaultPath: workspaceFileName(workspace.name, workspace.id),
+        filters: [{ name: "Piettro workspace", extensions: ["piettro"] }],
+      });
+      if (!path) return false;
+
+      await workspaceService.exportWorkspace(workspace.id, path);
+      toast.success("Workspace exported");
+      capture(ANALYTICS_EVENTS.workspaceExported);
+      return true;
+    } catch (error) {
+      reportError(error, "workspace-export");
+      return false;
+    }
+  }, []);
+
+  const pickImportFile = useCallback(async (): Promise<PendingWorkspaceImport | null> => {
+    try {
+      const selected = await openDialog({
+        title: "Import workspace",
+        multiple: false,
+        filters: [{ name: "Piettro workspace", extensions: ["piettro"] }],
+      });
+      const path = Array.isArray(selected) ? selected[0] : selected;
+      if (!path) return null;
+
+      const preview = await workspaceService.inspectWorkspaceFile(path);
+      return { path, preview };
+    } catch (error) {
+      reportError(error, "workspace-import");
+      return null;
+    }
+  }, []);
+
+  const importOne = useCallback(
+    async (
+      path: string,
+      values: {
+        name: string;
+        projectPath: string;
+        icon?: WorkspaceIcon | null;
+        color?: WorkspaceColor | null;
+      },
+    ) => {
+      try {
+        const workspace = await workspaceService.importWorkspace({
+          path,
+          projectPath: values.projectPath,
+          name: values.name,
+          icon: values.icon,
+          color: values.color,
+        });
+        await refresh();
+        useWorkspacesStore.setState({
+          ...useWorkspacesStore.getState(),
+          activeId: workspace.id,
+        });
+        void settingsService.setActiveWorkspace(workspace.id).catch(() => {});
+        capture(ANALYTICS_EVENTS.workspaceImported, {
+          has_icon: Boolean(workspace.icon),
+          has_color: Boolean(workspace.color),
+        });
+        toast.success("Workspace imported");
+        return workspace;
+      } catch (error) {
+        reportError(error, "workspace-import");
+        return null;
+      }
+    },
+    [refresh],
+  );
+
   const markOpened = useCallback(
     async (id: string) => {
       try {
@@ -146,6 +229,9 @@ export function useWorkspaces() {
     create,
     update,
     remove,
+    exportOne,
+    pickImportFile,
+    importOne,
     markOpened,
     select,
   };

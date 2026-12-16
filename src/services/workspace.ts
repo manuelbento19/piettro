@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Workspace, WorkspaceColor, WorkspaceIcon } from "@/types/workspace";
+import type {
+  Workspace,
+  WorkspaceColor,
+  WorkspaceFilePreview,
+  WorkspaceIcon,
+} from "@/types/workspace";
 
 type CreateWorkspaceDTO = {
   name: string;
@@ -20,6 +25,14 @@ type SetViewportDTO = {
   x: number;
   y: number;
   zoom: number;
+};
+
+type ImportWorkspaceDTO = {
+  path: string;
+  projectPath: string;
+  name?: string | null;
+  icon?: WorkspaceIcon | null;
+  color?: WorkspaceColor | null;
 };
 
 export function listWorkspaces(): Promise<Workspace[]> {
@@ -64,4 +77,22 @@ export function setViewport({ id, x, y, zoom }: SetViewportDTO): Promise<void> {
 
 export function remove(id: string): Promise<void> {
   return invoke("workspace_delete", { id });
+}
+
+export function inspectWorkspaceFile(path: string): Promise<WorkspaceFilePreview> {
+  return invoke<WorkspaceFilePreview>("workspace_inspect", { path });
+}
+
+export function exportWorkspace(id: string, path: string): Promise<string> {
+  return invoke<string>("workspace_export", { id, path });
+}
+
+export function importWorkspace({
+  path,
+  projectPath,
+  name = null,
+  icon = null,
+  color = null,
+}: ImportWorkspaceDTO): Promise<Workspace> {
+  return invoke<Workspace>("workspace_import", { path, projectPath, name, icon, color });
 }
