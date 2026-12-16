@@ -26,6 +26,7 @@ lets sessions inspect and change the workspace over a local control channel.
 ## Features
 
 - **Workspaces** — one canvas per project folder, with icons, colors, a remembered viewport, and `⌘K` search.
+- **Share workspaces** — export a workspace as a single portable `.piettro` file and import it on another machine.
 - **Canvas** — terminal, agent, and Markdown note nodes; connect, resize, duplicate, and delete.
 - **Terminals and agents** — shells or detected providers with start/stop/restart, presets, roles, and appearance. Sessions keep running while you switch workspaces or pages.
 - **Notes** — Markdown notes with autosave.
@@ -65,6 +66,12 @@ Bundles land in `src-tauri/target/release/bundle/`. `pnpm dev` starts only the f
 4. **Connect** — drag between node handles. Only connected agent sessions can message each other.
 5. **Work** — shells start in the workspace root; agents get generated instructions and the `piettro` CLI on `PATH`.
 6. **Browse** — **Terminals** and **Notes** list sessions and notes; **Open** returns to the canvas without stopping running sessions. Notes autosave.
+
+## Sharing workspaces
+
+Export a workspace from its sidebar menu (**Export workspace…**) or the command palette. Piettro writes a single `<slug>-<short-id>.piettro` JSON file with the workspace metadata, the canvas nodes and edges, and only the presets and prompts its nodes reference.
+
+To import, choose **Import workspace…** next to **Workspaces** (or in the command palette), pick the `.piettro` file, review what it contains, and select a project folder on this machine. The import always creates a new workspace with fresh IDs, remaps edges and node references, and reuses any identical presets or prompts already in your vault. Live terminal sessions are not included.
 
 ## Agents and providers
 
