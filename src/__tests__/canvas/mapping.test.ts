@@ -2,13 +2,14 @@ import { DEFAULT_SIZES } from "@/constants/canvas";
 import {
   getSpawnCenter,
   nextGridPosition,
+  removeCanvasNode,
   setSpawnCenterResolver,
   toCanvasEdge,
   toCanvasNode,
   toFlowEdge,
   toFlowNode,
 } from "@/lib/canvas";
-import type { FlowNode } from "@/types/canvas";
+import type { CanvasSnapshot, FlowNode } from "@/types/canvas";
 import { describe, expect, it } from "vitest";
 
 describe("canvas mapping", () => {
@@ -113,5 +114,41 @@ describe("canvas mapping", () => {
       measured: { width: 240, height: 160 },
     };
     expect(toCanvasNode(measured)).toMatchObject({ width: 240, height: 160 });
+  });
+
+  it("removes multiple nodes and their connected edges", () => {
+    const node = (id: string) => ({
+      id,
+      type: "note" as const,
+      position: { x: 0, y: 0 },
+      data: {},
+    });
+    const snapshot: CanvasSnapshot = {
+      nodes: [node("n-1"), node("n-2"), node("n-3"), node("n-4")],
+      edges: [
+        { id: "e-1", source: "n-1", target: "n-2" },
+        { id: "e-2", source: "n-2", target: "n-3" },
+        { id: "e-3", source: "n-3", target: "n-4" },
+        { id: "e-4", source: "n-4", target: "n-1" },
+      ],
+    };
+
+    const removed = removeCanvasNode(snapshot, ["n-1", "n-2"]);
+    expect(removed.nodes.map((item) => item.id)).toEqual(["n-3", "n-4"]);
+    expect(removed.edges.map((edge) => edge.id)).toEqual(["e-3"]);
+  });
+
+  it("removes a single node when given a string id", () => {
+    const snapshot: CanvasSnapshot = {
+      nodes: [
+        { id: "n-1", type: "note", position: { x: 0, y: 0 }, data: {} },
+        { id: "n-2", type: "note", position: { x: 0, y: 0 }, data: {} },
+      ],
+      edges: [{ id: "e-1", source: "n-1", target: "n-2" }],
+    };
+
+    const removed = removeCanvasNode(snapshot, "n-1");
+    expect(removed.nodes.map((item) => item.id)).toEqual(["n-2"]);
+    expect(removed.edges).toEqual([]);
   });
 });

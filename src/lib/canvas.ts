@@ -63,11 +63,15 @@ export function toCanvasNode(node: Node): CanvasSnapshot["nodes"][number] {
   };
 }
 
-export function removeCanvasNode(snapshot: CanvasSnapshot, nodeId: string): CanvasSnapshot {
+export function removeCanvasNode(
+  snapshot: CanvasSnapshot,
+  nodeIds: string | string[],
+): CanvasSnapshot {
+  const ids = new Set(typeof nodeIds === "string" ? [nodeIds] : nodeIds);
   return {
     ...snapshot,
-    nodes: snapshot.nodes.filter((node) => node.id !== nodeId),
-    edges: snapshot.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+    nodes: snapshot.nodes.filter((node) => !ids.has(node.id)),
+    edges: snapshot.edges.filter((edge) => !ids.has(edge.source) && !ids.has(edge.target)),
   };
 }
 

@@ -117,7 +117,7 @@ function CanvasBoard({
   const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
-  const [deleteNodeId, setDeleteNodeId] = useState<string | null>(null);
+  const [deleteNodeIds, setDeleteNodeIds] = useState<string[]>([]);
   const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [pending, setPending] = useState<{
@@ -159,7 +159,10 @@ function CanvasBoard({
       snapshot.edges.map(toFlowEdge).map((edge) => (maximized ? { ...edge, hidden: true } : edge)),
     [maximized, snapshot.edges],
   );
-  const deleteNode = deleteNodeId ? (nodes.find((node) => node.id === deleteNodeId) ?? null) : null;
+  const deleteNodes = useMemo(
+    () => nodes.filter((node) => deleteNodeIds.includes(node.id)),
+    [deleteNodeIds, nodes],
+  );
 
   useEffect(() => {
     void setViewport(
@@ -303,7 +306,7 @@ function CanvasBoard({
     [{ key: "Delete" }, { key: "Backspace" }],
     () => {
       const selected = getNodes().filter((node) => node.selected);
-      if (selected.length === 1) setDeleteNodeId(selected[0].id);
+      if (selected.length > 0) setDeleteNodeIds(selected.map((node) => node.id));
     },
     true,
     { ignoreEditable: true },
@@ -423,7 +426,7 @@ function CanvasBoard({
         onReverseEdge={reverseEdge}
         onRemoveEdge={removeEdge}
         onDuplicateNode={duplicate}
-        onDeleteNode={setDeleteNodeId}
+        onDeleteNode={(nodeId) => setDeleteNodeIds([nodeId])}
         onAddNote={() => {
           const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
           add("note", position);
@@ -442,16 +445,16 @@ function CanvasBoard({
         />
       )}
 
-      {deleteNode ? (
+      {deleteNodes.length > 0 ? (
         <DeleteNodeDialog
-          node={deleteNode}
+          nodes={deleteNodes}
           open
           onOpenChange={(open) => {
-            if (!open) setDeleteNodeId(null);
+            if (!open) setDeleteNodeIds([]);
           }}
           onConfirm={() => {
-            remove(deleteNode.id);
-            setDeleteNodeId(null);
+            remove(deleteNodes.map((node) => node.id));
+            setDeleteNodeIds([]);
           }}
         />
       ) : null}

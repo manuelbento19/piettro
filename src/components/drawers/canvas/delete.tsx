@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { StickyNote } from "lucide-react";
+import { StickyNote, Trash2 } from "lucide-react";
 
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
@@ -15,7 +15,8 @@ type NodeTarget = {
 };
 
 type Props = {
-  node: NodeTarget;
+  node?: NodeTarget;
+  nodes?: NodeTarget[];
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConfirm: () => void;
@@ -24,6 +25,7 @@ type Props = {
 
 export function DeleteNodeDialog({
   node,
+  nodes,
   open: openProp,
   onOpenChange,
   onConfirm,
@@ -34,22 +36,49 @@ export function DeleteNodeDialog({
   const setOpen = onOpenChange ?? setInternalOpen;
   const { state } = useAgentsStore();
 
-  const isNote = node.type === "note";
-  const isAgent = node.type === "agent" || (!isNote && Boolean(node.data.provider));
+  const targets = nodes && nodes.length > 0 ? nodes : node ? [node] : [];
+  if (targets.length === 0) return null;
+
+  const primary = targets[0];
+  const isNote = primary.type === "note";
+  const isAgent = primary.type === "agent" || (!isNote && Boolean(primary.data.provider));
   const label = isNote ? "note" : isAgent ? "agent" : "terminal";
-  const title = node.data.title?.trim() || (isNote ? "Note" : isAgent ? "Agent" : "Terminal");
-  const hex = isNote ? noteColorHex(node.data.color) : nodeAccentHex(node.data);
+  const title = primary.data.title?.trim() || (isNote ? "Note" : isAgent ? "Agent" : "Terminal");
+  const hex = isNote ? noteColorHex(primary.data.color) : nodeAccentHex(primary.data);
   const providerName =
-    isAgent && node.data.provider ? getProviderName(state.providers, node.data.provider) : null;
+    isAgent && primary.data.provider
+      ? getProviderName(state.providers, primary.data.provider)
+      : null;
   const subtitle = isNote ? "Canvas note" : isAgent ? (providerName ?? "Agent") : "Shell";
 
-  const glyph = isNote ? (
+  const count = targets.length;
+  const many = count > 1;
+  const kindCounts = { note: 0, agent: 0, terminal: 0 };
+  for (const target of targets) {
+    const note = target.type === "note";
+    const agent = target.type === "agent" || (!note && Boolean(target.data.provider));
+    kindCounts[note ? "note" : agent ? "agent" : "terminal"] += 1;
+  }
+  const summary = (
+    [
+      [kindCounts.terminal, "terminal"],
+      [kindCounts.agent, "agent"],
+      [kindCounts.note, "note"],
+    ] as const
+  )
+    .filter(([total]) => total > 0)
+    .map(([total, name]) => `${total} ${name}${total === 1 ? "" : "s"}`)
+    .join(" · ");
+
+  const glyph = many ? (
+    <Trash2 className="size-5" />
+  ) : isNote ? (
     <StickyNote className="size-5" />
   ) : (
     <NodeGlyph
-      provider={node.data.provider}
+      provider={primary.data.provider}
       kind={isAgent ? "agent" : "terminal"}
-      icon={node.data.icon}
+      icon={primary.data.icon}
       className="size-5"
     />
   );
@@ -64,24 +93,34 @@ export function DeleteNodeDialog({
       open={open}
       onOpenChange={setOpen}
       eyebrow="Canvas"
-      title={`Delete ${label}?`}
-      description={`Permanently remove this ${label} from the canvas.`}
+      title={many ? `Delete ${count} nodes?` : `Delete ${label}?`}
+      description={
+        many
+          ? `Permanently remove these ${count} nodes from the canvas.`
+          : `Permanently remove this ${label} from the canvas.`
+      }
       entityIcon={glyph}
-      entityIconStyle={{
-        color: hex,
-        backgroundColor: `${hex}1f`,
-        borderColor: `${hex}4d`,
-      }}
-      name={title}
-      subtitle={subtitle}
+      entityIconStyle={
+        many
+          ? undefined
+          : {
+              color: hex,
+              backgroundColor: `${hex}1f`,
+              borderColor: `${hex}4d`,
+            }
+      }
+      name={many ? `${count} nodes` : title}
+      subtitle={many ? summary : subtitle}
       warning={
         <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-[11px] leading-relaxed text-destructive">
-          {isNote
-            ? "This note and its content will be permanently removed. This action cannot be undone."
-            : `This ${label} will be removed from the canvas and any running session will be stopped. This action cannot be undone.`}
+          {many
+            ? "These nodes, their content and connections will be permanently removed, and any running sessions will be stopped. This action cannot be undone."
+            : isNote
+              ? "This note and its content will be permanently removed. This action cannot be undone."
+              : `This ${label} will be removed from the canvas and any running session will be stopped. This action cannot be undone.`}
         </p>
       }
-      confirmLabel={`Delete ${label}`}
+      confirmLabel={many ? `Delete ${count} nodes` : `Delete ${label}`}
       onConfirm={handleConfirm}
     >
       {children}
