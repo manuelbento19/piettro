@@ -61,6 +61,11 @@ export function useCanvasMutations(
     updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
   }, [updateEdges, updateNodes]);
 
+  const selectAll = useCallback(() => {
+    updateNodes((current) => current.map((node) => ({ ...node, selected: true })));
+    updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
+  }, [updateEdges, updateNodes]);
+
   const cloneNodes = useCallback(
     (source: FlowNode[]) => {
       updateNodes((current) => [
@@ -125,6 +130,7 @@ export function useCanvasMutations(
     onNodesChange,
     onEdgesChange,
     clearSelection,
+    selectAll,
     cloneNodes,
     add,
     duplicate,

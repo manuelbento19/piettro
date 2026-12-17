@@ -130,6 +130,7 @@ function CanvasBoard({
     onNodesChange,
     onEdgesChange,
     clearSelection,
+    selectAll,
     cloneNodes,
     add,
     duplicate,
@@ -270,6 +271,16 @@ function CanvasBoard({
     const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
     setPending({ kind, position });
   };
+
+  useKeyboardShortcut(
+    [
+      { meta: true, key: "a" },
+      { ctrl: true, key: "a" },
+    ],
+    () => selectAll(),
+    true,
+    { ignoreEditable: true },
+  );
 
   useKeyboardShortcut(
     [
@@ -432,6 +443,7 @@ function CanvasBoard({
           add("note", position);
         }}
         onAddTerminal={() => openCreate("terminal")}
+        onSelectAll={selectAll}
       />
 
       {pending && pending.kind !== "note" && (

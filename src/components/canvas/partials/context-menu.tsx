@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Plus, SquareTerminal, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeftRight, MousePointer2, Plus, SquareTerminal, StickyNote, Trash2 } from "lucide-react";
 
 import { ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
 
@@ -11,6 +11,7 @@ type Props = {
   onDeleteNode: (nodeId: string) => void;
   onAddNote: () => void;
   onAddTerminal: () => void;
+  onSelectAll: () => void;
 };
 
 export function CanvasContextMenu({
@@ -22,6 +23,7 @@ export function CanvasContextMenu({
   onDeleteNode,
   onAddNote,
   onAddTerminal,
+  onSelectAll,
 }: Props) {
   return (
     <ContextMenuContent>
@@ -50,6 +52,9 @@ export function CanvasContextMenu({
           </ContextMenuItem>
           <ContextMenuItem onSelect={onAddTerminal}>
             <SquareTerminal /> Add Terminal
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={onSelectAll}>
+            <MousePointer2 /> Select all
           </ContextMenuItem>
         </>
       )}
