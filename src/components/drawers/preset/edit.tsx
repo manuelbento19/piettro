@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 
 import { removeAgentPreset, updateAgentPreset } from "@/actions/agents";
 import { PresetFormDialog } from "@/components/drawers/preset/form-dialog";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { runAction } from "@/lib/run-action";
 import { agentPresetInput, agentPresetSchema, type AgentPresetValues } from "@/schemas/agent";
 import { useAgentsStore } from "@/stores/agents";
@@ -25,10 +26,8 @@ const toValues = (preset: AgentPreset): AgentPresetValues => ({
 });
 
 export function EditPresetDialog({ preset, open: openProp, onOpenChange, children }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const [deleting, setDeleting] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
   const { setState } = useAgentsStore();
 
   const form = useForm<AgentPresetValues>({

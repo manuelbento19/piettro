@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Check, Info, Terminal, TriangleAlert, X } from "lucide-react";
 import { cn } from "cn";
 
@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { useAgentsStore } from "@/stores/agents";
 import type { ProviderInfo } from "@/types/agent";
 
@@ -23,9 +24,7 @@ type Props = {
 };
 
 export function ProviderDetailsDialog({ provider, open: openProp, onOpenChange, children }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const { state } = useAgentsStore();
 
   const iconColor = PROVIDER_ICON_COLORS[provider.id];

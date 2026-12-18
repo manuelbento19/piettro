@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { createPrompt } from "@/actions/agents";
 import { PromptFormDialog } from "@/components/drawers/prompt/form-dialog";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { runAction } from "@/lib/run-action";
 import { promptDefaults, promptInput, promptSchema, type PromptValues } from "@/schemas/prompt";
 import { useAgentsStore } from "@/stores/agents";
@@ -16,9 +17,7 @@ type Props = {
 };
 
 export function CreatePromptDialog({ children, open: openProp, onOpenChange }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const { setState } = useAgentsStore();
 
   const form = useForm<PromptValues>({

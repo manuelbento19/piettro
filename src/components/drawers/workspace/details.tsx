@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Clock3, Download, Folder, Monitor, Pencil, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { formatDate } from "@/lib/format";
 import { getWorkspaceColorHex } from "@/lib/workspace";
 import type { Workspace } from "@/types/workspace";
@@ -37,9 +38,7 @@ export function WorkspaceDetailsDialog({
   onExport,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const hex = getWorkspaceColorHex(workspace);
   const zoom = Math.round((workspace.viewportZoom || 1) * 100);
 

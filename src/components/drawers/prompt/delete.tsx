@@ -3,6 +3,7 @@ import { ScrollText } from "lucide-react";
 
 import { removePrompt } from "@/actions/agents";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { runAction } from "@/lib/run-action";
 import { utf8ByteLength } from "@/lib/text";
 import { useAgentsStore } from "@/stores/agents";
@@ -16,10 +17,8 @@ type Props = {
 };
 
 export function DeletePromptDialog({ prompt, open: openProp, onOpenChange, children }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const [deleting, setDeleting] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
   const { setState } = useAgentsStore();
 
   const remove = async () => {

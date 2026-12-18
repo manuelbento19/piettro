@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 
 import { removePrompt, updatePrompt } from "@/actions/agents";
 import { PromptFormDialog } from "@/components/drawers/prompt/form-dialog";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { runAction } from "@/lib/run-action";
 import { promptInput, promptSchema, type PromptValues } from "@/schemas/prompt";
 import { useAgentsStore } from "@/stores/agents";
@@ -23,10 +24,8 @@ const toValues = (prompt: PromptEntry): PromptValues => ({
 });
 
 export function EditPromptDialog({ prompt, open: openProp, onOpenChange, children }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const [deleting, setDeleting] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
   const { setState } = useAgentsStore();
 
   const form = useForm<PromptValues>({

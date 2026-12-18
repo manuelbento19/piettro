@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Clock3, Pencil, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { getProviderName, providerConsumesConfig } from "@/lib/agents";
 import { formatDate } from "@/lib/format";
 import { useAgentsStore } from "@/stores/agents";
@@ -34,9 +35,7 @@ export function PresetDetailsDialog({
   onDelete,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const { state } = useAgentsStore();
 
   const provider = state.providers.find((candidate) => candidate.id === preset.provider);

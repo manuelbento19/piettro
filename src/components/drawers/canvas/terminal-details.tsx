@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { LockKeyhole, Trash2, UserRound, Workflow } from "lucide-react";
 import { cn } from "cn";
 
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PROVIDER_ICON_COLORS } from "@/constants/agents";
 import { TERMINAL_THEMES } from "@/constants/canvas";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { getProviderName, providerConsumesConfig, resolvePromptEntries } from "@/lib/agents";
 import { nodeIconColor } from "@/lib/canvas";
 import {
@@ -43,9 +44,7 @@ export function TerminalDetailsDialog({
   onDelete,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const { state } = useAgentsStore();
 
   const provider = terminal.data.provider ?? null;

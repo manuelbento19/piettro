@@ -1,8 +1,9 @@
-import { useState, useTransition, type ReactNode } from "react";
+import { useTransition, type ReactNode } from "react";
 
 import { WorkspaceGlyph } from "@/components/canvas/partials/workspace-glyph";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
 import { DEFAULT_WORKSPACE_ICON } from "@/constants/workspace";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { useWorkspaces } from "@/hooks/workspace/use-workspaces";
 import { runAction } from "@/lib/run-action";
 import { getWorkspaceColorHex } from "@/lib/workspace";
@@ -21,9 +22,7 @@ export function DeleteWorkspaceDialog({
   onOpenChange,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const [isPending, startTransition] = useTransition();
   const { remove } = useWorkspaces();
   const hex = getWorkspaceColorHex(workspace);

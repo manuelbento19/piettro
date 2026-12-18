@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Clock3, Pencil, ScrollText, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
@@ -10,6 +10,7 @@ import {
 } from "@/components/drawers/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { formatDate, formatWordCount, wordCount } from "@/lib/format";
 import { utf8ByteLength } from "@/lib/text";
 import type { PromptEntry } from "@/types/agent";
@@ -31,9 +32,7 @@ export function PromptDetailsDialog({
   onDelete,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
 
   const bytes = utf8ByteLength(prompt.content);
   const words = wordCount(prompt.content);
