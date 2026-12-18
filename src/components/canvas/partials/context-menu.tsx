@@ -1,4 +1,11 @@
-import { ArrowLeftRight, MousePointer2, Plus, SquareTerminal, StickyNote, Trash2 } from "lucide-react";
+import {
+  ArrowLeftRight,
+  MousePointer2,
+  Plus,
+  SquareTerminal,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
 
 import { ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
 

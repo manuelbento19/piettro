@@ -4,6 +4,7 @@ mod commands;
 mod control;
 mod domain;
 mod errors;
+mod git;
 mod logging;
 mod persistence;
 mod repositories;
@@ -80,6 +81,18 @@ pub fn run() {
             commands::terminal::terminal_sync_role,
             commands::terminal::terminal_attach_by_node,
             commands::control::control_respond,
+            commands::git::git_status,
+            commands::git::git_init,
+            commands::git::git_diff,
+            commands::git::git_stage,
+            commands::git::git_unstage,
+            commands::git::git_commit,
+            commands::git::git_branches,
+            commands::git::git_branch_switch,
+            commands::git::git_branch_create,
+            commands::git::git_fetch,
+            commands::git::git_pull,
+            commands::git::git_push,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Piettro")

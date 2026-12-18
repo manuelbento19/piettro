@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   FileText,
   FolderTree,
+  GitBranch,
   Globe,
   type LucideIcon,
   Plus,
@@ -74,6 +75,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: Workflow, label: "Canvas", to: "/canvas" },
   { icon: SquareTerminal, label: "Terminals", to: "/terminals" },
   { icon: FileText, label: "Notes", to: "/notes" },
+  { icon: GitBranch, label: "Repository", to: "/repository" },
   { icon: Globe, label: "Portals", to: null },
   { icon: FolderTree, label: "Files", to: null },
 ];

@@ -44,6 +44,7 @@ import { CanvasMiniMap } from "./partials/minimap";
 import { NoteNode } from "./partials/note";
 import { PlaceholderNode } from "./partials/placeholder";
 import { PromptVaultPopover } from "./partials/prompt-vault";
+import { RepositoryPopover } from "./partials/repository";
 import { CanvasStats } from "./partials/stats";
 import { CanvasToolbar } from "./partials/toolbar";
 
@@ -409,7 +410,10 @@ function CanvasBoard({
                   }}
                   onArm={setArmedKind}
                 />
-                <PromptVaultPopover />
+                <Panel position="top-right" className="flex items-center gap-2">
+                  <RepositoryPopover workspace={workspace} />
+                  <PromptVaultPopover />
+                </Panel>
                 <CanvasStats nodes={nodes.length} edges={edges.length} />
                 {armedKind && (
                   <Panel position="bottom-center">

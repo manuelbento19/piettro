@@ -1,6 +1,7 @@
 pub mod agent_preset;
 pub mod canvas;
 pub mod edge;
+pub mod git;
 pub mod node;
 pub mod prompt;
 pub mod validation;

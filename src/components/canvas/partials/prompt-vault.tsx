@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Panel, useNodes, useReactFlow } from "@xyflow/react";
+import { useNodes, useReactFlow } from "@xyflow/react";
 import {
   ArrowDownToLine,
   Check,
@@ -156,7 +156,7 @@ export function PromptVaultPopover() {
   };
 
   return (
-    <Panel position="top-right">
+    <>
       <Popover
         open={open}
         onOpenChange={(nextOpen) => {
@@ -525,6 +525,6 @@ export function PromptVaultPopover() {
           }}
         />
       ) : null}
-    </Panel>
+    </>
   );
 }

@@ -16,7 +16,8 @@
 
 Piettro is a local-first desktop canvas for terminals, coding agents, and notes.
 Each workspace points at a project folder; connect agent sessions with edges to
-control messaging, and use **Terminals**/**Notes** to browse them. A bundled CLI
+control messaging, use **Terminals**/**Notes** to browse them, and open
+**Repository** to review and commit changes to the project folder. A bundled CLI
 lets sessions inspect and change the workspace over a local control channel.
 
 > **Status:** v1.0. Portals and Files are placeholders. PTY sessions keep
@@ -30,6 +31,7 @@ lets sessions inspect and change the workspace over a local control channel.
 - **Canvas** — terminal, agent, and Markdown note nodes; connect, resize, duplicate, and delete.
 - **Terminals and agents** — shells or detected providers with start/stop/restart, presets, roles, and appearance. Sessions keep running while you switch workspaces or pages.
 - **Notes** — Markdown notes with autosave.
+- **Repository** — initialize Git in a workspace folder, review staged, modified, and untracked files, inspect diffs, stage/unstage, commit, switch or create local branches, and fetch/pull/push (fast-forward pull). Uses your system `git`; refreshes manually, when the window gains focus, or after actions. Available as a canvas widget next to Prompts and on the dedicated Repository page.
 - **Local control and storage** — token-guarded socket or pipe, CLI access, and SQLite persistence.
 
 ## Install
@@ -66,6 +68,7 @@ Bundles land in `src-tauri/target/release/bundle/`. `pnpm dev` starts only the f
 4. **Connect** — drag between node handles. Only connected agent sessions can message each other.
 5. **Work** — shells start in the workspace root; agents get generated instructions and the `piettro` CLI on `PATH`.
 6. **Browse** — **Terminals** and **Notes** list sessions and notes; **Open** returns to the canvas without stopping running sessions. Notes autosave.
+7. **Commit** — **Repository** shows the active workspace's Git status; stage files, inspect diffs, commit, manage local branches, and fetch, pull (fast-forward only), or push.
 
 ## Sharing workspaces
 

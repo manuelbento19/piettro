@@ -12,6 +12,9 @@ const TerminalsPage = lazy(() =>
 const NotesPage = lazy(() =>
   import("@/components/notes/page").then((module) => ({ default: module.NotesPage })),
 );
+const RepositoryPage = lazy(() =>
+  import("@/components/repository/page").then((module) => ({ default: module.RepositoryPage })),
+);
 const NoteDetailPage = lazy(() =>
   import("@/components/notes/detail").then((module) => ({ default: module.NoteDetailPage })),
 );
@@ -25,6 +28,7 @@ const router = createHashRouter([
       { path: "canvas", element: <CanvasPage /> },
       { path: "terminals", element: <TerminalsPage /> },
       { path: "notes", element: <NotesPage /> },
+      { path: "repository", element: <RepositoryPage /> },
       { path: "notes/:noteId", element: <NoteDetailPage /> },
       { path: "*", element: <Navigate to="/canvas" replace /> },
     ],
