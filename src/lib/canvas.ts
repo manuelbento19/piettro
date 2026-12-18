@@ -75,6 +75,14 @@ export function removeCanvasNode(
   };
 }
 
+export function canvasNodeKind(node: {
+  type: CanvasNodeKind;
+  data: CanvasNodeData;
+}): CanvasNodeKind {
+  if (node.type === "note") return "note";
+  return node.type === "agent" || node.data.provider ? "agent" : "terminal";
+}
+
 export function nodeAccentHex(data: CanvasNodeData): string {
   return WORKSPACE_COLOR_HEX[data.accent ?? DEFAULT_WORKSPACE_COLOR];
 }

@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StickyNote, Trash2 } from "lucide-react";
 
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
+import { useDialogState } from "@/hooks/ui/use-entity-dialog-state";
 import { getProviderName } from "@/lib/agents";
-import { nodeAccentHex } from "@/lib/canvas";
+import { canvasNodeKind, nodeAccentHex } from "@/lib/canvas";
 import { noteColorHex } from "@/lib/notes";
 import { useAgentsStore } from "@/stores/agents";
 import type { CanvasNodeData, CanvasNodeKind } from "@/types/canvas";
@@ -31,18 +32,17 @@ export function DeleteNodeDialog({
   onConfirm,
   children,
 }: Props) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = openProp ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const { open, setOpen } = useDialogState({ open: openProp, onOpenChange });
   const { state } = useAgentsStore();
 
   const targets = nodes && nodes.length > 0 ? nodes : node ? [node] : [];
   if (targets.length === 0) return null;
 
   const primary = targets[0];
-  const isNote = primary.type === "note";
-  const isAgent = primary.type === "agent" || (!isNote && Boolean(primary.data.provider));
-  const label = isNote ? "note" : isAgent ? "agent" : "terminal";
+  const kind = canvasNodeKind(primary);
+  const isNote = kind === "note";
+  const isAgent = kind === "agent";
+  const label = kind;
   const title = primary.data.title?.trim() || (isNote ? "Note" : isAgent ? "Agent" : "Terminal");
   const hex = isNote ? noteColorHex(primary.data.color) : nodeAccentHex(primary.data);
   const providerName =
@@ -55,9 +55,7 @@ export function DeleteNodeDialog({
   const many = count > 1;
   const kindCounts = { note: 0, agent: 0, terminal: 0 };
   for (const target of targets) {
-    const note = target.type === "note";
-    const agent = target.type === "agent" || (!note && Boolean(target.data.provider));
-    kindCounts[note ? "note" : agent ? "agent" : "terminal"] += 1;
+    kindCounts[canvasNodeKind(target)] += 1;
   }
   const summary = (
     [

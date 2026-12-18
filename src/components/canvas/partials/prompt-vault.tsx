@@ -27,6 +27,7 @@ import {
   resolvePromptEntries,
   roleFromData,
 } from "@/lib/agents";
+import { canvasNodeKind } from "@/lib/canvas";
 import { reportError } from "@/lib/ipc";
 import { MAX_INSTRUCTION_BYTES, utf8ByteLength } from "@/lib/text";
 import * as terminalService from "@/services/terminal";
@@ -51,14 +52,7 @@ export function PromptVaultPopover() {
   const [editingPrompt, setEditingPrompt] = useState<PromptEntry | null>(null);
   const [deletingPrompt, setDeletingPrompt] = useState<PromptEntry | null>(null);
 
-  const agents = useMemo(
-    () =>
-      nodes.filter(
-        (node) =>
-          node.type === "agent" || (node.type === "terminal" && Boolean(node.data.provider)),
-      ),
-    [nodes],
-  );
+  const agents = useMemo(() => nodes.filter((node) => canvasNodeKind(node) === "agent"), [nodes]);
   const target = agents.find((agent) => agent.id === targetId) ?? agents[0] ?? null;
   const targetLabel = target?.data.title?.trim() || "Agent";
 

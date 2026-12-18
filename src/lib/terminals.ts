@@ -1,5 +1,5 @@
 import { sessionSummary } from "@/lib/agents";
-import { nodeAccentHex } from "@/lib/canvas";
+import { canvasNodeKind, nodeAccentHex } from "@/lib/canvas";
 import type { AgentPreset, ProviderInfo } from "@/types/agent";
 import type { CanvasSnapshot } from "@/types/canvas";
 
@@ -20,7 +20,7 @@ export function terminalTitle(terminal: TerminalLike): string {
 }
 
 export function terminalIsAgent(terminal: TerminalLike): boolean {
-  return terminal.type === "agent" || Boolean(terminal.data.provider);
+  return canvasNodeKind(terminal) === "agent";
 }
 
 export function terminalKindLabel(terminal: TerminalLike): string {

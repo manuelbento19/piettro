@@ -37,6 +37,11 @@ export function killByNode(nodeId: string): Promise<void> {
   return invoke("terminal_kill_by_node", { nodeId });
 }
 
+export async function killByNodes(nodeIds: string | string[]): Promise<void> {
+  const ids = typeof nodeIds === "string" ? [nodeIds] : nodeIds;
+  await Promise.all(ids.map((id) => killByNode(id).catch(() => {})));
+}
+
 export function list(): Promise<SessionInfo[]> {
   return invoke<SessionInfo[]>("terminal_list");
 }

@@ -116,9 +116,7 @@ export function useCanvasMutations(
   const remove = useCallback(
     (ids: string | string[]) => {
       const nodeIds = typeof ids === "string" ? [ids] : ids;
-      for (const id of nodeIds) {
-        void terminalService.killByNode(id).catch(() => {});
-      }
+      void terminalService.killByNodes(nodeIds);
       updateSnapshot((current) => removeCanvasNode(current, nodeIds));
     },
     [updateSnapshot],

@@ -57,7 +57,7 @@ export function TerminalsPage() {
   ];
 
   const deleteTerminal = (terminal: CanvasTerminal) => {
-    void terminalService.killByNode(terminal.id).catch(() => {});
+    void terminalService.killByNodes(terminal.id);
     updateSnapshot((current) => removeCanvasNode(current, terminal.id));
     setDeleteTarget(null);
   };

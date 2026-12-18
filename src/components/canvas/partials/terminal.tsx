@@ -8,7 +8,7 @@ import { EditTerminalDialog } from "@/components/drawers/canvas/edit";
 import { TerminalDetailsDialog } from "@/components/drawers/canvas/terminal-details";
 import { useWorkspaceOutlet } from "@/hooks/workspace/use-workspace-outlet";
 import { presetAppliesTo, sessionSummary } from "@/lib/agents";
-import { nodeAccentHex, nodeIconColor } from "@/lib/canvas";
+import { canvasNodeKind, nodeAccentHex, nodeIconColor } from "@/lib/canvas";
 import * as terminalService from "@/services/terminal";
 import { useAgentsStore } from "@/stores/agents";
 import { FlowNode } from "@/types/canvas";
@@ -49,7 +49,7 @@ export function TerminalNode({ id, data, selected, kind, isConnectable }: Props)
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const isAgent = kind === "agent" || Boolean(data.provider);
+  const isAgent = canvasNodeKind({ type: kind, data }) === "agent";
   const sessionKind: SessionKind = isAgent ? "agent" : "shell";
   const provider = data.provider ?? undefined;
   const preset = state.presets.find((candidate) => candidate.id === data.presetId);
