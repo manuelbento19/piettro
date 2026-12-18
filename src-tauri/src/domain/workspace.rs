@@ -14,6 +14,35 @@ pub enum WorkspaceIcon {
     Layers,
 }
 
+impl WorkspaceIcon {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Folder => "folder",
+            Self::Code => "code",
+            Self::Globe => "globe",
+            Self::Rocket => "rocket",
+            Self::FlaskConical => "flask-conical",
+            Self::BookOpen => "book-open",
+            Self::Terminal => "terminal",
+            Self::Layers => "layers",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "folder" => Some(Self::Folder),
+            "code" => Some(Self::Code),
+            "globe" => Some(Self::Globe),
+            "rocket" => Some(Self::Rocket),
+            "flask-conical" => Some(Self::FlaskConical),
+            "book-open" => Some(Self::BookOpen),
+            "terminal" => Some(Self::Terminal),
+            "layers" => Some(Self::Layers),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WorkspaceColor {
@@ -26,6 +55,35 @@ pub enum WorkspaceColor {
     Rose,
     Sky,
     Slate,
+}
+
+impl WorkspaceColor {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cobalt => "cobalt",
+            Self::Violet => "violet",
+            Self::Emerald => "emerald",
+            Self::Teal => "teal",
+            Self::Amber => "amber",
+            Self::Rose => "rose",
+            Self::Sky => "sky",
+            Self::Slate => "slate",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "cobalt" => Some(Self::Cobalt),
+            "violet" => Some(Self::Violet),
+            "emerald" => Some(Self::Emerald),
+            "teal" => Some(Self::Teal),
+            "amber" => Some(Self::Amber),
+            "rose" => Some(Self::Rose),
+            "sky" => Some(Self::Sky),
+            "slate" => Some(Self::Slate),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

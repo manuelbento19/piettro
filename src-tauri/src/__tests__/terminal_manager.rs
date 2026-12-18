@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 use super::*;
+use crate::terminal::launch::{default_shell, resolve_launch};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 

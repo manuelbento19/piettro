@@ -19,15 +19,11 @@ pub trait AgentProvider: Send + Sync {
     fn install_hint(&self) -> &'static str;
     fn capabilities(&self) -> ProviderCapabilities;
 
-    fn launch_args(&self) -> Vec<String> {
-        Vec::new()
-    }
-
     /// `config` is expected to be normalized by
     /// [`crate::domain::agent_preset::validate_config`].
     fn launch_args_for(&self, config: &AgentLaunchConfig) -> AppResult<Vec<String>> {
         let _ = config;
-        Ok(self.launch_args())
+        Ok(Vec::new())
     }
 
     /// Resolve the executable, including directories a GUI app does not inherit.

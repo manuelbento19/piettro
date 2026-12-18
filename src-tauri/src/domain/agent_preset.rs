@@ -13,13 +13,20 @@ pub const ALLOWED_PROVIDERS: [&str; 5] = ["opencode", "claude", "antigravity", "
 
 /// Provider-specific launch configuration. Only some providers consume it, but
 /// it is always validated before it can reach a launch path.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentLaunchConfig {
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
     pub agent: Option<String>,
+}
+
+impl AgentLaunchConfig {
+    /// Parse a stored config, falling back to the default when the JSON is malformed.
+    pub fn from_stored_json(raw: &str) -> Self {
+        serde_json::from_str(raw).unwrap_or_default()
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

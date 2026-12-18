@@ -110,5 +110,5 @@ impl Client {
 }
 
 #[cfg(test)]
-#[path = "__tests__/client.rs"]
+#[path = "../../../src/__tests__/client.rs"]
 mod tests;

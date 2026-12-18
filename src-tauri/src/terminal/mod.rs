@@ -1,4 +1,5 @@
 mod events;
+mod launch;
 mod manager;
 #[cfg(unix)]
 mod process_tree;

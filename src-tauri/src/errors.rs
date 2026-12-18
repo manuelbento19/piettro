@@ -23,6 +23,8 @@ pub enum AppError {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Json(#[from] serde_json::Error),
+    #[error("{0}")]
+    Git(String),
 }
 
 #[derive(Serialize)]
@@ -44,6 +46,7 @@ impl AppError {
             AppError::NotFound(_) => "not_found",
             AppError::Io(_) => "io_error",
             AppError::Json(_) => "json_error",
+            AppError::Git(_) => "git_error",
         }
     }
 }

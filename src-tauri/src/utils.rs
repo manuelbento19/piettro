@@ -1,10 +1,13 @@
 use std::path::PathBuf;
 
 use time::format_description::well_known::Rfc3339;
+use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult};
 
-pub mod uuid;
+pub(crate) fn generate_uuid() -> String {
+    Uuid::new_v4().to_string()
+}
 
 pub(crate) fn now_iso() -> AppResult<String> {
     time::OffsetDateTime::now_utc()

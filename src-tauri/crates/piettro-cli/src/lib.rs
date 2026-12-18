@@ -262,5 +262,5 @@ fn print_help() {
 }
 
 #[cfg(test)]
-#[path = "__tests__/cli.rs"]
+#[path = "../../../src/__tests__/cli.rs"]
 mod tests;

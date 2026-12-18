@@ -246,5 +246,5 @@ pub fn capability_brief() -> String {
 }
 
 #[cfg(test)]
-#[path = "__tests__/protocol.rs"]
+#[path = "../../../src/__tests__/protocol.rs"]
 mod tests;

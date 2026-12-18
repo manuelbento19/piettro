@@ -80,5 +80,5 @@ impl FromStr for Endpoint {
 }
 
 #[cfg(test)]
-#[path = "__tests__/endpoint.rs"]
+#[path = "../../../src/__tests__/endpoint.rs"]
 mod tests;

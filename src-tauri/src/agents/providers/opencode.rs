@@ -31,7 +31,7 @@ impl AgentProvider for OpenCodeProvider {
     }
 
     fn launch_args_for(&self, config: &AgentLaunchConfig) -> AppResult<Vec<String>> {
-        let mut args = self.launch_args();
+        let mut args = Vec::new();
         if let Some(model) = &config.model {
             args.push("--model".to_string());
             args.push(model.clone());

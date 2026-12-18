@@ -6,8 +6,8 @@ use crate::domain::agent_preset::{self, AgentLaunchConfig, AgentPreset};
 use crate::domain::validation::validate_id;
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::generate_uuid;
 use crate::utils::now_iso;
-use crate::utils::uuid::generate_uuid;
 
 const COLUMNS: &str = "id, name, provider, config, created_at, updated_at";
 
@@ -62,7 +62,7 @@ impl AgentPresetRepo {
 fn map_row(row: &Row<'_>) -> rusqlite::Result<AgentPreset> {
     let config_json: String = row.get("config")?;
     // A malformed config must not break listing; fall back to an empty config.
-    let config: AgentLaunchConfig = serde_json::from_str(&config_json).unwrap_or_default();
+    let config = AgentLaunchConfig::from_stored_json(&config_json);
     Ok(AgentPreset {
         id: row.get("id")?,
         name: row.get("name")?,

@@ -1,14 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, Row, params};
 
 use crate::domain::workspace::Workspace;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::generate_uuid;
 use crate::utils::now_iso;
-use crate::utils::uuid::generate_uuid;
+
+const COLUMNS: &str = "id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color";
 
 #[derive(Clone)]
 pub struct WorkspaceRepo {
@@ -22,30 +24,10 @@ impl WorkspaceRepo {
 
     pub fn list(&self) -> AppResult<Vec<Workspace>> {
         self.db.with_conn(|conn| {
-            let mut stmt = conn
-                .prepare(
-                    "SELECT id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color FROM workspaces ORDER BY COALESCE(last_opened_at, updated_at) DESC, created_at DESC",
-                )
-                ?;
-            let rows = stmt
-                .query_map([], |row| {
-                    let icon: Option<String> = row.get(9)?;
-                    let color: Option<String> = row.get(10)?;
-                    Ok(Workspace {
-                        id: row.get(0)?,
-                        name: row.get(1)?,
-                        project_path: row.get(2)?,
-                        viewport_x: row.get(3)?,
-                        viewport_y: row.get(4)?,
-                        viewport_zoom: row.get(5)?,
-                        created_at: row.get(6)?,
-                        updated_at: row.get(7)?,
-                        last_opened_at: row.get(8)?,
-                        icon: icon.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
-                        color: color.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
-                    })
-                })
-                ?;
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {COLUMNS} FROM workspaces ORDER BY COALESCE(last_opened_at, updated_at) DESC, created_at DESC"
+            ))?;
+            let rows = stmt.query_map([], map_row)?;
             let mut items = Vec::new();
             for row in rows {
                 items.push(row?);
@@ -71,18 +53,8 @@ impl WorkspaceRepo {
 
         let now = now_iso()?;
         let id = generate_uuid();
-        let icon_str = icon.map(|i| {
-            serde_json::to_string(&i)
-                .unwrap_or_default()
-                .trim_matches('"')
-                .to_string()
-        });
-        let color_str = color.map(|c| {
-            serde_json::to_string(&c)
-                .unwrap_or_default()
-                .trim_matches('"')
-                .to_string()
-        });
+        let icon_str = icon.map(WorkspaceIcon::as_str);
+        let color_str = color.map(WorkspaceColor::as_str);
 
         self.db.with_conn(|conn| {
             conn.execute(
@@ -116,18 +88,8 @@ impl WorkspaceRepo {
         color: Option<WorkspaceColor>,
     ) -> AppResult<Workspace> {
         let now = now_iso()?;
-        let icon_str = icon.map(|i| {
-            serde_json::to_string(&i)
-                .unwrap_or_default()
-                .trim_matches('"')
-                .to_string()
-        });
-        let color_str = color.map(|c| {
-            serde_json::to_string(&c)
-                .unwrap_or_default()
-                .trim_matches('"')
-                .to_string()
-        });
+        let icon_str = icon.map(WorkspaceIcon::as_str);
+        let color_str = color.map(WorkspaceColor::as_str);
         self.db.with_conn(|conn| {
             let affected = conn
                 .execute(
@@ -203,32 +165,31 @@ impl WorkspaceRepo {
 
     fn get(&self, id: String) -> AppResult<Workspace> {
         self.db.with_conn(|conn| {
-            let mut stmt = conn
-                .prepare(
-                    "SELECT id, name, project_path, viewport_x, viewport_y, viewport_zoom, created_at, updated_at, last_opened_at, icon, color FROM workspaces WHERE id = ?1",
-                )
-                ?;
-            stmt.query_row([&id], |row| {
-                let icon: Option<String> = row.get(9)?;
-                let color: Option<String> = row.get(10)?;
-                Ok(Workspace {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    project_path: row.get(2)?,
-                    viewport_x: row.get(3)?,
-                    viewport_y: row.get(4)?,
-                    viewport_zoom: row.get(5)?,
-                    created_at: row.get(6)?,
-                    updated_at: row.get(7)?,
-                    last_opened_at: row.get(8)?,
-                    icon: icon.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
-                    color: color.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
-                })
-            })
-            .map_err(|e| match e {
-                rusqlite::Error::QueryReturnedNoRows => AppError::NotFound("workspace not found".into()),
-                other => AppError::Db(other.to_string()),
-            })
+            conn.query_row(
+                &format!("SELECT {COLUMNS} FROM workspaces WHERE id = ?1"),
+                [&id],
+                map_row,
+            )
+            .optional()?
+            .ok_or_else(|| AppError::NotFound("workspace not found".into()))
         })
     }
+}
+
+fn map_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
+    let icon: Option<String> = row.get(9)?;
+    let color: Option<String> = row.get(10)?;
+    Ok(Workspace {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        project_path: row.get(2)?,
+        viewport_x: row.get(3)?,
+        viewport_y: row.get(4)?,
+        viewport_zoom: row.get(5)?,
+        created_at: row.get(6)?,
+        updated_at: row.get(7)?,
+        last_opened_at: row.get(8)?,
+        icon: icon.and_then(|value| WorkspaceIcon::parse(&value)),
+        color: color.and_then(|value| WorkspaceColor::parse(&value)),
+    })
 }

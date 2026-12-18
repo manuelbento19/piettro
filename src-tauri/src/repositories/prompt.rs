@@ -6,8 +6,8 @@ use crate::domain::prompt::{self, PromptEntry};
 use crate::domain::validation::validate_id;
 use crate::errors::{AppError, AppResult};
 use crate::persistence::Db;
+use crate::utils::generate_uuid;
 use crate::utils::now_iso;
-use crate::utils::uuid::generate_uuid;
 
 const COLUMNS: &str = "id, name, content, created_at, updated_at";
 

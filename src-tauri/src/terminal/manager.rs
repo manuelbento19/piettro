@@ -3,15 +3,15 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use piettro_control::protocol::{ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN};
-use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
+use piettro_control::protocol::{ENV_ENDPOINT, ENV_TOKEN};
+use portable_pty::{Child, PtySize, native_pty_system};
 use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult};
 use crate::terminal::events::TerminalSink;
+use crate::terminal::launch;
 use crate::terminal::session::TerminalSession;
 use crate::terminal::{SessionInfo, SessionKind, TerminalSpec};
-use crate::utils::home_dir;
 
 /// Owns all live terminal sessions.
 #[derive(Clone, Default)]
@@ -62,7 +62,7 @@ impl TerminalManager {
         }
 
         let (cwd, cols, rows) = spec.validated()?;
-        let (program, args) = resolve_launch(spec)?;
+        let (program, args) = launch::resolve_launch(spec)?;
         let cwd = match spec.kind {
             SessionKind::Agent => crate::terminal::role::prepare(
                 &cwd,
@@ -83,32 +83,11 @@ impl TerminalManager {
 
         let id = Uuid::new_v4().to_string();
 
-        let mut command = CommandBuilder::new(&program);
-        command.cwd(&cwd);
-        command.env(ENV_SESSION, &id);
-        if let Some(home) = home_dir() {
-            command.env("HOME", &home);
-        }
-        let shared_env = self.env.lock().map_err(spawn_err)?;
-        for (key, value) in shared_env.iter() {
-            command.env(key, value);
-        }
-        drop(shared_env);
-        let cli = self.cli.lock().ok().and_then(|cli| cli.clone());
-
-        let base = std::env::var("PATH").unwrap_or_default();
-        let path = cli
-            .as_deref()
-            .map(|cli| crate::agents::known_paths::prepend_binary_dir(cli, &base))
-            .unwrap_or(base);
-        #[cfg(unix)]
-        let path = crate::agents::known_paths::augment(&path)
-            .to_string_lossy()
-            .into_owned();
-        command.env("PATH", path);
-        for arg in &args {
-            command.arg(arg);
-        }
+        let command = {
+            let shared_env = self.env.lock().map_err(spawn_err)?;
+            let cli = self.cli.lock().ok().and_then(|cli| cli.clone());
+            launch::command(&program, &args, &cwd, &id, &shared_env, cli.as_deref())
+        };
 
         let child = pair.slave.spawn_command(command).map_err(spawn_err)?;
 
@@ -308,63 +287,6 @@ fn terminate(sessions: &[Arc<TerminalSession>], force: bool) {
 
 fn spawn_err(error: impl std::fmt::Display) -> AppError {
     AppError::Spawn(error.to_string())
-}
-
-fn resolve_launch(spec: &TerminalSpec) -> AppResult<(PathBuf, Vec<String>)> {
-    match spec.kind {
-        SessionKind::Shell => Ok((default_shell()?, default_shell_args())),
-        SessionKind::Agent => {
-            let id = spec.provider.as_deref().ok_or_else(|| {
-                AppError::InvalidInput("an agent session requires a provider id".into())
-            })?;
-            let provider = crate::agents::provider(id)
-                .ok_or_else(|| AppError::InvalidInput(format!("unknown agent provider: {id}")))?;
-            let config = spec.config.clone().unwrap_or_default();
-            let config = crate::domain::agent_preset::validate_config(&config)?;
-            Ok((
-                provider.resolve_program()?,
-                provider.launch_args_for(&config)?,
-            ))
-        }
-    }
-}
-
-fn default_shell_args() -> Vec<String> {
-    if cfg!(windows) {
-        Vec::new()
-    } else {
-        vec!["-l".to_string()]
-    }
-}
-
-fn default_shell() -> AppResult<PathBuf> {
-    #[cfg(windows)]
-    {
-        for candidate in ["pwsh.exe", "powershell.exe", "cmd.exe"] {
-            if let Ok(path) = which::which(candidate) {
-                return Ok(path);
-            }
-        }
-        Err(AppError::Spawn(
-            "no supported shell found on Windows".into(),
-        ))
-    }
-
-    #[cfg(not(windows))]
-    {
-        if let Ok(shell) = std::env::var("SHELL")
-            && !shell.is_empty()
-            && Path::new(&shell).is_file()
-        {
-            return Ok(PathBuf::from(shell));
-        }
-        for candidate in ["/bin/zsh", "/bin/bash", "/bin/sh"] {
-            if Path::new(candidate).is_file() {
-                return Ok(PathBuf::from(candidate));
-            }
-        }
-        Err(AppError::Spawn("no supported shell found".into()))
-    }
 }
 
 #[cfg(test)]

@@ -2,8 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::domain::agent_preset::AgentLaunchConfig;
+use crate::domain::edge::CanvasEdge;
 use crate::domain::node::CanvasNode;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
+use crate::domain::workspace_transfer::WorkspaceFile;
 use crate::repositories::agent_preset::AgentPresetRepo;
 use crate::repositories::canvas::CanvasRepo;
 use crate::repositories::prompt::PromptRepo;

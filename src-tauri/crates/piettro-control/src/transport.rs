@@ -115,5 +115,5 @@ pub(crate) fn test_endpoint() -> Endpoint {
 }
 
 #[cfg(test)]
-#[path = "__tests__/transport.rs"]
+#[path = "../../../src/__tests__/transport.rs"]
 mod tests;
