@@ -16,6 +16,8 @@ function lineVariant(line: string): "default" | "added" | "removed" | "highlight
   return "default";
 }
 
+const MAX_HIGHLIGHT_CHARS = 100_000;
+
 type DiffViewProps = {
   diff: string;
   className?: string;
@@ -23,7 +25,8 @@ type DiffViewProps = {
 };
 
 export function DiffView({ diff, className, contentClassName }: DiffViewProps) {
-  const lines = useHighlightedCode(diff, "diff");
+  const language = diff.length <= MAX_HIGHLIGHT_CHARS ? "diff" : "text";
+  const lines = useHighlightedCode(diff, language);
   const rawLines = diff.replace(/\n$/, "").split("\n");
 
   return (

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   Check,
@@ -13,13 +13,18 @@ import {
 import { cn } from "cn";
 
 import { BranchBar } from "@/components/repository/partials/branch-bar";
-import { DiffView } from "@/components/repository/partials/diff-view";
 import { FileSection } from "@/components/repository/partials/file-section";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { GitRepositoryState } from "@/hooks/git/use-git-repository";
 import type { GitFileChange } from "@/types/git";
 import type { Workspace } from "@/types/workspace";
+
+const DiffView = lazy(() =>
+  import("@/components/repository/partials/diff-view").then((module) => ({
+    default: module.DiffView,
+  })),
+);
 
 type Variant = "page" | "widget";
 
@@ -368,11 +373,19 @@ function DiffPanel({
           </Button>
         </div>
       ) : diff ? (
-        <DiffView
-          diff={diff}
-          className={styles.diffBody}
-          contentClassName={styles.diffBodyContent}
-        />
+        <Suspense
+          fallback={
+            <div className={styles.diffLoading}>
+              <LoaderCircle />
+            </div>
+          }
+        >
+          <DiffView
+            diff={diff}
+            className={styles.diffBody}
+            contentClassName={styles.diffBodyContent}
+          />
+        </Suspense>
       ) : (
         <div className={styles.diffEmpty}>
           <p className="text-[11px] text-muted-foreground">No changes to show.</p>

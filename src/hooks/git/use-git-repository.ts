@@ -27,7 +27,14 @@ function normalizeSelection(current: GitSelection | null, status: GitStatus): Gi
   return { path: entry.path, staged: current.staged };
 }
 
-export function useGitRepository(workspaceId: string) {
+export type GitRepositoryOptions = {
+  refreshOnFocus?: boolean;
+};
+
+export function useGitRepository(
+  workspaceId: string,
+  { refreshOnFocus = true }: GitRepositoryOptions = {},
+) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [branches, setBranches] = useState<GitBranch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -128,13 +135,14 @@ export function useGitRepository(workspaceId: string) {
   }, [refresh]);
 
   useEffect(() => {
+    if (!refreshOnFocus) return;
     const onFocus = () => {
       if (pendingRef.current) return;
       void refresh();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [refresh]);
+  }, [refresh, refreshOnFocus]);
 
   const run = useCallback(
     async (kind: string, task: () => Promise<unknown>, success?: string): Promise<boolean> => {

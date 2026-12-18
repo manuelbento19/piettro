@@ -2,114 +2,127 @@ use tauri::State;
 
 use crate::app::AppState;
 use crate::domain::git::{GitBranch, GitStatus};
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 use crate::git;
+
+async fn run_git<T, F>(task: F) -> AppResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> AppResult<T> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|error| AppError::Git(format!("git task failed: {error}")))?
+}
 
 /// Return the Git status of a workspace's project directory.
 #[tauri::command]
-pub fn git_status(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
+pub async fn git_status(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
     let path = state.workspaces.path_for(&workspace_id)?;
-    git::status(&path)
+    run_git(move || git::status(&path)).await
 }
 
 /// Initialize a Git repository in the workspace's project directory.
 #[tauri::command]
-pub fn git_init(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
+pub async fn git_init(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
     let path = state.workspaces.path_for(&workspace_id)?;
-    git::init(&path)
+    run_git(move || git::init(&path)).await
 }
 
 /// Return the diff for one file, from the index or the working tree.
 #[tauri::command]
-pub fn git_diff(
+pub async fn git_diff(
     state: State<'_, AppState>,
     workspace_id: String,
     path: String,
     staged: bool,
 ) -> AppResult<String> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::diff(&root, &path, staged)
+    run_git(move || git::diff(&root, &path, staged)).await
 }
 
 /// Stage one or more files.
 #[tauri::command]
-pub fn git_stage(
+pub async fn git_stage(
     state: State<'_, AppState>,
     workspace_id: String,
     paths: Vec<String>,
 ) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::stage(&root, &paths)
+    run_git(move || git::stage(&root, &paths)).await
 }
 
 /// Unstage one or more files.
 #[tauri::command]
-pub fn git_unstage(
+pub async fn git_unstage(
     state: State<'_, AppState>,
     workspace_id: String,
     paths: Vec<String>,
 ) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::unstage(&root, &paths)
+    run_git(move || git::unstage(&root, &paths)).await
 }
 
 /// Commit the staged changes and return the new HEAD hash.
 #[tauri::command]
-pub fn git_commit(
+pub async fn git_commit(
     state: State<'_, AppState>,
     workspace_id: String,
     message: String,
 ) -> AppResult<String> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::commit(&root, &message)
+    run_git(move || git::commit(&root, &message)).await
 }
 
 /// List local branches for the workspace repository.
 #[tauri::command]
-pub fn git_branches(state: State<'_, AppState>, workspace_id: String) -> AppResult<Vec<GitBranch>> {
+pub async fn git_branches(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> AppResult<Vec<GitBranch>> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::branches(&root)
+    run_git(move || git::branches(&root)).await
 }
 
 /// Switch to an existing local branch.
 #[tauri::command]
-pub fn git_branch_switch(
+pub async fn git_branch_switch(
     state: State<'_, AppState>,
     workspace_id: String,
     name: String,
 ) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::switch_branch(&root, &name)
+    run_git(move || git::switch_branch(&root, &name)).await
 }
 
 /// Create a new branch from HEAD and switch to it.
 #[tauri::command]
-pub fn git_branch_create(
+pub async fn git_branch_create(
     state: State<'_, AppState>,
     workspace_id: String,
     name: String,
 ) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::create_branch(&root, &name)
+    run_git(move || git::create_branch(&root, &name)).await
 }
 
 /// Fetch remote branches and tags.
 #[tauri::command]
-pub fn git_fetch(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
+pub async fn git_fetch(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::fetch(&root)
+    run_git(move || git::fetch(&root)).await
 }
 
 /// Fast-forward pull the current branch.
 #[tauri::command]
-pub fn git_pull(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
+pub async fn git_pull(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::pull(&root)
+    run_git(move || git::pull(&root)).await
 }
 
 /// Push the current branch to its upstream, setting one when possible.
 #[tauri::command]
-pub fn git_push(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
+pub async fn git_push(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
     let root = state.workspaces.path_for(&workspace_id)?;
-    git::push(&root)
+    run_git(move || git::push(&root)).await
 }

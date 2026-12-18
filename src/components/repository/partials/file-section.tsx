@@ -35,7 +35,7 @@ export function FileSection({
 
   return (
     <section className="flex flex-col">
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border/60 bg-card/95 px-3 py-1.5 backdrop-blur-sm">
+      <div className="sticky top-0 z-[12] flex items-center gap-2 border-b border-border/60 bg-card opacity-100 px-3 py-1.5">
         <span className="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
           {title}
         </span>

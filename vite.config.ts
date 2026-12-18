@@ -54,7 +54,6 @@ export default defineConfig(async () => ({
             { name: "lezer", test: /node_modules[\\/]@lezer[\\/]/ },
             { name: "xterm", test: /node_modules[\\/]@xterm[\\/]/ },
             { name: "radix", test: /node_modules[\\/](radix-ui|@radix-ui)[\\/]/ },
-            { name: "vendor", test: /node_modules[\\/]/ },
           ],
         },
       },

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -239,6 +239,82 @@ describe("RepositoryPage", () => {
     fireEvent.click(folder);
     expect(await screen.findByRole("treeitem", { name: "src/app.ts" })).toBeInTheDocument();
     expect(folder).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("creates a branch from the branch dropdown popover", async () => {
+    render(<RepositoryPage />);
+
+    await screen.findByRole("treeitem", { name: "src/app.ts" });
+
+    const openCreatePopover = async () => {
+      const trigger = screen.getByText("main").closest("button");
+      expect(trigger).not.toBeNull();
+      fireEvent.pointerDown(trigger!, { button: 0, ctrlKey: false, pointerType: "mouse" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "New branch…" }));
+      const dialog = await screen.findByRole("dialog", { name: "Create branch" });
+      return { dialog, input: within(dialog).getByLabelText("New branch name"), trigger: trigger! };
+    };
+
+    const first = await openCreatePopover();
+    expect(first.input).toHaveFocus();
+    fireEvent.change(first.input, { target: { value: "discarded-name" } });
+    fireEvent.click(within(first.dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Create branch" })).not.toBeInTheDocument(),
+    );
+    expect(first.trigger).toHaveFocus();
+
+    const second = await openCreatePopover();
+    expect(second.input).toHaveValue("");
+    const createButton = within(second.dialog).getByRole("button", { name: "Create" });
+    expect(createButton).toBeDisabled();
+    fireEvent.change(second.input, { target: { value: "   " } });
+    expect(createButton).toBeDisabled();
+    fireEvent.change(second.input, { target: { value: " feature/new " } });
+    expect(createButton).not.toBeDisabled();
+    fireEvent.click(createButton);
+
+    await waitFor(() => expect(createBranchMock).toHaveBeenCalledWith("ws-1", "feature/new"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Create branch" })).not.toBeInTheDocument(),
+    );
+    expect(second.trigger).toHaveFocus();
+  });
+
+  it("closes the branch creation popover with Escape, outside clicks, and the branch trigger", async () => {
+    render(<RepositoryPage />);
+
+    await screen.findByRole("treeitem", { name: "src/app.ts" });
+    const trigger = screen.getByText("main").closest("button")!;
+
+    const openCreatePopover = async () => {
+      fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "New branch…" }));
+      const dialog = await screen.findByRole("dialog", { name: "Create branch" });
+      return { dialog, input: within(dialog).getByLabelText("New branch name") };
+    };
+
+    const escapeCheck = await openCreatePopover();
+    fireEvent.keyDown(escapeCheck.input, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Create branch" })).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+
+    await openCreatePopover();
+    fireEvent.pointerDown(document.body, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(document.body);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Create branch" })).not.toBeInTheDocument(),
+    );
+
+    await openCreatePopover();
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Create branch" })).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
   });
 
   it("runs fetch, pull, and push actions and refreshes on focus", async () => {

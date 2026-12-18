@@ -169,7 +169,7 @@ export function PromptVaultPopover() {
           <Button
             type="button"
             variant="ghost"
-            className="h-8 gap-1.5 rounded-xl border border-border/70 bg-popover/80 px-2.5 text-xs font-medium text-muted-foreground shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
+            className="h-8 gap-1.5 rounded-xl border border-border/70 bg-popover px-2.5 text-xs font-medium text-muted-foreground shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
             aria-label="Open prompt vault"
           >
             <ScrollText className="size-3.5" />

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { GitBranch as GitBranchInfo, GitStatus } from "@/types/git";
 
 type BranchBarProps = {
@@ -49,88 +50,142 @@ export function BranchBar({
 }: BranchBarProps) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const keepCreateFocusRef = useRef(false);
+  const restoreBranchFocusRef = useRef(true);
+  const branchTriggerRef = useRef<HTMLButtonElement>(null);
   const busy = pending !== null;
   const currentLabel = status.detached ? "Detached HEAD" : status.branch || "No branch";
+
+  const handleCreateOpenChange = (open: boolean) => {
+    setCreating(open);
+    if (open) {
+      restoreBranchFocusRef.current = true;
+    } else {
+      setName("");
+    }
+  };
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || busy) return;
     const ok = await onCreateBranch(trimmed);
-    if (ok) {
-      setCreating(false);
-      setName("");
-    }
-  };
-
-  const cancelCreate = () => {
-    setCreating(false);
-    setName("");
+    if (ok) handleCreateOpenChange(false);
   };
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card px-3 py-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={busy} className="max-w-64">
-            <GitBranch />
-            <span className="truncate font-mono text-xs">{currentLabel}</span>
-            <ChevronDown className="text-muted-foreground" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
-          <DropdownMenuLabel>Local branches</DropdownMenuLabel>
-          {branches.map((branch) => (
-            <DropdownMenuItem
-              key={branch.name}
-              disabled={busy || branch.current}
-              onSelect={() => {
-                if (!branch.current) void onSwitchBranch(branch.name);
-              }}
-            >
-              <GitBranch />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{branch.name}</span>
-              {branch.current ? <Check className="text-emerald-600 dark:text-emerald-400" /> : null}
-            </DropdownMenuItem>
-          ))}
-          {branches.length === 0 ? (
-            <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
-              No local branches yet.
+      <Popover open={creating} onOpenChange={handleCreateOpenChange}>
+        <PopoverAnchor asChild>
+          <span className="inline-flex min-w-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={branchTriggerRef}
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  className="max-w-64"
+                >
+                  <GitBranch />
+                  <span className="truncate font-mono text-xs">{currentLabel}</span>
+                  <ChevronDown className="text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-64"
+                onCloseAutoFocus={(event) => {
+                  if (!keepCreateFocusRef.current) return;
+                  keepCreateFocusRef.current = false;
+                  event.preventDefault();
+                }}
+              >
+                <DropdownMenuLabel>Local branches</DropdownMenuLabel>
+                {branches.map((branch) => (
+                  <DropdownMenuItem
+                    key={branch.name}
+                    disabled={busy || branch.current}
+                    onSelect={() => {
+                      if (!branch.current) void onSwitchBranch(branch.name);
+                    }}
+                  >
+                    <GitBranch />
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">{branch.name}</span>
+                    {branch.current ? (
+                      <Check className="text-emerald-600 dark:text-emerald-400" />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+                {branches.length === 0 ? (
+                  <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
+                    No local branches yet.
+                  </div>
+                ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={busy}
+                  onSelect={() => {
+                    keepCreateFocusRef.current = true;
+                    setCreating(true);
+                  }}
+                >
+                  <Plus />
+                  New branch…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+        </PopoverAnchor>
+        <PopoverContent
+          align="start"
+          sideOffset={6}
+          className="w-72 p-3"
+          aria-label="Create branch"
+          onCloseAutoFocus={() => {
+            if (restoreBranchFocusRef.current) branchTriggerRef.current?.focus();
+          }}
+          onPointerDownOutside={() => {
+            restoreBranchFocusRef.current = false;
+          }}
+          onFocusOutside={() => {
+            restoreBranchFocusRef.current = false;
+          }}
+        >
+          <form onSubmit={(event) => void handleCreate(event)} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <p className="text-[12px] font-medium">New branch</p>
+              <p className="text-[11px] text-muted-foreground">
+                Create from the current HEAD and switch to it.
+              </p>
             </div>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={busy}
-            onSelect={(event) => {
-              event.preventDefault();
-              setCreating(true);
-            }}
-          >
-            <Plus />
-            New branch…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {creating ? (
-        <form onSubmit={(event) => void handleCreate(event)} className="flex items-center gap-1.5">
-          <Input
-            autoFocus
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="branch name"
-            aria-label="New branch name"
-            disabled={busy}
-            className="h-7 w-40 font-mono text-xs"
-          />
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-            Create
-          </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={cancelCreate}>
-            Cancel
-          </Button>
-        </form>
-      ) : null}
+            <Input
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="feature/my-branch"
+              aria-label="New branch name"
+              disabled={busy}
+              className="font-mono text-xs"
+            />
+            <div className="flex justify-end gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => handleCreateOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                {busy ? <LoaderCircle className="animate-spin" /> : <Plus />}
+                Create
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
 
       <div className="flex items-center gap-1.5">
         <span className={PILL}>{status.upstream ? `→ ${status.upstream}` : "No upstream"}</span>

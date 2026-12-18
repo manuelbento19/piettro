@@ -1,16 +1,21 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, GitBranch, RefreshCw } from "lucide-react";
+import { ArrowUpRight, GitBranch, LoaderCircle, RefreshCw } from "lucide-react";
 
-import { RepositoryContent } from "@/components/repository/partials/content";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useGitRepository } from "@/hooks/git/use-git-repository";
 import type { Workspace } from "@/types/workspace";
 
+const RepositoryContent = lazy(() =>
+  import("@/components/repository/partials/content").then((module) => ({
+    default: module.RepositoryContent,
+  })),
+);
+
 export function RepositoryPopover({ workspace }: { workspace: Workspace }) {
   const [open, setOpen] = useState(false);
-  const repo = useGitRepository(workspace.id);
+  const repo = useGitRepository(workspace.id, { refreshOnFocus: open });
   const { status, loading, error, pending, refreshing } = repo;
   const busy = loading || refreshing || pending !== null;
   const badge = loading ? "…" : status?.repository ? status.files.length : "–";
@@ -32,7 +37,7 @@ export function RepositoryPopover({ workspace }: { workspace: Workspace }) {
         <Button
           type="button"
           variant="ghost"
-          className="h-8 gap-1.5 rounded-xl border border-border/70 bg-popover/80 px-2.5 text-xs font-medium text-muted-foreground shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
+          className="h-8 gap-1.5 rounded-xl border border-border/70 bg-popover px-2.5 text-xs font-medium text-muted-foreground shadow-[0_24px_48px_-30px_rgba(0,0,0,0.85)] hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
           aria-label="Open repository widget"
           title="Repository"
         >
@@ -82,7 +87,15 @@ export function RepositoryPopover({ workspace }: { workspace: Workspace }) {
             </Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <RepositoryContent repo={repo} workspace={workspace} variant="widget" />
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center px-6 py-10">
+                  <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
+                </div>
+              }
+            >
+              <RepositoryContent repo={repo} workspace={workspace} variant="widget" />
+            </Suspense>
           </div>
         </div>
       </PopoverContent>

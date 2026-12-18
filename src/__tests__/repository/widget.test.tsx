@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -160,6 +161,54 @@ describe("RepositoryPopover", () => {
       expect(commitMock).toHaveBeenCalledWith("ws-1", "Add canvas repository widget"),
     );
     await waitFor(() => expect(successToastMock).toHaveBeenCalledWith("Commit created"));
+  });
+
+  it("opens and closes repeatedly without extra refreshes", async () => {
+    render(
+      <MemoryRouter>
+        <StrictMode>
+          <RepositoryPopover workspace={workspace} />
+        </StrictMode>
+      </MemoryRouter>,
+    );
+
+    const trigger = await screen.findByRole("button", { name: "Open repository widget" });
+    await waitFor(() => expect(trigger).toHaveTextContent("3"));
+    const initialStatusCalls = statusMock.mock.calls.length;
+    const initialBranchCalls = branchesMock.mock.calls.length;
+
+    for (let index = 0; index < 3; index++) {
+      fireEvent.click(trigger);
+      expect(await screen.findByRole("dialog", { name: "Repository widget" })).toBeInTheDocument();
+      expect(await screen.findByRole("treeitem", { name: "src/app.ts" })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Repository widget" })).not.toBeInTheDocument(),
+      );
+    }
+
+    expect(statusMock).toHaveBeenCalledTimes(initialStatusCalls);
+    expect(branchesMock).toHaveBeenCalledTimes(initialBranchCalls);
+  });
+
+  it("refreshes on window focus only while open", async () => {
+    renderWidget();
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Open repository widget" })).toHaveTextContent("3"),
+    );
+    expect(statusMock).toHaveBeenCalledTimes(1);
+    expect(branchesMock).toHaveBeenCalledTimes(1);
+
+    fireEvent(window, new Event("focus"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(statusMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open repository widget" }));
+    await screen.findByRole("dialog", { name: "Repository widget" });
+    fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(statusMock).toHaveBeenCalledTimes(2));
+    expect(branchesMock).toHaveBeenCalledTimes(2);
   });
 
   it("initializes a repository from the widget", async () => {
