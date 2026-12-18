@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 
+import { useLatest } from "@/hooks/ui/use-latest";
 import { loadProviders, refreshProviders } from "@/actions/agents";
 import { reportError } from "@/lib/ipc";
 import { useAgentsStore } from "@/stores/agents";
 
 export function useAgentProviders() {
   const { state, setState } = useAgentsStore();
-  const setStateRef = useRef(setState);
-
-  useEffect(() => {
-    setStateRef.current = setState;
-  }, [setState]);
+  const setStateRef = useLatest(setState);
 
   const load = useCallback(async () => {
     try {
@@ -18,11 +15,11 @@ export function useAgentProviders() {
     } catch (error) {
       reportError(error, "agent-providers");
     }
-  }, []);
+  }, [setStateRef]);
 
   const refresh = useCallback(async () => {
     await refreshProviders((data) => setStateRef.current(data));
-  }, []);
+  }, [setStateRef]);
 
   useEffect(() => {
     void load();

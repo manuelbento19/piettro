@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+
+import { useLatest } from "@/hooks/ui/use-latest";
 
 type KeyCombo = {
   key: string;
@@ -29,15 +31,9 @@ export function useKeyboardShortcut(
   enabled: boolean = true,
   options: Options = {},
 ): void {
-  const comboRef = useRef(combo);
-  const callbackRef = useRef(callback);
-  const optionsRef = useRef(options);
-
-  useEffect(() => {
-    comboRef.current = combo;
-    callbackRef.current = callback;
-    optionsRef.current = options;
-  });
+  const comboRef = useLatest(combo);
+  const callbackRef = useLatest(callback);
+  const optionsRef = useLatest(options);
 
   useEffect(() => {
     if (!enabled) return;
@@ -67,5 +63,5 @@ export function useKeyboardShortcut(
 
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [enabled]);
+  }, [callbackRef, comboRef, enabled, optionsRef]);
 }

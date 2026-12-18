@@ -5,6 +5,7 @@ import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
 
+import { useLatest } from "@/hooks/ui/use-latest";
 import { markdownEditorTheme, markdownLivePreview } from "@/lib/markdown-live-preview";
 
 type Props = {
@@ -59,16 +60,8 @@ export function MarkdownEditor({
   const initialValue = useRef(value);
   const initialPlaceholder = useRef(placeholderText);
   const lastValue = useRef(value);
-  const onChangeRef = useRef(onChange);
-  const onBlurRef = useRef(onBlur);
-
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
-  useEffect(() => {
-    onBlurRef.current = onBlur;
-  }, [onBlur]);
+  const onChangeRef = useLatest(onChange);
+  const onBlurRef = useLatest(onBlur);
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -112,7 +105,7 @@ export function MarkdownEditor({
       viewRef.current = null;
       view.destroy();
     };
-  }, []);
+  }, [onBlurRef, onChangeRef]);
 
   useEffect(() => {
     if (autoFocus) viewRef.current?.focus();

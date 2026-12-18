@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDebouncedCallback } from "@/hooks/ui/use-debounce";
+import { useLatest } from "@/hooks/ui/use-latest";
 import { reportError } from "@/lib/ipc";
 import * as canvasService from "@/services/canvas";
 import { getSnapshot, updateSnapshotInState, useCanvasStore, withSnapshot } from "@/stores/canvas";
@@ -27,17 +28,13 @@ function loadCanvas(workspaceId: string): Promise<CanvasSnapshot> {
 export function useCanvas(workspaceId: string, options: { persist?: boolean } = {}) {
   const persistEnabled = options.persist ?? true;
   const { state, setState } = useCanvasStore();
-  const setStateRef = useRef(setState);
+  const setStateRef = useLatest(setState);
   const snapshot = getSnapshot(state, workspaceId);
   const snapshotRef = useRef(snapshot);
   const baselineRef = useRef<Baseline | null>(null);
   const hasSnapshot = Boolean(state?.snapshots[workspaceId]);
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const loading = !hasSnapshot && loadedId !== workspaceId;
-
-  useEffect(() => {
-    setStateRef.current = setState;
-  }, [setState]);
 
   useEffect(() => {
     snapshotRef.current = snapshot;
@@ -67,7 +64,7 @@ export function useCanvas(workspaceId: string, options: { persist?: boolean } = 
     return () => {
       cancelled = true;
     };
-  }, [hasSnapshot, workspaceId]);
+  }, [hasSnapshot, setStateRef, workspaceId]);
 
   const persistSnapshot = useCallback(() => {
     if (!persistEnabled) return;
@@ -116,7 +113,7 @@ export function useCanvas(workspaceId: string, options: { persist?: boolean } = 
       snapshotRef.current = next;
       return next;
     },
-    [workspaceId],
+    [setStateRef, workspaceId],
   );
 
   return { snapshot, loading, updateSnapshot };

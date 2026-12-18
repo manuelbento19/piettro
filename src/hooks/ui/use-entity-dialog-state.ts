@@ -1,5 +1,20 @@
 import { useState } from "react";
 
+export function useDialogState({
+  open: openProp,
+  onOpenChange,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+} = {}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+
+  return {
+    open: openProp ?? internalOpen,
+    setOpen: onOpenChange ?? setInternalOpen,
+  };
+}
+
 export function useEntityDialogState() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);

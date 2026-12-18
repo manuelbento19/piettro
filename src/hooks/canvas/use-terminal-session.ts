@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
 import { useResolvedTheme } from "@/hooks/ui/use-resolved-theme";
+import { useLatest } from "@/hooks/ui/use-latest";
 import { capture } from "@/lib/analytics";
 import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import { roleFromData } from "@/lib/agents";
@@ -51,7 +52,7 @@ export function useTerminalSession({
   const [launchRole, setLaunchRole] = useState<RoleSpec | undefined>(() =>
     isAgent ? roleFromData(data, prompts) : undefined,
   );
-  const startSpecRef = useRef({
+  const startSpecRef = useLatest({
     kind: sessionKind,
     provider,
     config,
@@ -60,23 +61,12 @@ export function useTerminalSession({
     workspaceId,
   });
 
-  useEffect(() => {
-    startSpecRef.current = {
-      kind: sessionKind,
-      provider,
-      config,
-      role: launchRole,
-      cwd: workspacePath,
-      workspaceId,
-    };
-  }, [sessionKind, provider, config, launchRole, workspacePath, workspaceId]);
-
   const appResolvedTheme = useResolvedTheme();
   const palette = useMemo(
     () => resolveTerminalTheme(data.theme, appResolvedTheme),
     [data.theme, appResolvedTheme],
   );
-  const paletteRef = useRef(palette);
+  const paletteRef = useLatest(palette);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -99,10 +89,6 @@ export function useTerminalSession({
       }
     });
   }, []);
-
-  useEffect(() => {
-    paletteRef.current = palette;
-  }, [palette]);
 
   const launch = () => {
     desiredRef.current = true;
@@ -191,7 +177,7 @@ export function useTerminalSession({
       if (terminalRef.current === term) terminalRef.current = null;
       term.dispose();
     };
-  }, [data.font, scheduleFit]);
+  }, [data.font, paletteRef, scheduleFit]);
 
   useEffect(() => {
     const term = terminalRef.current;
@@ -295,7 +281,7 @@ export function useTerminalSession({
       if (disposeRef.current === dispose) disposeRef.current = null;
       sessionIdRef.current = null;
     };
-  }, [terminal, id, sessionKey, scheduleFit]);
+  }, [id, scheduleFit, sessionKey, startSpecRef, terminal]);
 
   return {
     containerRef,
