@@ -1,4 +1,4 @@
-import { Download, Ellipsis, Info, Pencil, Trash2 } from "lucide-react";
+import { Download, Ellipsis, Info, Pencil, Trash2, type LucideIcon } from "lucide-react";
 
 import { ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
 import {
@@ -30,6 +30,18 @@ export function EntityActions({
   exportLabel = "Export",
   widthClassName = "w-40",
 }: EntityActionsProps) {
+  const actions: Array<{
+    label: string;
+    icon: LucideIcon;
+    onSelect: () => void;
+    destructive?: boolean;
+  }> = [
+    ...(onExport ? [{ label: exportLabel, icon: Download, onSelect: onExport }] : []),
+    { label: "Details", icon: Info, onSelect: onDetails },
+    { label: editLabel, icon: Pencil, onSelect: onEdit },
+    { label: deleteLabel, icon: Trash2, onSelect: onDelete, destructive: true },
+  ];
+
   return (
     <>
       <DropdownMenu>
@@ -39,46 +51,30 @@ export function EntityActions({
           </SidebarMenuAction>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="start" className={widthClassName}>
-          {onExport ? (
-            <DropdownMenuItem onSelect={onExport}>
-              <Download />
-              {exportLabel}
+          {actions.map(({ label, icon: Icon, onSelect, destructive }) => (
+            <DropdownMenuItem
+              key={label}
+              variant={destructive ? "destructive" : "default"}
+              onSelect={onSelect}
+            >
+              <Icon />
+              {label}
             </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem onSelect={onDetails}>
-            <Info />
-            Details
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onEdit}>
-            <Pencil />
-            {editLabel}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2 />
-            {deleteLabel}
-          </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
 
       <ContextMenuContent className={widthClassName}>
-        {onExport ? (
-          <ContextMenuItem onSelect={onExport}>
-            <Download />
-            {exportLabel}
+        {actions.map(({ label, icon: Icon, onSelect, destructive }) => (
+          <ContextMenuItem
+            key={label}
+            variant={destructive ? "destructive" : "default"}
+            onSelect={onSelect}
+          >
+            <Icon />
+            {label}
           </ContextMenuItem>
-        ) : null}
-        <ContextMenuItem onSelect={onDetails}>
-          <Info />
-          Details
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={onEdit}>
-          <Pencil />
-          {editLabel}
-        </ContextMenuItem>
-        <ContextMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2 />
-          {deleteLabel}
-        </ContextMenuItem>
+        ))}
       </ContextMenuContent>
     </>
   );
