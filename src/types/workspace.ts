@@ -18,11 +18,12 @@ export interface Workspace {
   color: WorkspaceColor | null;
 }
 
-export interface WorkspaceFileCounts {
+interface WorkspaceFileCounts {
   nodes: number;
   notes: number;
   agents: number;
   terminals: number;
+  browsers: number;
   edges: number;
   presets: number;
   prompts: number;

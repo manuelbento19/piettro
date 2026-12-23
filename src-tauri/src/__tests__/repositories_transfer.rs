@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::*;
 use crate::domain::agent_preset::AgentLaunchConfig;
@@ -11,29 +11,7 @@ use crate::repositories::agent_preset::AgentPresetRepo;
 use crate::repositories::canvas::CanvasRepo;
 use crate::repositories::prompt::PromptRepo;
 use crate::repositories::workspace::WorkspaceRepo;
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(label: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("piettro-transfer-{label}-{}", generate_uuid()));
-        fs::create_dir_all(&path).expect("create temp dir");
-        Self { path }
-    }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
+use crate::test_support::TempDir;
 
 fn note_node(id: &str) -> CanvasNode {
     CanvasNode {
@@ -199,6 +177,7 @@ fn export_then_import_roundtrips_into_a_new_database() {
     assert_eq!(preview.counts.notes, 1);
     assert_eq!(preview.counts.agents, 1);
     assert_eq!(preview.counts.terminals, 1);
+    assert_eq!(preview.counts.browsers, 0);
     assert_eq!(preview.counts.edges, 1);
     assert_eq!(preview.counts.presets, 1);
     assert_eq!(preview.counts.prompts, 1);

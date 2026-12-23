@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::TempDir;
 
 fn role(name: &str, instructions: &str) -> RoleSpec {
     RoleSpec {
@@ -56,9 +57,7 @@ fn validate_rejects_oversized_fields() {
 
 #[test]
 fn prepare_writes_the_files_inside_the_workspace() {
-    let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&workspace).unwrap();
-
+    let workspace = TempDir::new("role");
     let dir = prepare(
         &workspace,
         Some(&role("Reviewer", "Review every diff.")),
@@ -89,15 +88,11 @@ fn prepare_writes_the_files_inside_the_workspace() {
     let manifest = std::fs::read_to_string(dir.join("role.json")).unwrap();
     assert!(manifest.contains("\"Reviewer\""));
     assert!(manifest.contains("Review every diff."));
-
-    std::fs::remove_dir_all(&workspace).ok();
 }
 
 #[test]
 fn prepare_injects_the_brief_without_a_role() {
-    let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&workspace).unwrap();
-
+    let workspace = TempDir::new("role");
     let dir = prepare(&workspace, None, Some("ws-2")).unwrap();
     let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
     assert!(agents.contains(&capability_brief()));
@@ -105,23 +100,17 @@ fn prepare_injects_the_brief_without_a_role() {
     assert!(!agents.contains("# Role:"));
     assert!(dir.join("CLAUDE.md").is_file());
     assert!(!dir.join("role.json").exists());
-
-    std::fs::remove_dir_all(&workspace).ok();
 }
 
 #[test]
 fn prepare_rejects_an_invalid_role_before_writing() {
-    let workspace = std::env::temp_dir().join(format!("piettro-role-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&workspace).unwrap();
-
+    let workspace = TempDir::new("role");
     let err = prepare(&workspace, Some(&role("Reviewer", "  ")), None).unwrap_err();
     assert_eq!(err.code(), "invalid_input");
     assert!(
         !workspace.join(ROLE_ROOT).exists(),
         "nothing should be written for an invalid role"
     );
-
-    std::fs::remove_dir_all(&workspace).ok();
 }
 
 #[test]

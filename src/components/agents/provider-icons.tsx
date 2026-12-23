@@ -1,7 +1,7 @@
 // Provider marks from Lobe Icons (MIT): https://github.com/lobehub/lobe-icons
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 
-export type ProviderIconProps = {
+type ProviderIconProps = {
   className?: string;
   style?: CSSProperties;
 };

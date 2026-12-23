@@ -114,6 +114,9 @@ export function ImportWorkspaceDialog({ pending, onOpenChange }: Props) {
                         {counts.terminals} terminals
                       </span>
                       <span className="rounded-md border border-border/70 bg-background/50 px-1.5 py-0.5">
+                        {counts.browsers} browsers
+                      </span>
+                      <span className="rounded-md border border-border/70 bg-background/50 px-1.5 py-0.5">
                         {counts.edges} edges
                       </span>
                       <span className="rounded-md border border-border/70 bg-background/50 px-1.5 py-0.5">

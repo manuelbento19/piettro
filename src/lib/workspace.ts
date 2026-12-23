@@ -15,7 +15,7 @@ export function getWorkspaceColorHex(workspace: Pick<Workspace, "color">): strin
   return WORKSPACE_COLOR_HEX[workspace.color ?? DEFAULT_WORKSPACE_COLOR];
 }
 
-export function workspaceSlug(name: string): string {
+function workspaceSlug(name: string): string {
   const slug = name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")

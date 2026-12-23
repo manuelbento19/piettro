@@ -9,11 +9,8 @@ use serde_json::{Value, json};
 
 use super::bridge::{Context, internal_error, lock};
 use super::graph::{self, GraphEdge};
-use super::invalid_input;
 use super::validation::validated_create_params;
-use super::{
-    control_error_response, control_failure, workspace_mismatch, workspace_mismatch_error,
-};
+use super::{app_error_to_control, control_failure, workspace_mismatch_error};
 use crate::terminal::{SessionKind, TerminalSpec};
 
 const SNAPSHOT_EVENT: &str = "control:snapshot";
@@ -35,11 +32,21 @@ pub(super) fn list_nodes_with<F>(
 where
     F: FnOnce(&str, Value) -> Result<(), String>,
 {
-    let (nodes, _) = match request_snapshot(context, request, emit) {
-        Ok(snapshot) => snapshot,
-        Err(error) => return control_failure(request, error),
-    };
+    match list_nodes_result(context, request, emit) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
 
+fn list_nodes_result<F>(
+    context: &Context,
+    request: &ControlRequest,
+    emit: F,
+) -> Result<Value, ControlError>
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let (nodes, _) = request_snapshot(context, request, emit)?;
     let mut result = Vec::with_capacity(nodes.len());
     for node in nodes {
         let mut node = node;
@@ -51,8 +58,15 @@ where
         }
         result.push(node);
     }
+    Ok(json!(result))
+}
 
-    ControlResponse::ok(request.id.clone(), json!(result))
+fn verify_workspace(value: &Value, expected: &str) -> Result<(), ControlError> {
+    if value.get("workspaceId").and_then(Value::as_str) == Some(expected) {
+        Ok(())
+    } else {
+        Err(workspace_mismatch_error())
+    }
 }
 
 pub(super) fn request_snapshot<F>(
@@ -125,17 +139,27 @@ pub(super) fn create_terminal_with<F>(
 where
     F: FnOnce(&str, Value) -> Result<(), String>,
 {
-    let params = match validated_create_params(&request.params) {
-        Ok(params) => params,
-        Err(error) => return control_error_response(request, error),
-    };
+    match create_terminal_result(context, request, emit) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn create_terminal_result<F>(
+    context: &Context,
+    request: &ControlRequest,
+    emit: F,
+) -> Result<Value, ControlError>
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let params = validated_create_params(&request.params).map_err(app_error_to_control)?;
 
     if context.terminals.list().len() >= MAX_SESSIONS {
-        return ControlResponse::error(
-            request.id.clone(),
-            "limit_exceeded",
-            format!("at most {MAX_SESSIONS} sessions can run at once"),
-        );
+        return Err(ControlError {
+            code: "limit_exceeded".into(),
+            message: format!("at most {MAX_SESSIONS} sessions can run at once"),
+        });
     }
 
     let provider = params.provider.clone();
@@ -146,33 +170,22 @@ where
         },
         "workspaceId": request.workspace_id,
     });
-    let value = match context.request_frontend_with(
+    let value = context.request_frontend_with(
         CREATE_TERMINAL_EVENT,
         payload,
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
         emit,
-    ) {
-        Ok(value) => value,
-        Err(error) => return control_failure(request, error),
-    };
+    )?;
+    verify_workspace(&value, &request.workspace_id)?;
 
-    let workspace_id = value.get("workspaceId").and_then(Value::as_str);
-    if workspace_id != Some(request.workspace_id.as_str()) {
-        return workspace_mismatch(request);
-    }
-
-    let Some(node_id) = value.get("nodeId").and_then(Value::as_str) else {
-        return ControlResponse::error(
-            request.id.clone(),
-            "internal",
-            "the canvas returned an invalid node id",
-        );
-    };
-
-    let cwd = match context.workspaces.path_for(&request.workspace_id) {
-        Ok(cwd) => cwd,
-        Err(error) => return control_error_response(request, error),
-    };
+    let node_id = value
+        .get("nodeId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| internal_error("the canvas returned an invalid node id"))?;
+    let cwd = context
+        .workspaces
+        .path_for(&request.workspace_id)
+        .map_err(app_error_to_control)?;
     let spec = TerminalSpec {
         kind: if provider.is_some() {
             SessionKind::Agent
@@ -188,10 +201,10 @@ where
         cols: 80,
         rows: 24,
     };
-    let session = match context.terminals.start(&spec, std::sync::Arc::new(())) {
-        Ok(session) => session,
-        Err(error) => return control_error_response(request, error),
-    };
+    let session = context
+        .terminals
+        .start(&spec, std::sync::Arc::new(()))
+        .map_err(app_error_to_control)?;
     if session.kind == SessionKind::Agent.as_str() {
         context.emit_analytics(
             "agent_session_created",
@@ -202,32 +215,38 @@ where
         );
     }
 
-    ControlResponse::ok(
-        request.id.clone(),
-        json!({ "nodeId": node_id, "sessionId": session.id }),
-    )
+    Ok(json!({ "nodeId": node_id, "sessionId": session.id }))
 }
 
 pub(super) fn list_edges(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let (_, edges) = match request_snapshot(context, request, |event, payload| {
+    match list_edges_result(context, request) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn list_edges_result(context: &Context, request: &ControlRequest) -> Result<Value, ControlError> {
+    let (_, edges) = request_snapshot(context, request, |event, payload| {
         context.emit(event, payload)
-    }) {
-        Ok(snapshot) => snapshot,
-        Err(error) => return control_failure(request, error),
-    };
-    ControlResponse::ok(request.id.clone(), json!(edges))
+    })?;
+    Ok(json!(edges))
 }
 
 pub(super) fn create_edge(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let params: CreateEdgeParams = match serde_json::from_value(request.params.clone()) {
-        Ok(params) => params,
-        Err(error) => return control_failure(request, invalid_input(error.to_string())),
-    };
+    match create_edge_result(context, request) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn create_edge_result(context: &Context, request: &ControlRequest) -> Result<Value, ControlError> {
+    let params: CreateEdgeParams = serde_json::from_value(request.params.clone())
+        .map_err(|error| super::invalid_input(error.to_string()))?;
     if params.source.trim().is_empty() || params.target.trim().is_empty() {
-        return control_failure(request, invalid_input("source and target are required"));
+        return Err(super::invalid_input("source and target are required"));
     }
 
-    let value = match context.request_frontend_with(
+    let value = context.request_frontend(
         CREATE_EDGE_EVENT,
         json!({
             "workspaceId": request.workspace_id,
@@ -239,76 +258,49 @@ pub(super) fn create_edge(context: &Context, request: &ControlRequest) -> Contro
             },
         }),
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
-        |event, payload| context.emit(event, payload),
-    ) {
-        Ok(value) => value,
-        Err(error) => return control_failure(request, error),
-    };
-
-    let workspace_id = value.get("workspaceId").and_then(Value::as_str);
-    if workspace_id != Some(request.workspace_id.as_str()) {
-        return workspace_mismatch(request);
-    }
-    let edge: GraphEdge = match value
+    )?;
+    verify_workspace(&value, &request.workspace_id)?;
+    let edge: GraphEdge = value
         .get("edge")
         .cloned()
-        .ok_or_else(|| invalid_input("the canvas returned an invalid edge"))
-        .and_then(|value| serde_json::from_value(value).map_err(|_| invalid_input("invalid edge")))
-    {
-        Ok(edge) => edge,
-        Err(error) => return control_failure(request, error),
-    };
+        .ok_or_else(|| super::invalid_input("the canvas returned an invalid edge"))
+        .and_then(|value| {
+            serde_json::from_value(value).map_err(|_| super::invalid_input("invalid edge"))
+        })?;
 
-    {
-        let mut graphs = match lock(&context.graphs, "the graph cache is unavailable") {
-            Ok(graphs) => graphs,
-            Err(error) => return control_failure(request, error),
-        };
-        if let Err(error) = graph::insert(&mut graphs, &request.workspace_id, edge.clone()) {
-            return control_failure(request, error);
-        }
-    }
-
-    ControlResponse::ok(request.id.clone(), json!({ "edgeId": edge.id }))
+    let mut graphs = lock(&context.graphs, "the graph cache is unavailable")?;
+    graph::insert(&mut graphs, &request.workspace_id, edge.clone())?;
+    Ok(json!({ "edgeId": edge.id }))
 }
 
 pub(super) fn delete_edge(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let params: DeleteEdgeParams = match serde_json::from_value(request.params.clone()) {
-        Ok(params) => params,
-        Err(error) => return control_failure(request, invalid_input(error.to_string())),
-    };
+    match delete_edge_result(context, request) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn delete_edge_result(context: &Context, request: &ControlRequest) -> Result<Value, ControlError> {
+    let params: DeleteEdgeParams = serde_json::from_value(request.params.clone())
+        .map_err(|error| super::invalid_input(error.to_string()))?;
     if params.id.trim().is_empty() {
-        return control_failure(request, invalid_input("edge id is required"));
+        return Err(super::invalid_input("edge id is required"));
     }
 
-    let value = match context.request_frontend_with(
+    let value = context.request_frontend(
         DELETE_EDGE_EVENT,
         json!({ "workspaceId": request.workspace_id, "edgeId": params.id }),
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
-        |event, payload| context.emit(event, payload),
-    ) {
-        Ok(value) => value,
-        Err(error) => return control_failure(request, error),
-    };
+    )?;
+    verify_workspace(&value, &request.workspace_id)?;
+    let edge_id = value
+        .get("edgeId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| super::invalid_input("the canvas returned no edge id"))?;
 
-    let workspace_id = value.get("workspaceId").and_then(Value::as_str);
-    if workspace_id != Some(request.workspace_id.as_str()) {
-        return workspace_mismatch(request);
-    }
-    let edge_id = match value.get("edgeId").and_then(Value::as_str) {
-        Some(edge_id) => edge_id.to_string(),
-        None => return control_failure(request, invalid_input("the canvas returned no edge id")),
-    };
-
-    {
-        let mut graphs = match lock(&context.graphs, "the graph cache is unavailable") {
-            Ok(graphs) => graphs,
-            Err(error) => return control_failure(request, error),
-        };
-        graph::remove(&mut graphs, &request.workspace_id, &edge_id);
-    }
-
-    ControlResponse::ok(request.id.clone(), json!({ "edgeId": edge_id }))
+    let mut graphs = lock(&context.graphs, "the graph cache is unavailable")?;
+    graph::remove(&mut graphs, &request.workspace_id, edge_id);
+    Ok(json!({ "edgeId": edge_id }))
 }
 
 pub(super) fn list_terminals(context: &Context, request: &ControlRequest) -> ControlResponse {

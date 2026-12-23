@@ -12,48 +12,40 @@ use uuid::Uuid;
 use super::bridge::{Context, StoredMessage, Waiter, internal_error, lock};
 use super::canvas::request_snapshot;
 use super::graph;
-use super::invalid_input;
 use super::validation::{required_session_id, validated_message};
-use super::{control_failure, workspace_mismatch};
+use super::{control_failure, invalid_input, workspace_mismatch_error};
 use crate::terminal::{SessionInfo, SessionKind};
 
 pub(super) fn tell_with<F>(context: &Context, request: &ControlRequest, emit: F) -> ControlResponse
 where
     F: FnOnce(&str, Value) -> Result<(), String>,
 {
-    let params: TellParams = match serde_json::from_value(request.params.clone()) {
-        Ok(params) => params,
-        Err(error) => return control_failure(request, invalid_input(error.to_string())),
-    };
-    let body = match validated_message(&params.message) {
-        Ok(body) => body,
-        Err(error) => return control_failure(request, error),
-    };
-    let from_id =
-        match required_session_id(params.from.as_deref(), "the sender session id is missing") {
-            Ok(session_id) => session_id,
-            Err(error) => return control_failure(request, error),
-        };
-    let from = match resolve_session(context, &from_id, &request.workspace_id) {
-        Ok(session) => session,
-        Err(error) => return control_failure(request, error),
-    };
-    let to = match resolve_session(context, &params.target, &request.workspace_id) {
-        Ok(session) => session,
-        Err(error) => return control_failure(request, error),
-    };
-    if let Err(error) = ensure_messagable(&to) {
-        return control_failure(request, error);
+    match tell_result(context, request, emit) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
     }
+}
+
+fn tell_result<F>(
+    context: &Context,
+    request: &ControlRequest,
+    emit: F,
+) -> Result<Value, ControlError>
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let params: TellParams = serde_json::from_value(request.params.clone())
+        .map_err(|error| invalid_input(error.to_string()))?;
+    let body = validated_message(&params.message)?;
+    let from_id = required_session_id(params.from.as_deref(), "the sender session id is missing")?;
+    let from = resolve_session(context, &from_id, &request.workspace_id)?;
+    let to = resolve_session(context, &params.target, &request.workspace_id)?;
+    ensure_messagable(&to)?;
     if from.id == to.id {
-        return control_failure(request, invalid_input("a session cannot message itself"));
+        return Err(invalid_input("a session cannot message itself"));
     }
-    if let Err(error) = request_snapshot(context, request, emit) {
-        return control_failure(request, error);
-    }
-    if let Err(error) = ensure_connected(context, request, &from, &to) {
-        return control_failure(request, error);
-    }
+    request_snapshot(context, request, emit)?;
+    ensure_connected(context, request, &from, &to)?;
 
     let message_id = Uuid::new_v4().to_string();
     let message = StoredMessage {
@@ -75,16 +67,13 @@ where
         if receiver.is_some() {
             unregister_waiter(context, &message_id);
         }
-        return control_failure(request, error);
+        return Err(error);
     }
 
     let reply = if let Some(receiver) = receiver {
         let result = receiver_recv(receiver);
         unregister_waiter(context, &message_id);
-        match result {
-            Ok(reply) => reply,
-            Err(error) => return control_failure(request, error),
-        }
+        result?
     } else {
         None
     };
@@ -99,35 +88,28 @@ where
     if from.kind == SessionKind::Agent.as_str() && to.kind == SessionKind::Agent.as_str() {
         context.emit_workflow_started_once(&request.workspace_id);
     }
-    ControlResponse::ok(
-        request.id.clone(),
-        json!({
-            "id": message_id,
-            "target": params.target,
-            "delivered": true,
-            "reply": reply,
-        }),
-    )
+    Ok(json!({
+        "id": message_id,
+        "target": params.target,
+        "delivered": true,
+        "reply": reply,
+    }))
 }
 
 pub(super) fn inbox(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let params: InboxParams = match serde_json::from_value(request.params.clone()) {
-        Ok(params) => params,
-        Err(error) => return control_failure(request, invalid_input(error.to_string())),
-    };
-    let session_id =
-        match required_session_id(params.session.as_deref(), "the session id is missing") {
-            Ok(session_id) => session_id,
-            Err(error) => return control_failure(request, error),
-        };
-    let session = match resolve_session(context, &session_id, &request.workspace_id) {
-        Ok(session) => session,
-        Err(error) => return control_failure(request, error),
-    };
-    let messages = match lock(&context.mailboxes, "the inbox is unavailable") {
-        Ok(mut mailboxes) => mailboxes.remove(&session.id).unwrap_or_default(),
-        Err(error) => return control_failure(request, error),
-    };
+    match inbox_result(context, request) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn inbox_result(context: &Context, request: &ControlRequest) -> Result<Value, ControlError> {
+    let params: InboxParams = serde_json::from_value(request.params.clone())
+        .map_err(|error| invalid_input(error.to_string()))?;
+    let session_id = required_session_id(params.session.as_deref(), "the session id is missing")?;
+    let session = resolve_session(context, &session_id, &request.workspace_id)?;
+    let mut mailboxes = lock(&context.mailboxes, "the inbox is unavailable")?;
+    let messages = mailboxes.remove(&session.id).unwrap_or_default();
     let messages: Vec<Value> = messages
         .into_iter()
         .map(|message| {
@@ -138,52 +120,45 @@ pub(super) fn inbox(context: &Context, request: &ControlRequest) -> ControlRespo
             })
         })
         .collect();
-    ControlResponse::ok(request.id.clone(), json!({ "messages": messages }))
+    Ok(json!({ "messages": messages }))
 }
 
 pub(super) fn reply(context: &Context, request: &ControlRequest) -> ControlResponse {
-    let params: ReplyParams = match serde_json::from_value(request.params.clone()) {
-        Ok(params) => params,
-        Err(error) => return control_failure(request, invalid_input(error.to_string())),
-    };
+    match reply_result(context, request) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn reply_result(context: &Context, request: &ControlRequest) -> Result<Value, ControlError> {
+    let params: ReplyParams = serde_json::from_value(request.params.clone())
+        .map_err(|error| invalid_input(error.to_string()))?;
     let id = params.id.trim();
     if id.is_empty() {
-        return control_failure(request, invalid_input("the message id is missing"));
+        return Err(invalid_input("the message id is missing"));
     }
-    let body = match validated_message(&params.message) {
-        Ok(body) => body,
-        Err(error) => return control_failure(request, error),
-    };
+    let body = validated_message(&params.message)?;
     let from = params
         .from
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    let mut waiters = match lock(&context.waiters, "the waiters are unavailable") {
-        Ok(waiters) => waiters,
-        Err(error) => return control_failure(request, error),
-    };
+    let mut waiters = lock(&context.waiters, "the waiters are unavailable")?;
     let Some(waiter) = waiters.get(id) else {
-        return control_failure(
-            request,
-            ControlError {
-                code: "no_pending_request".into(),
-                message: format!("no `tell --wait` is waiting for message {id}"),
-            },
-        );
+        return Err(ControlError {
+            code: "no_pending_request".into(),
+            message: format!("no `tell --wait` is waiting for message {id}"),
+        });
     };
     if waiter.workspace_id != request.workspace_id {
-        return workspace_mismatch(request);
+        return Err(workspace_mismatch_error());
     }
     if from.is_some_and(|from| from != waiter.recipient) {
-        return control_failure(
-            request,
-            invalid_input("only the original recipient can reply"),
-        );
+        return Err(invalid_input("only the original recipient can reply"));
     }
     let waiter = waiters.remove(id).expect("the waiter was just checked");
     let _ = waiter.sender.send(body);
-    ControlResponse::ok(request.id.clone(), json!({ "id": id, "replied": true }))
+    Ok(json!({ "id": id, "replied": true }))
 }
 
 pub(super) fn resolve_session(

@@ -114,6 +114,21 @@ fn load_of_a_missing_workspace_is_not_found() {
 }
 
 #[test]
+fn browser_node_kind_is_accepted() {
+    let (repo, ws) = setup();
+    let mut browser = node("n-browser");
+    browser.kind = "browser".to_string();
+    browser.title = Some("Browser".to_string());
+    browser.data = serde_json::json!({ "url": "http://localhost:3000" });
+
+    repo.save(&ws, &[browser], &[]).expect("save browser node");
+
+    let canvas = repo.load(&ws).expect("load");
+    assert_eq!(canvas.nodes[0].kind, "browser");
+    assert_eq!(canvas.nodes[0].data["url"], "http://localhost:3000");
+}
+
+#[test]
 fn unknown_node_kind_is_rejected() {
     let (repo, ws) = setup();
     let mut n = node("n-1");

@@ -7,7 +7,9 @@ use crate::domain::canvas;
 use crate::domain::edge::CanvasEdge;
 use crate::domain::prompt;
 use crate::domain::workspace::{Workspace, WorkspaceColor, WorkspaceIcon};
-use crate::domain::workspace_transfer::{self, WorkspaceFile};
+use crate::domain::workspace_transfer::{
+    self, WorkspaceFile, WorkspaceFilePreset, WorkspaceFilePrompt,
+};
 use crate::errors::{AppError, AppResult};
 use crate::repositories::{edge, node};
 use crate::utils::{generate_uuid, now_iso};
@@ -40,70 +42,19 @@ pub(super) fn import_workspace(
     let mut existing_presets = load_existing_presets(&tx)?;
     let mut preset_map: HashMap<String, String> = HashMap::new();
     for preset in &file.presets {
-        if !referenced_presets.contains(preset.id.as_str()) {
-            continue;
+        if referenced_presets.contains(preset.id.as_str()) {
+            let id = import_preset(&tx, &mut existing_presets, preset, &now)?;
+            preset_map.insert(preset.id.clone(), id);
         }
-        let name = agent_preset::validate_name(&preset.name)?;
-        let provider = agent_preset::validate_provider(&preset.provider)?;
-        let config = agent_preset::validate_config(&preset.config)?;
-
-        let existing = existing_presets
-            .iter()
-            .find(|row| row.provider == provider && row.name == name && row.config == config)
-            .map(|row| row.id.clone());
-
-        let id = match existing {
-            Some(id) => id,
-            None => {
-                let new_id = generate_uuid();
-                let config_json = serde_json::to_string(&config)?;
-                tx.execute(
-                    "INSERT INTO agent_presets (id, name, provider, config, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-                    params![new_id, name, provider, config_json, now],
-                )?;
-                existing_presets.push(ExistingPreset {
-                    id: new_id.clone(),
-                    name,
-                    provider,
-                    config,
-                });
-                new_id
-            }
-        };
-        preset_map.insert(preset.id.clone(), id);
     }
 
     let mut existing_prompts = load_existing_prompts(&tx)?;
     let mut prompt_map: HashMap<String, String> = HashMap::new();
     for entry in &file.prompts {
-        if !referenced_prompts.contains(entry.id.as_str()) {
-            continue;
+        if referenced_prompts.contains(entry.id.as_str()) {
+            let id = import_prompt(&tx, &mut existing_prompts, entry, &now)?;
+            prompt_map.insert(entry.id.clone(), id);
         }
-        let name = prompt::validate_name(&entry.name)?;
-        let content = prompt::validate_content(&entry.content)?;
-
-        let existing = existing_prompts
-            .iter()
-            .find(|row| row.name == name && row.content == content)
-            .map(|row| row.id.clone());
-
-        let id = match existing {
-            Some(id) => id,
-            None => {
-                let new_id = generate_uuid();
-                tx.execute(
-                    "INSERT INTO prompts (id, name, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
-                    params![new_id, name, content, now],
-                )?;
-                existing_prompts.push(ExistingPrompt {
-                    id: new_id.clone(),
-                    name,
-                    content,
-                });
-                new_id
-            }
-        };
-        prompt_map.insert(entry.id.clone(), id);
     }
 
     let mut node_id_map: HashMap<String, String> = HashMap::with_capacity(file.canvas.nodes.len());
@@ -194,6 +145,67 @@ struct ExistingPrompt {
     content: String,
 }
 
+fn import_preset(
+    conn: &Connection,
+    existing: &mut Vec<ExistingPreset>,
+    preset: &WorkspaceFilePreset,
+    now: &str,
+) -> AppResult<String> {
+    let name = agent_preset::validate_name(&preset.name)?;
+    let provider = agent_preset::validate_provider(&preset.provider)?;
+    let config = agent_preset::validate_config(&preset.config)?;
+
+    if let Some(row) = existing
+        .iter()
+        .find(|row| row.provider == provider && row.name == name && row.config == config)
+    {
+        return Ok(row.id.clone());
+    }
+
+    let id = generate_uuid();
+    let config_json = serde_json::to_string(&config)?;
+    conn.execute(
+        "INSERT INTO agent_presets (id, name, provider, config, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+        params![id, name, provider, config_json, now],
+    )?;
+    existing.push(ExistingPreset {
+        id: id.clone(),
+        name,
+        provider,
+        config,
+    });
+    Ok(id)
+}
+
+fn import_prompt(
+    conn: &Connection,
+    existing: &mut Vec<ExistingPrompt>,
+    entry: &WorkspaceFilePrompt,
+    now: &str,
+) -> AppResult<String> {
+    let name = prompt::validate_name(&entry.name)?;
+    let content = prompt::validate_content(&entry.content)?;
+
+    if let Some(row) = existing
+        .iter()
+        .find(|row| row.name == name && row.content == content)
+    {
+        return Ok(row.id.clone());
+    }
+
+    let id = generate_uuid();
+    conn.execute(
+        "INSERT INTO prompts (id, name, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        params![id, name, content, now],
+    )?;
+    existing.push(ExistingPrompt {
+        id: id.clone(),
+        name,
+        content,
+    });
+    Ok(id)
+}
+
 fn load_existing_presets(conn: &Connection) -> AppResult<Vec<ExistingPreset>> {
     let mut stmt = conn.prepare("SELECT id, name, provider, config FROM agent_presets")?;
     let rows = stmt.query_map([], |row| {
@@ -208,11 +220,7 @@ fn load_existing_presets(conn: &Connection) -> AppResult<Vec<ExistingPreset>> {
             config: AgentLaunchConfig::from_stored_json(&config_json),
         })
     })?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
 fn load_existing_prompts(conn: &Connection) -> AppResult<Vec<ExistingPrompt>> {
@@ -224,9 +232,5 @@ fn load_existing_prompts(conn: &Connection) -> AppResult<Vec<ExistingPrompt>> {
             content: row.get(2)?,
         })
     })?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }

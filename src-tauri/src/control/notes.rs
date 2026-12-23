@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::bridge::{Context, internal_error};
 use super::invalid_input;
 use super::validation::{validate_note_bytes, validate_note_text};
-use super::{control_failure, workspace_mismatch};
+use super::{control_failure, workspace_mismatch_error};
 
 const NOTE_EVENT: &str = "control:note";
 
@@ -25,50 +25,50 @@ pub(super) fn notes_with<F>(context: &Context, request: &ControlRequest, emit: F
 where
     F: FnOnce(&str, Value) -> Result<(), String>,
 {
-    let (operation, params) = match note_payload(request) {
-        Ok(payload) => payload,
-        Err(error) => return control_failure(request, error),
-    };
+    match notes_result(context, request, emit) {
+        Ok(result) => ControlResponse::ok(request.id.clone(), result),
+        Err(error) => control_failure(request, error),
+    }
+}
+
+fn notes_result<F>(
+    context: &Context,
+    request: &ControlRequest,
+    emit: F,
+) -> Result<Value, ControlError>
+where
+    F: FnOnce(&str, Value) -> Result<(), String>,
+{
+    let (operation, params) = note_payload(request)?;
     let payload = json!({
         "workspaceId": request.workspace_id,
         "op": operation,
         "params": params,
     });
-    let value = match context.request_frontend_with(
+    let value = context.request_frontend_with(
         NOTE_EVENT,
         payload,
         Duration::from_secs(CANVAS_TIMEOUT_SECS),
         emit,
-    ) {
-        Ok(value) => value,
-        Err(error) => return control_failure(request, error),
-    };
+    )?;
 
     let workspace_id = value.get("workspaceId").and_then(Value::as_str);
     if workspace_id != Some(request.workspace_id.as_str()) {
-        return workspace_mismatch(request);
+        return Err(workspace_mismatch_error());
     }
 
-    let result = if request.command == ControlCommand::NoteList {
-        match value.get("notes").and_then(Value::as_array) {
-            Some(notes) => json!(notes),
-            None => {
-                return control_failure(
-                    request,
-                    invalid_input("the canvas returned invalid notes"),
-                );
-            }
-        }
+    if request.command == ControlCommand::NoteList {
+        value
+            .get("notes")
+            .and_then(Value::as_array)
+            .map(|notes| json!(notes))
+            .ok_or_else(|| invalid_input("the canvas returned invalid notes"))
     } else {
-        match value.get("note").cloned() {
-            Some(note) => note,
-            None => {
-                return control_failure(request, invalid_input("the canvas returned no note"));
-            }
-        }
-    };
-
-    ControlResponse::ok(request.id.clone(), result)
+        value
+            .get("note")
+            .cloned()
+            .ok_or_else(|| invalid_input("the canvas returned no note"))
+    }
 }
 
 fn note_payload(request: &ControlRequest) -> Result<(&'static str, Value), ControlError> {

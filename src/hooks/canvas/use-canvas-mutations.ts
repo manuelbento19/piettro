@@ -90,7 +90,9 @@ export function useCanvasMutations(
         data ??
         (kind === "note"
           ? { title: "", content: "", color: "slate" }
-          : { title: kind === "agent" ? "Agent" : "Terminal" });
+          : kind === "browser"
+            ? { title: "Browser", url: "" }
+            : { title: kind === "agent" ? "Agent" : "Terminal" });
       const node: FlowNode = {
         id,
         type: kind,

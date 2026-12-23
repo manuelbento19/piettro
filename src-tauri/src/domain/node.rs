@@ -13,7 +13,7 @@ const MAX_TITLE_LEN: usize = 500;
 
 /// The node kinds a client may create. A closed allowlist mirrors the terminal
 /// `SessionKind` design: the frontend cannot invent arbitrary node types.
-pub const ALLOWED_KINDS: [&str; 3] = ["agent", "terminal", "note"];
+pub const ALLOWED_KINDS: [&str; 4] = ["agent", "terminal", "note", "browser"];
 
 /// A canvas element within a workspace.
 ///

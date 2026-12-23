@@ -32,10 +32,9 @@ pub(super) fn workspace_mismatch_error() -> ControlError {
     }
 }
 
-pub(super) fn workspace_mismatch(request: &ControlRequest) -> ControlResponse {
-    control_failure(request, workspace_mismatch_error())
-}
-
-pub(super) fn control_error_response(request: &ControlRequest, error: AppError) -> ControlResponse {
-    ControlResponse::error(request.id.clone(), error.code(), error.to_string())
+pub(super) fn app_error_to_control(error: AppError) -> ControlError {
+    ControlError {
+        code: error.code().into(),
+        message: error.to_string(),
+    }
 }

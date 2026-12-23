@@ -80,6 +80,7 @@ export function canvasNodeKind(node: {
   data: CanvasNodeData;
 }): CanvasNodeKind {
   if (node.type === "note") return "note";
+  if (node.type === "browser") return "browser";
   return node.type === "agent" || node.data.provider ? "agent" : "terminal";
 }
 

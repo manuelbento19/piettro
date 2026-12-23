@@ -39,28 +39,25 @@ pub fn diff(path: &Path, file: &str, staged: bool) -> AppResult<String> {
 }
 
 pub fn stage(path: &Path, paths: &[String]) -> AppResult<()> {
-    let repo = GitRepo::open(path)?;
-    if paths.is_empty() {
-        return Ok(());
-    }
-    for file in paths {
-        validate_relative_path(file)?;
-    }
-    let mut args = vec!["add", "--"];
-    args.extend(paths.iter().map(String::as_str));
-    repo.run(&args)?;
-    Ok(())
+    stage_like(path, "add", paths)
 }
 
 pub fn unstage(path: &Path, paths: &[String]) -> AppResult<()> {
-    let repo = GitRepo::open(path)?;
+    stage_like(path, "reset", paths)
+}
+
+fn stage_like(path: &Path, operation: &str, paths: &[String]) -> AppResult<()> {
     if paths.is_empty() {
         return Ok(());
     }
+    let repo = GitRepo::open(path)?;
     for file in paths {
         validate_relative_path(file)?;
     }
-    let mut args = vec!["reset", "-q", "--"];
+    let mut args = vec![operation, "--"];
+    if operation == "reset" {
+        args.insert(1, "-q");
+    }
     args.extend(paths.iter().map(String::as_str));
     repo.run(&args)?;
     Ok(())

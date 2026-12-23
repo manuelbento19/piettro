@@ -98,6 +98,17 @@ impl Context {
         emitter(event, payload)
     }
 
+    pub(super) fn request_frontend(
+        &self,
+        event: &str,
+        payload: Value,
+        timeout: Duration,
+    ) -> Result<Value, ControlError> {
+        self.request_frontend_with(event, payload, timeout, |event, payload| {
+            self.emit(event, payload)
+        })
+    }
+
     pub(super) fn request_frontend_with<F>(
         &self,
         event: &str,

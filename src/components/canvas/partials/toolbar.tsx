@@ -1,13 +1,13 @@
 import { Panel } from "@xyflow/react";
-import { MousePointer2, SquareTerminal, StickyNote, type LucideIcon } from "lucide-react";
+import { Globe, MousePointer2, SquareTerminal, StickyNote, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
-export type ArmedKind = "terminal" | "note";
+import type { CanvasArmKind } from "@/types/canvas";
 
 type Props = {
-  armedKind: ArmedKind | null;
+  armedKind: CanvasArmKind | null;
   onSelect: () => void;
-  onArm: (kind: ArmedKind) => void;
+  onArm: (kind: CanvasArmKind) => void;
 };
 
 export function CanvasToolbar({ armedKind, onSelect, onArm }: Props) {
@@ -26,6 +26,12 @@ export function CanvasToolbar({ armedKind, onSelect, onArm }: Props) {
           label="Terminal"
           active={armedKind === "terminal"}
           onClick={() => onArm("terminal")}
+        />
+        <ToolButton
+          icon={Globe}
+          label="Browser"
+          active={armedKind === "browser"}
+          onClick={() => onArm("browser")}
         />
       </div>
     </Panel>

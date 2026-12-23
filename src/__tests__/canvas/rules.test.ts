@@ -19,6 +19,14 @@ describe("canConnect", () => {
     expect(CanvasRole.canConnect({ source: "a", target: "b" }, nodes, [])).toBe(false);
   });
 
+  it("blocks browser connections", () => {
+    const nodes = [
+      { id: "a", type: "browser" },
+      { id: "b", type: "terminal" },
+    ] as Node[];
+    expect(CanvasRole.canConnect({ source: "a", target: "b" }, nodes, [])).toBe(false);
+  });
+
   it("blocks self-loops", () => {
     const nodes = [{ id: "a", type: "agent" }] as Node[];
     expect(CanvasRole.canConnect({ source: "a", target: "a" }, nodes, [])).toBe(false);

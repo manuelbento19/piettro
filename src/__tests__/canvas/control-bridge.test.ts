@@ -35,6 +35,12 @@ const withNodes: CanvasSnapshot = {
   edges: [],
 };
 
+function send(event: string, payload: unknown) {
+  const handler = handlers.get(event);
+  expect(handler).toBeDefined();
+  act(() => handler?.({ payload }));
+}
+
 async function renderBridge(snapshot: CanvasSnapshot = empty) {
   const backend = {
     nodes: snapshot.nodes.map((node, index) => ({
@@ -182,17 +188,10 @@ describe("control canvas node", () => {
 describe("control bridge", () => {
   it("persists spawned nodes before answering the control client", async () => {
     await renderBridge();
-    const handler = handlers.get("control:create-terminal");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: {
-          requestId: "req-1",
-          workspaceId: "ws-1",
-          params: { provider: "opencode", name: "Reviewer" },
-        },
-      });
+    send("control:create-terminal", {
+      requestId: "req-1",
+      workspaceId: "ws-1",
+      params: { provider: "opencode", name: "Reviewer" },
     });
 
     await waitFor(() =>
@@ -223,17 +222,10 @@ describe("control bridge", () => {
 
     try {
       await renderBridge();
-      const handler = handlers.get("control:create-terminal");
-      expect(handler).toBeDefined();
-
-      act(() => {
-        handler?.({
-          payload: {
-            requestId: "req-center",
-            workspaceId: "ws-1",
-            params: { name: "Smoke" },
-          },
-        });
+      send("control:create-terminal", {
+        requestId: "req-center",
+        workspaceId: "ws-1",
+        params: { name: "Smoke" },
       });
 
       await waitFor(() =>
@@ -256,16 +248,9 @@ describe("control bridge", () => {
 
   it("falls back to a shell terminal when spawn params are missing", async () => {
     await renderBridge();
-    const handler = handlers.get("control:create-terminal");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: {
-          requestId: "req-malformed",
-          workspaceId: "ws-1",
-        },
-      });
+    send("control:create-terminal", {
+      requestId: "req-malformed",
+      workspaceId: "ws-1",
     });
 
     await waitFor(() =>
@@ -285,17 +270,10 @@ describe("control bridge", () => {
 
   it("rejects spawn requests for another workspace", async () => {
     await renderBridge();
-    const handler = handlers.get("control:create-terminal");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: {
-          requestId: "req-2",
-          workspaceId: "other",
-          params: {},
-        },
-      });
+    send("control:create-terminal", {
+      requestId: "req-2",
+      workspaceId: "other",
+      params: {},
     });
 
     await waitFor(() =>
@@ -312,17 +290,10 @@ describe("control bridge", () => {
 
   it("persists created edges before answering the control client", async () => {
     await renderBridge(withNodes);
-    const handler = handlers.get("control:create-edge");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: {
-          requestId: "req-edge",
-          workspaceId: "ws-1",
-          params: { source: "a", target: "b" },
-        },
-      });
+    send("control:create-edge", {
+      requestId: "req-edge",
+      workspaceId: "ws-1",
+      params: { source: "a", target: "b" },
     });
 
     await waitFor(() =>
@@ -349,13 +320,10 @@ describe("control bridge", () => {
       edges: [{ id: "edge-1", source: "a", target: "b" }],
     };
     await renderBridge(snapshot);
-    const handler = handlers.get("control:delete-edge");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: { requestId: "req-delete", workspaceId: "ws-1", edgeId: "edge-1" },
-      });
+    send("control:delete-edge", {
+      requestId: "req-delete",
+      workspaceId: "ws-1",
+      edgeId: "edge-1",
     });
 
     await waitFor(() =>
@@ -372,18 +340,11 @@ describe("control bridge", () => {
 
   it("persists notes before answering the control client", async () => {
     await renderBridge();
-    const handler = handlers.get("control:note");
-    expect(handler).toBeDefined();
-
-    act(() => {
-      handler?.({
-        payload: {
-          requestId: "req-note",
-          workspaceId: "ws-1",
-          op: "create",
-          params: { title: "Roadmap", content: "Ship F4", color: "slate" },
-        },
-      });
+    send("control:note", {
+      requestId: "req-note",
+      workspaceId: "ws-1",
+      op: "create",
+      params: { title: "Roadmap", content: "Ship F4", color: "slate" },
     });
 
     await waitFor(() =>

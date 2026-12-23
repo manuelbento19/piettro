@@ -174,6 +174,17 @@ fn summary_counts_node_kinds() {
             z_index: 2,
             data: json!({}),
         },
+        CanvasNode {
+            id: "n-4".into(),
+            kind: "browser".into(),
+            title: None,
+            position_x: 0.0,
+            position_y: 0.0,
+            width: None,
+            height: None,
+            z_index: 3,
+            data: json!({ "url": "http://localhost:3000" }),
+        },
     ];
     file.canvas.edges = vec![CanvasEdge {
         id: "e-1".into(),
@@ -185,10 +196,11 @@ fn summary_counts_node_kinds() {
 
     let summary = summary(&file);
     assert_eq!(summary.name, "Simple App");
-    assert_eq!(summary.counts.nodes, 3);
+    assert_eq!(summary.counts.nodes, 4);
     assert_eq!(summary.counts.agents, 1);
     assert_eq!(summary.counts.notes, 1);
     assert_eq!(summary.counts.terminals, 1);
+    assert_eq!(summary.counts.browsers, 1);
     assert_eq!(summary.counts.edges, 1);
     assert_eq!(summary.counts.presets, 1);
     assert_eq!(summary.counts.prompts, 1);

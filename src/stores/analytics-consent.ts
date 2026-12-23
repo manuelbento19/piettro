@@ -4,7 +4,7 @@ import { capture, setAnalyticsConsent, startAnalyticsSession } from "@/lib/analy
 import { ANALYTICS_EVENTS } from "@/lib/analytics-events";
 import * as settingsService from "@/services/settings";
 
-export interface AnalyticsConsentState {
+interface AnalyticsConsentState {
   consent: boolean;
   ready: boolean;
 }

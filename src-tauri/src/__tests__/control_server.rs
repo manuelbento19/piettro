@@ -1,11 +1,21 @@
-use std::fs;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use piettro_control::Client;
-
-use crate::persistence::Db;
+use piettro_control::protocol::MAX_NOTE_BYTES;
+use piettro_control::{Client, ControlCommand};
+use serde_json::json;
 
 use super::*;
+use crate::control::canvas::{CREATE_TERMINAL_EVENT, create_terminal_with, list_nodes_with};
+use crate::control::messaging::{
+    ensure_connected, inbox, register_waiter, reply, resolve_session, tell_with, unregister_waiter,
+};
+use crate::control::notes::notes_with;
+use crate::control::validation::MAX_NAME_LEN;
+use crate::errors::AppError;
+use crate::persistence::Db;
+use crate::terminal::SessionKind;
+use crate::test_support::TempDir;
 
 fn request(command: ControlCommand, params: Value) -> ControlRequest {
     ControlRequest {
@@ -17,15 +27,8 @@ fn request(command: ControlCommand, params: Value) -> ControlRequest {
     }
 }
 
-fn test_dir() -> std::path::PathBuf {
-    #[cfg(unix)]
-    let root = std::path::PathBuf::from("/tmp");
-    #[cfg(not(unix))]
-    let root = std::env::temp_dir();
-
-    let path = root.join(format!("piettro-app-control-{}", Uuid::new_v4().simple()));
-    fs::create_dir_all(&path).unwrap();
-    path
+fn test_dir() -> TempDir {
+    TempDir::short("app-control")
 }
 
 fn test_context(root: &Path) -> (Context, String) {
@@ -70,7 +73,6 @@ fn ping_round_trips_over_the_control_channel() {
     );
 
     control.shutdown();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -81,7 +83,6 @@ fn dispatch_checks_the_token() {
     let response = dispatch(&request, "right", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "unauthorized");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -93,7 +94,6 @@ fn dispatch_requires_a_workspace_id() {
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -105,7 +105,6 @@ fn list_nodes_reports_a_missing_app_bridge() {
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "transport_error");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -120,7 +119,6 @@ fn spawn_rejects_an_unknown_provider() {
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -135,7 +133,6 @@ fn spawn_rejects_an_oversized_name() {
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -173,7 +170,6 @@ fn spawn_starts_a_session_and_returns_its_id() {
     let session = context.terminals.find_by_node("node-1").unwrap();
     assert_eq!(session.id, session_id);
     context.terminals.kill(session_id).unwrap();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -197,7 +193,6 @@ fn spawn_rejects_a_workspace_mismatch() {
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "workspace_mismatch");
     assert!(context.terminals.list().is_empty());
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -220,7 +215,6 @@ fn list_nodes_rejects_a_workspace_mismatch() {
 
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "workspace_mismatch");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -239,7 +233,6 @@ fn request_frontend_times_out_when_no_one_answers() {
 
     assert_eq!(error.code, "timeout");
     assert!(context.pending.lock().unwrap().is_empty());
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -291,7 +284,6 @@ fn note_commands_round_trip_through_the_bridge() {
     });
     assert!(updated.ok, "{:?}", updated.error);
     assert_eq!(updated.result.unwrap()["content"], "Updated");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -306,7 +298,6 @@ fn note_set_rejects_an_oversized_body() {
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -348,7 +339,6 @@ fn tell_refuses_a_shell_target() {
     assert_eq!(response.error.unwrap().code, "invalid_input");
 
     context.terminals.kill(&session_id).ok();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -358,7 +348,6 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
     let context_ref = &context;
     let provider = crate::agents::provider("opencode").expect("a known provider");
     if provider.resolve_program().is_err() {
-        let _ = fs::remove_dir_all(&dir);
         return;
     }
 
@@ -468,7 +457,6 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
 
     context.terminals.kill(&first_session).ok();
     context.terminals.kill(&second_session).ok();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -520,7 +508,6 @@ fn waiters_only_receive_the_correlated_reply() {
 
     unregister_waiter(&context, "msg-1");
     context.terminals.kill(&session_id).ok();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -552,7 +539,6 @@ fn resolve_session_rejects_another_workspace() {
     assert_eq!(error.code, "workspace_mismatch");
 
     context.terminals.kill(&session_id).ok();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -573,7 +559,6 @@ fn messaging_requires_both_sessions_to_be_attached() {
 
     let error = ensure_connected(&context, &request, &session, &session).unwrap_err();
     assert_eq!(error.code, "not_connected");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -792,5 +777,4 @@ fn smoke_control_channel_with_two_sessions() {
 
     terminals.shutdown_all();
     control_slot.lock().unwrap().take().unwrap().shutdown();
-    let _ = fs::remove_dir_all(&dir);
 }

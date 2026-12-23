@@ -24,7 +24,16 @@ const pending: PendingWorkspaceImport = {
     projectPath: "/Users/old/simple-app",
     exportedAt: "2026-01-01T00:00:00Z",
     appVersion: "1.2.2",
-    counts: { nodes: 3, notes: 2, agents: 1, terminals: 1, edges: 1, presets: 1, prompts: 1 },
+    counts: {
+      nodes: 3,
+      notes: 2,
+      agents: 1,
+      terminals: 1,
+      browsers: 0,
+      edges: 1,
+      presets: 1,
+      prompts: 1,
+    },
   },
 };
 

@@ -126,6 +126,7 @@ pub struct WorkspaceFileCounts {
     pub notes: usize,
     pub agents: usize,
     pub terminals: usize,
+    pub browsers: usize,
     pub edges: usize,
     pub presets: usize,
     pub prompts: usize,
@@ -264,6 +265,7 @@ pub fn summary(file: &WorkspaceFile) -> WorkspaceFileSummary {
             "note" => counts.notes += 1,
             "agent" => counts.agents += 1,
             "terminal" => counts.terminals += 1,
+            "browser" => counts.browsers += 1,
             _ => {}
         }
     }

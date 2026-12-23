@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StickyNote, Trash2 } from "lucide-react";
+import { Globe, StickyNote, Trash2 } from "lucide-react";
 
 import { NodeGlyph } from "@/components/canvas/partials/node-glyph";
 import { ConfirmDeleteDialog } from "@/components/drawers/confirm-delete";
@@ -42,18 +42,27 @@ export function DeleteNodeDialog({
   const kind = canvasNodeKind(primary);
   const isNote = kind === "note";
   const isAgent = kind === "agent";
+  const isBrowser = kind === "browser";
   const label = kind;
-  const title = primary.data.title?.trim() || (isNote ? "Note" : isAgent ? "Agent" : "Terminal");
+  const title =
+    primary.data.title?.trim() ||
+    (isNote ? "Note" : isAgent ? "Agent" : isBrowser ? "Browser" : "Terminal");
   const hex = isNote ? noteColorHex(primary.data.color) : nodeAccentHex(primary.data);
   const providerName =
     isAgent && primary.data.provider
       ? getProviderName(state.providers, primary.data.provider)
       : null;
-  const subtitle = isNote ? "Canvas note" : isAgent ? (providerName ?? "Agent") : "Shell";
+  const subtitle = isNote
+    ? "Canvas note"
+    : isAgent
+      ? (providerName ?? "Agent")
+      : isBrowser
+        ? "Local preview"
+        : "Shell";
 
   const count = targets.length;
   const many = count > 1;
-  const kindCounts = { note: 0, agent: 0, terminal: 0 };
+  const kindCounts = { note: 0, agent: 0, terminal: 0, browser: 0 };
   for (const target of targets) {
     kindCounts[canvasNodeKind(target)] += 1;
   }
@@ -62,6 +71,7 @@ export function DeleteNodeDialog({
       [kindCounts.terminal, "terminal"],
       [kindCounts.agent, "agent"],
       [kindCounts.note, "note"],
+      [kindCounts.browser, "browser"],
     ] as const
   )
     .filter(([total]) => total > 0)
@@ -72,6 +82,8 @@ export function DeleteNodeDialog({
     <Trash2 className="size-5" />
   ) : isNote ? (
     <StickyNote className="size-5" />
+  ) : isBrowser ? (
+    <Globe className="size-5" />
   ) : (
     <NodeGlyph
       provider={primary.data.provider}
@@ -115,7 +127,9 @@ export function DeleteNodeDialog({
             ? "These nodes, their content and connections will be permanently removed, and any running sessions will be stopped. This action cannot be undone."
             : isNote
               ? "This note and its content will be permanently removed. This action cannot be undone."
-              : `This ${label} will be removed from the canvas and any running session will be stopped. This action cannot be undone.`}
+              : isBrowser
+                ? "This browser preview will be removed from the canvas. This action cannot be undone."
+                : `This ${label} will be removed from the canvas and any running session will be stopped. This action cannot be undone.`}
         </p>
       }
       confirmLabel={many ? `Delete ${count} nodes` : `Delete ${label}`}

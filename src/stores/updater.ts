@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/ipc";
 export type UpdaterStatus =
   "idle" | "checking" | "up-to-date" | "available" | "downloading" | "installing" | "error";
 
-export interface UpdaterState {
+interface UpdaterState {
   status: UpdaterStatus;
   version: string | null;
   notes: string | null;

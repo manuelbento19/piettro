@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Globe,
   MousePointer2,
   Plus,
   SquareTerminal,
@@ -18,6 +19,7 @@ type Props = {
   onDeleteNode: (nodeId: string) => void;
   onAddNote: () => void;
   onAddTerminal: () => void;
+  onAddBrowser: () => void;
   onSelectAll: () => void;
 };
 
@@ -30,6 +32,7 @@ export function CanvasContextMenu({
   onDeleteNode,
   onAddNote,
   onAddTerminal,
+  onAddBrowser,
   onSelectAll,
 }: Props) {
   return (
@@ -59,6 +62,9 @@ export function CanvasContextMenu({
           </ContextMenuItem>
           <ContextMenuItem onSelect={onAddTerminal}>
             <SquareTerminal /> Add Terminal
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={onAddBrowser}>
+            <Globe /> Add Browser
           </ContextMenuItem>
           <ContextMenuItem onSelect={onSelectAll}>
             <MousePointer2 /> Select all

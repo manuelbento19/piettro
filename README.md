@@ -28,7 +28,8 @@ lets sessions inspect and change the workspace over a local control channel.
 
 - **Workspaces** — one canvas per project folder, with icons, colors, a remembered viewport, and `⌘K` search.
 - **Share workspaces** — export a workspace as a single portable `.piettro` file and import it on another machine.
-- **Canvas** — terminal, agent, and Markdown note nodes; connect, resize, duplicate, and delete.
+- **Canvas** — terminal, agent, browser, and Markdown note nodes; connect, resize, duplicate, and delete.
+- **Browser preview** — a URL bar and iframe to preview local and external web apps. Back, forward, reload, and open externally; `http(s)` previews are routed through a local proxy that strips frame-blocking headers.
 - **Terminals and agents** — shells or detected providers with start/stop/restart, presets, roles, and appearance. Sessions keep running while you switch workspaces or pages.
 - **Notes** — Markdown notes with autosave.
 - **Repository** — initialize Git in a workspace folder, review staged, modified, and untracked files, inspect diffs, stage/unstage, commit, switch or create local branches, and fetch/pull/push (fast-forward pull). Uses your system `git`; refreshes manually, when the window gains focus, or after actions. Available as a canvas widget next to Prompts and on the dedicated Repository page.
@@ -63,7 +64,7 @@ Bundles land in `src-tauri/target/release/bundle/`. `pnpm dev` starts only the f
 ## Quick start
 
 1. **Create a workspace** — **+** next to **Workspaces**; pick a name, icon, color, and folder.
-2. **Add a node** — choose **Note** or **Terminal** in the canvas toolbar, then click to place it.
+2. **Add a node** — choose **Note**, **Terminal**, or **Browser** in the canvas toolbar, then click to place it.
 3. **Configure** — pick **Shell (no agent)** or a detected provider; Preset, Role, and Appearance are optional.
 4. **Connect** — drag between node handles. Only connected agent sessions can message each other.
 5. **Work** — shells start in the workspace root; agents get generated instructions and the `piettro` CLI on `PATH`.

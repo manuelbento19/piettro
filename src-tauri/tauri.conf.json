@@ -24,6 +24,7 @@
       "csp": {
         "default-src": "'self' customprotocol: asset:",
         "connect-src": "ipc: http://ipc.localhost https://*.posthog.com",
+        "frame-src": "http://localhost:* http://127.0.0.1:* http://0.0.0.0:* https:",
         "font-src": "'self' data:",
         "img-src": "'self' asset: http://asset.localhost blob: data:",
         "media-src": "'self' blob: data:",
@@ -32,6 +33,7 @@
       "devCsp": {
         "default-src": "'self' customprotocol: asset:",
         "connect-src": "ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420 https://*.posthog.com",
+        "frame-src": "http://localhost:* http://127.0.0.1:* http://0.0.0.0:* https:",
         "font-src": "'self' data:",
         "img-src": "'self' asset: http://asset.localhost blob: data:",
         "media-src": "'self' blob: data:",

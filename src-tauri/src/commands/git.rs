@@ -1,9 +1,15 @@
+use std::path::PathBuf;
+
 use tauri::State;
 
 use crate::app::AppState;
 use crate::domain::git::{GitBranch, GitStatus};
 use crate::errors::{AppError, AppResult};
 use crate::git;
+
+fn workspace_path(state: &State<'_, AppState>, workspace_id: &str) -> AppResult<PathBuf> {
+    state.workspaces.path_for(workspace_id)
+}
 
 async fn run_git<T, F>(task: F) -> AppResult<T>
 where
@@ -18,14 +24,14 @@ where
 /// Return the Git status of a workspace's project directory.
 #[tauri::command]
 pub async fn git_status(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
-    let path = state.workspaces.path_for(&workspace_id)?;
+    let path = workspace_path(&state, &workspace_id)?;
     run_git(move || git::status(&path)).await
 }
 
 /// Initialize a Git repository in the workspace's project directory.
 #[tauri::command]
 pub async fn git_init(state: State<'_, AppState>, workspace_id: String) -> AppResult<GitStatus> {
-    let path = state.workspaces.path_for(&workspace_id)?;
+    let path = workspace_path(&state, &workspace_id)?;
     run_git(move || git::init(&path)).await
 }
 
@@ -37,7 +43,7 @@ pub async fn git_diff(
     path: String,
     staged: bool,
 ) -> AppResult<String> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::diff(&root, &path, staged)).await
 }
 
@@ -48,7 +54,7 @@ pub async fn git_stage(
     workspace_id: String,
     paths: Vec<String>,
 ) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::stage(&root, &paths)).await
 }
 
@@ -59,7 +65,7 @@ pub async fn git_unstage(
     workspace_id: String,
     paths: Vec<String>,
 ) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::unstage(&root, &paths)).await
 }
 
@@ -70,7 +76,7 @@ pub async fn git_commit(
     workspace_id: String,
     message: String,
 ) -> AppResult<String> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::commit(&root, &message)).await
 }
 
@@ -80,7 +86,7 @@ pub async fn git_branches(
     state: State<'_, AppState>,
     workspace_id: String,
 ) -> AppResult<Vec<GitBranch>> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::branches(&root)).await
 }
 
@@ -91,7 +97,7 @@ pub async fn git_branch_switch(
     workspace_id: String,
     name: String,
 ) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::switch_branch(&root, &name)).await
 }
 
@@ -102,27 +108,27 @@ pub async fn git_branch_create(
     workspace_id: String,
     name: String,
 ) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::create_branch(&root, &name)).await
 }
 
 /// Fetch remote branches and tags.
 #[tauri::command]
 pub async fn git_fetch(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::fetch(&root)).await
 }
 
 /// Fast-forward pull the current branch.
 #[tauri::command]
 pub async fn git_pull(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::pull(&root)).await
 }
 
 /// Push the current branch to its upstream, setting one when possible.
 #[tauri::command]
 pub async fn git_push(state: State<'_, AppState>, workspace_id: String) -> AppResult<()> {
-    let root = state.workspaces.path_for(&workspace_id)?;
+    let root = workspace_path(&state, &workspace_id)?;
     run_git(move || git::push(&root)).await
 }

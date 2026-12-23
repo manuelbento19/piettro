@@ -156,74 +156,60 @@ pub struct InboxParams {
 
 #[derive(Debug, Clone, Copy)]
 pub struct CommandBrief {
-    pub command: &'static str,
     pub usage: &'static str,
     pub description: &'static str,
 }
 
 pub const COMMANDS: &[CommandBrief] = &[
     CommandBrief {
-        command: "version",
         usage: "piettro version",
         description: "Print the CLI version",
     },
     CommandBrief {
-        command: "ping",
         usage: "piettro <workspace-id> ping",
         description: "Check whether the control channel is reachable",
     },
     CommandBrief {
-        command: "terminals",
         usage: "piettro <workspace-id> terminals",
         description: "List live terminal sessions with ids and node attachment",
     },
     CommandBrief {
-        command: "nodes",
         usage: "piettro <workspace-id> nodes",
         description: "List canvas nodes with live session ids",
     },
     CommandBrief {
-        command: "spawn",
         usage: "piettro <workspace-id> spawn [--provider <name>] [--name <title>]",
         description: "Create a terminal or agent node",
     },
     CommandBrief {
-        command: "edges",
         usage: "piettro <workspace-id> edges",
         description: "List reconciled graph edges",
     },
     CommandBrief {
-        command: "connect",
         usage: "piettro <workspace-id> connect <source> <target>",
         description: "Create an edge between two nodes",
     },
     CommandBrief {
-        command: "disconnect",
         usage: "piettro <workspace-id> disconnect <edge-id>",
         description: "Delete an edge by id",
     },
     CommandBrief {
-        command: "note",
         usage: "piettro <workspace-id> note list|get <id>|set <id> <content>|new [--title <title>] [--color <color>] [--content <content>]",
         description: "List, read, edit, or create canvas notes",
     },
     CommandBrief {
-        command: "tell",
         usage: "piettro <workspace-id> tell <node-or-session-id> <message> [--wait]",
         description: "Send a message to another agent; --wait waits for a reply",
     },
     CommandBrief {
-        command: "inbox",
         usage: "piettro <workspace-id> inbox",
         description: "List messages for this session",
     },
     CommandBrief {
-        command: "reply",
         usage: "piettro <workspace-id> reply <message-id> <message>",
         description: "Reply to a message; the original sender receives it",
     },
     CommandBrief {
-        command: "help",
         usage: "piettro help",
         description: "Show this help text",
     },

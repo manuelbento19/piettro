@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/ipc";
 import * as gitService from "@/services/git";
 import type { GitBranch, GitStatus } from "@/types/git";
 
-export type GitSelection = {
+type GitSelection = {
   path: string;
   staged: boolean;
 };
@@ -27,7 +27,7 @@ function normalizeSelection(current: GitSelection | null, status: GitStatus): Gi
   return { path: entry.path, staged: current.staged };
 }
 
-export type GitRepositoryOptions = {
+type GitRepositoryOptions = {
   refreshOnFocus?: boolean;
 };
 

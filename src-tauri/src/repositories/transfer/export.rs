@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use rusqlite::{Connection, OptionalExtension, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::domain::agent_preset::AgentLaunchConfig;
 use crate::domain::workspace::{WorkspaceColor, WorkspaceIcon};
@@ -49,7 +49,25 @@ pub(super) fn build_export_file(conn: &Connection, workspace_id: &str) -> AppRes
         }
     }
 
-    let mut presets_by_id = load_export_presets(conn, &preset_ids)?;
+    let mut presets_by_id = load_export_rows(
+        conn,
+        &preset_ids,
+        "agent_presets",
+        "id, name, provider, config",
+        |row| {
+            let id: String = row.get(0)?;
+            let config_json: String = row.get(3)?;
+            Ok((
+                id.clone(),
+                WorkspaceFilePreset {
+                    id,
+                    name: row.get(1)?,
+                    provider: row.get(2)?,
+                    config: AgentLaunchConfig::from_stored_json(&config_json),
+                },
+            ))
+        },
+    )?;
     let mut presets = Vec::with_capacity(preset_ids.len());
     for id in &preset_ids {
         if let Some(preset) = presets_by_id.remove(id) {
@@ -57,7 +75,18 @@ pub(super) fn build_export_file(conn: &Connection, workspace_id: &str) -> AppRes
         }
     }
 
-    let mut prompts_by_id = load_export_prompts(conn, &prompt_ids)?;
+    let mut prompts_by_id =
+        load_export_rows(conn, &prompt_ids, "prompts", "id, name, content", |row| {
+            let id: String = row.get(0)?;
+            Ok((
+                id.clone(),
+                WorkspaceFilePrompt {
+                    id,
+                    name: row.get(1)?,
+                    content: row.get(2)?,
+                },
+            ))
+        })?;
     let mut prompts = Vec::with_capacity(prompt_ids.len());
     for id in &prompt_ids {
         if let Some(entry) = prompts_by_id.remove(id) {
@@ -87,56 +116,24 @@ pub(super) fn build_export_file(conn: &Connection, workspace_id: &str) -> AppRes
     })
 }
 
-fn load_export_presets(
+fn load_export_rows<T>(
     conn: &Connection,
     ids: &BTreeSet<String>,
-) -> AppResult<HashMap<String, WorkspaceFilePreset>> {
+    table: &str,
+    columns: &str,
+    map: impl FnMut(&Row<'_>) -> rusqlite::Result<(String, T)>,
+) -> AppResult<HashMap<String, T>> {
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
     let placeholders = vec!["?"; ids.len()].join(",");
-    let sql = format!(
-        "SELECT id, name, provider, config FROM agent_presets WHERE id IN ({placeholders})"
-    );
+    let sql = format!("SELECT {columns} FROM {table} WHERE id IN ({placeholders})");
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params_from_iter(ids.iter().map(String::as_str)), |row| {
-        let config_json: String = row.get(3)?;
-        Ok(WorkspaceFilePreset {
-            id: row.get(0)?,
-            name: row.get(1)?,
-            provider: row.get(2)?,
-            config: AgentLaunchConfig::from_stored_json(&config_json),
-        })
-    })?;
+    let rows = stmt.query_map(params_from_iter(ids.iter().map(String::as_str)), map)?;
     let mut out = HashMap::with_capacity(ids.len());
     for row in rows {
-        let preset = row?;
-        out.insert(preset.id.clone(), preset);
-    }
-    Ok(out)
-}
-
-fn load_export_prompts(
-    conn: &Connection,
-    ids: &BTreeSet<String>,
-) -> AppResult<HashMap<String, WorkspaceFilePrompt>> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let placeholders = vec!["?"; ids.len()].join(",");
-    let sql = format!("SELECT id, name, content FROM prompts WHERE id IN ({placeholders})");
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params_from_iter(ids.iter().map(String::as_str)), |row| {
-        Ok(WorkspaceFilePrompt {
-            id: row.get(0)?,
-            name: row.get(1)?,
-            content: row.get(2)?,
-        })
-    })?;
-    let mut out = HashMap::with_capacity(ids.len());
-    for row in rows {
-        let prompt = row?;
-        out.insert(prompt.id.clone(), prompt);
+        let (id, value) = row?;
+        out.insert(id, value);
     }
     Ok(out)
 }

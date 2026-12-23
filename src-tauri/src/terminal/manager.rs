@@ -13,12 +13,17 @@ use crate::terminal::launch;
 use crate::terminal::session::TerminalSession;
 use crate::terminal::{SessionInfo, SessionKind, TerminalSpec};
 
+#[derive(Default)]
+struct ControlConfig {
+    env: HashMap<String, String>,
+    cli: Option<PathBuf>,
+}
+
 /// Owns all live terminal sessions.
 #[derive(Clone, Default)]
 pub struct TerminalManager {
     sessions: Arc<Mutex<HashMap<String, Arc<TerminalSession>>>>,
-    env: Arc<Mutex<HashMap<String, String>>>,
-    cli: Arc<Mutex<Option<PathBuf>>>,
+    control: Arc<Mutex<ControlConfig>>,
     /// Serializes the "look up existing node session, otherwise spawn" sequence
     /// so a rapid re-attach cannot start a second PTY for the same node.
     start_lock: Arc<Mutex<()>>,
@@ -31,12 +36,10 @@ impl TerminalManager {
 
     /// Set the environment shared by every session started from now on.
     pub fn set_control_env(&self, endpoint: &str, token: &str, cli: &Path) {
-        if let Ok(mut env) = self.env.lock() {
-            env.insert(ENV_ENDPOINT.into(), endpoint.into());
-            env.insert(ENV_TOKEN.into(), token.into());
-        }
-        if let Ok(mut value) = self.cli.lock() {
-            *value = Some(cli.to_path_buf());
+        if let Ok(mut config) = self.control.lock() {
+            config.env.insert(ENV_ENDPOINT.into(), endpoint.into());
+            config.env.insert(ENV_TOKEN.into(), token.into());
+            config.cli = Some(cli.to_path_buf());
         }
     }
 
@@ -84,9 +87,18 @@ impl TerminalManager {
         let id = Uuid::new_v4().to_string();
 
         let command = {
-            let shared_env = self.env.lock().map_err(spawn_err)?;
-            let cli = self.cli.lock().ok().and_then(|cli| cli.clone());
-            launch::command(&program, &args, &cwd, &id, &shared_env, cli.as_deref())
+            let config = self
+                .control
+                .lock()
+                .map_err(|_| spawn_err("control config lock poisoned"))?;
+            launch::command(
+                &program,
+                &args,
+                &cwd,
+                &id,
+                &config.env,
+                config.cli.as_deref(),
+            )
         };
 
         let child = pair.slave.spawn_command(command).map_err(spawn_err)?;

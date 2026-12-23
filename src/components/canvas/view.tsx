@@ -1,4 +1,4 @@
-import { Crosshair, LoaderCircle, Map as MapIcon } from "lucide-react";
+import { Crosshair, Map as MapIcon } from "lucide-react";
 import {
   Background,
   ControlButton,
@@ -10,11 +10,9 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
-  type NodeProps,
 } from "@xyflow/react";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { CreateTerminalDialog } from "@/components/drawers/canvas/create";
 import { DeleteNodeDialog } from "@/components/drawers/canvas/delete";
@@ -22,74 +20,29 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DEFAULT_SIZES } from "@/constants/canvas";
 import { useCanvas } from "@/hooks/canvas/use-canvas";
 import { useCanvasMutations } from "@/hooks/canvas/use-canvas-mutations";
-import { useDebouncedCallback } from "@/hooks/ui/use-debounce";
-import { useKeyboardShortcut } from "@/hooks/ui/use-keyboard";
+import { useCanvasNodeFocus } from "@/hooks/canvas/use-canvas-node-focus";
+import { useCanvasShortcuts } from "@/hooks/canvas/use-canvas-shortcuts";
+import { useCanvasViewport } from "@/hooks/canvas/use-canvas-viewport";
 import { useNodeMaximize } from "@/hooks/canvas/use-node-maximize";
 import { WorkspacePathContext } from "@/hooks/workspace/use-workspace-path";
 import {
   CanvasRole,
   DEFAULT_SPAWN_CENTER,
   nextGridPosition,
-  setSpawnCenterResolver,
   toFlowEdge,
   toFlowNode,
 } from "@/lib/canvas";
 import { generateRandomId } from "@/lib/utils";
-import * as workspaceService from "@/services/workspace";
-import type { CanvasSnapshot, FlowNode } from "@/types/canvas";
+import type { CanvasArmKind, CanvasSnapshot, FlowNode } from "@/types/canvas";
 import type { Workspace } from "@/types/workspace";
 import { CanvasContextMenu } from "./partials/context-menu";
 import { MaximizeBackdrop } from "./partials/maximize-backdrop";
+import { nodeTypes } from "./partials/node-registry";
 import { CanvasMiniMap } from "./partials/minimap";
-import { NoteNode } from "./partials/note";
-import { PlaceholderNode } from "./partials/placeholder";
 import { PromptVaultPopover } from "./partials/prompt-vault";
 import { RepositoryPopover } from "./partials/repository";
 import { CanvasStats } from "./partials/stats";
 import { CanvasToolbar } from "./partials/toolbar";
-
-const RealTerminalNode = lazy(() =>
-  import("./partials/terminal").then((module) => ({ default: module.TerminalNode })),
-);
-
-function TerminalNodeFallback({ kind }: { kind: "terminal" | "agent" }) {
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border border-border/80 bg-card text-muted-foreground shadow-[0_24px_48px_-32px_rgba(0,0,0,0.9)]">
-      <LoaderCircle className="size-5 animate-spin" />
-      <span className="text-xs font-medium capitalize">Loading {kind}...</span>
-    </div>
-  );
-}
-
-function TerminalNode(props: NodeProps<FlowNode>) {
-  const data = props.data;
-  if (data?.provider !== undefined || data?.title) {
-    return (
-      <Suspense fallback={<TerminalNodeFallback kind="terminal" />}>
-        <RealTerminalNode {...props} kind="terminal" />
-      </Suspense>
-    );
-  }
-  return <PlaceholderNode {...props} kind="terminal" />;
-}
-
-function AgentNode(props: NodeProps<FlowNode>) {
-  const data = props.data;
-  if (data?.provider) {
-    return (
-      <Suspense fallback={<TerminalNodeFallback kind="agent" />}>
-        <RealTerminalNode {...props} kind="agent" />
-      </Suspense>
-    );
-  }
-  return <PlaceholderNode {...props} kind="agent" />;
-}
-
-const nodeTypes = {
-  note: NoteNode,
-  terminal: TerminalNode,
-  agent: AgentNode,
-};
 
 function CanvasInner({ workspace }: { workspace: Workspace }) {
   const { snapshot, loading, updateSnapshot } = useCanvas(workspace.id);
@@ -112,17 +65,15 @@ function CanvasBoard({
   snapshot: CanvasSnapshot;
   updateSnapshot: (update: (snapshot: CanvasSnapshot) => CanvasSnapshot) => void;
 }) {
-  const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } = useReactFlow();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { getNodes, screenToFlowPosition } = useReactFlow();
   const boardRef = useRef<HTMLDivElement>(null);
-  const focusedNode = useRef(false);
   const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
   const [menuEdgeId, setMenuEdgeId] = useState<string | null>(null);
   const [deleteNodeIds, setDeleteNodeIds] = useState<string[]>([]);
-  const [armedKind, setArmedKind] = useState<"terminal" | "note" | null>(null);
+  const [armedKind, setArmedKind] = useState<CanvasArmKind | null>(null);
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [pending, setPending] = useState<{
-    kind: "terminal" | "agent" | "note";
+    kind: "terminal" | "agent";
     position: { x: number; y: number };
   } | null>(null);
   const {
@@ -166,60 +117,8 @@ function CanvasBoard({
     [deleteNodeIds, nodes],
   );
 
-  useEffect(() => {
-    void setViewport(
-      {
-        x: workspace.viewportX,
-        y: workspace.viewportY,
-        zoom: workspace.viewportZoom || 1,
-      },
-      { duration: 0 },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    setSpawnCenterResolver(() => {
-      const rect = boardRef.current?.getBoundingClientRect();
-      if (!rect) return null;
-      const point = screenToFlowPosition({
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      });
-      const size = DEFAULT_SIZES.agent;
-      return { x: point.x - size.width / 2, y: point.y - size.height / 2 };
-    });
-    return () => setSpawnCenterResolver(null);
-  }, [screenToFlowPosition]);
-
-  useEffect(() => {
-    if (focusedNode.current) return;
-    const nodeId = searchParams.get("node");
-    if (!nodeId) return;
-    focusedNode.current = true;
-
-    const node = getNodes().find((candidate) => candidate.id === nodeId);
-    if (node) {
-      updateNodes((current) => current.map((item) => ({ ...item, selected: item.id === nodeId })));
-      updateEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
-      void fitView({ nodes: [{ id: nodeId }], duration: 300, padding: 0.5 });
-    }
-
-    const next = new URLSearchParams(searchParams);
-    next.delete("node");
-    setSearchParams(next, { replace: true });
-  }, [fitView, getNodes, searchParams, setSearchParams, updateEdges, updateNodes]);
-
-  const persistViewport = useDebouncedCallback(() => {
-    if (maximizedRef.current) return;
-    const viewport = getViewport();
-    void workspaceService.setViewport({
-      id: workspace.id,
-      x: viewport.x,
-      y: viewport.y,
-      zoom: viewport.zoom,
-    });
-  }, 400);
+  const { persistViewport } = useCanvasViewport(workspace, boardRef, maximizedRef);
+  useCanvasNodeFocus(updateNodes, updateEdges);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -268,61 +167,21 @@ function CanvasBoard({
     [getNodes, updateEdges],
   );
 
-  const openCreate = (kind: "terminal" | "agent" | "note") => {
+  const openCreate = (kind: "terminal" | "agent") => {
     const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
     setPending({ kind, position });
   };
 
-  useKeyboardShortcut(
-    [
-      { meta: true, key: "a" },
-      { ctrl: true, key: "a" },
-    ],
-    () => selectAll(),
-    true,
-    { ignoreEditable: true },
-  );
-
-  useKeyboardShortcut(
-    [
-      { meta: true, key: "d" },
-      { ctrl: true, key: "d" },
-    ],
-    () => {
-      const selected = getNodes().filter((node) => node.selected) as FlowNode[];
-      if (selected.length === 0) return;
-      cloneNodes(selected);
-    },
-    true,
-    { ignoreEditable: true },
-  );
-
-  useKeyboardShortcut(
-    { key: "Escape" },
-    () => {
-      if (maximizedRef.current) {
-        restoreView();
-        return;
-      }
-      if (armedKind) {
-        setArmedKind(null);
-        return;
-      }
-      clearSelection();
-    },
-    true,
-    { ignoreEditable: true },
-  );
-
-  useKeyboardShortcut(
-    [{ key: "Delete" }, { key: "Backspace" }],
-    () => {
-      const selected = getNodes().filter((node) => node.selected);
-      if (selected.length > 0) setDeleteNodeIds(selected.map((node) => node.id));
-    },
-    true,
-    { ignoreEditable: true },
-  );
+  useCanvasShortcuts({
+    selectAll,
+    cloneNodes,
+    clearSelection,
+    maximizedRef,
+    restoreView,
+    armedKind,
+    setArmedKind,
+    setDeleteNodeIds,
+  });
 
   return (
     <ContextMenu>
@@ -349,9 +208,9 @@ function CanvasBoard({
               }
               if (!armedKind) return;
               const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-              if (armedKind === "note") {
-                const size = DEFAULT_SIZES["note"];
-                add("note", { x: point.x - size.width / 2, y: point.y - size.height / 2 });
+              if (armedKind === "note" || armedKind === "browser") {
+                const size = DEFAULT_SIZES[armedKind];
+                add(armedKind, { x: point.x - size.width / 2, y: point.y - size.height / 2 });
                 setArmedKind(null);
                 return;
               }
@@ -447,10 +306,14 @@ function CanvasBoard({
           add("note", position);
         }}
         onAddTerminal={() => openCreate("terminal")}
+        onAddBrowser={() => {
+          const position = nextGridPosition(getNodes(), DEFAULT_SPAWN_CENTER);
+          add("browser", position);
+        }}
         onSelectAll={selectAll}
       />
 
-      {pending && pending.kind !== "note" && (
+      {pending && (
         <CreateTerminalDialog
           kind={pending.kind}
           onClose={() => setPending(null)}

@@ -1,5 +1,6 @@
 mod agents;
 mod app;
+mod browser;
 mod commands;
 mod control;
 mod domain;
@@ -10,6 +11,10 @@ mod persistence;
 mod repositories;
 mod terminal;
 mod utils;
+
+#[cfg(test)]
+#[path = "__tests__/support.rs"]
+mod test_support;
 
 use tauri::Manager;
 
@@ -61,6 +66,7 @@ pub fn run() {
             commands::transfer::workspace_import,
             commands::canvas::canvas_load,
             commands::canvas::canvas_save,
+            commands::browser::browser_preview_url,
             commands::agent::agent_list_providers,
             commands::agent::agent_preset_list,
             commands::agent::agent_preset_create,

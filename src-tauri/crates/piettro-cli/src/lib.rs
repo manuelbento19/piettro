@@ -118,19 +118,11 @@ fn route_spawn(args: &[String]) -> Result<(ControlCommand, Value), String> {
     while index < args.len() {
         match args[index].as_str() {
             "--provider" => {
-                provider = Some(
-                    args.get(index + 1)
-                        .ok_or_else(|| usage("spawn --provider <name>"))?
-                        .clone(),
-                );
+                provider = Some(option_value(args, index, "spawn --provider <name>")?);
                 index += 2;
             }
             "--name" => {
-                name = Some(
-                    args.get(index + 1)
-                        .ok_or_else(|| usage("spawn --name <title>"))?
-                        .clone(),
-                );
+                name = Some(option_value(args, index, "spawn --name <title>")?);
                 index += 2;
             }
             other => return Err(format!("unknown spawn option: {other}")),
@@ -171,27 +163,15 @@ fn route_note(args: &[String]) -> Result<(ControlCommand, Value), String> {
             while index < args.len() {
                 match args[index].as_str() {
                     "--title" => {
-                        title = Some(
-                            args.get(index + 1)
-                                .ok_or_else(|| usage("note new --title <title>"))?
-                                .clone(),
-                        );
+                        title = Some(option_value(args, index, "note new --title <title>")?);
                         index += 2;
                     }
                     "--color" => {
-                        color = Some(
-                            args.get(index + 1)
-                                .ok_or_else(|| usage("note new --color <color>"))?
-                                .clone(),
-                        );
+                        color = Some(option_value(args, index, "note new --color <color>")?);
                         index += 2;
                     }
                     "--content" => {
-                        content = Some(
-                            args.get(index + 1)
-                                .ok_or_else(|| usage("note new --content <content>"))?
-                                .clone(),
-                        );
+                        content = Some(option_value(args, index, "note new --content <content>")?);
                         index += 2;
                     }
                     other => return Err(format!("unknown note new option: {other}")),
@@ -247,6 +227,10 @@ fn route_reply(args: &[String]) -> Result<(ControlCommand, Value), String> {
             "from": env::var(ENV_SESSION).ok(),
         }),
     ))
+}
+
+fn option_value(args: &[String], index: usize, command: &str) -> Result<String, String> {
+    args.get(index + 1).cloned().ok_or_else(|| usage(command))
 }
 
 fn usage(command: &str) -> String {

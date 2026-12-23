@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::terminal::launch::{default_shell, resolve_launch};
+use crate::test_support::TempDir;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -15,13 +16,10 @@ fn spec_requires_a_working_directory() {
 #[test]
 fn session_receives_its_session_id() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
     let mut spec = shell_spec();
     spec.workspace_id = Some("ws-1".into());
 
-    let info = manager
-        .start(&spec, collector.clone())
-        .expect("session should start");
+    let (info, collector) = start_with(&manager, &spec);
     assert!(
         drive(
             &manager,
@@ -115,6 +113,14 @@ fn shell_spec() -> TerminalSpec {
     }
 }
 
+fn start_with(manager: &TerminalManager, spec: &TerminalSpec) -> (SessionInfo, Arc<Collector>) {
+    let collector = Arc::new(Collector::default());
+    let info = manager
+        .start(spec, collector.clone())
+        .expect("session should start");
+    (info, collector)
+}
+
 #[test]
 fn default_shell_exists() {
     let shell = default_shell().expect("a shell should be resolvable");
@@ -170,11 +176,8 @@ fn agent_spec_rejects_unsafe_config() {
 #[test]
 fn spawns_session_streams_output_and_reports_exit() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
 
-    let info = manager
-        .start(&shell_spec(), collector.clone())
-        .expect("session should start");
+    let (info, collector) = start_with(&manager, &shell_spec());
     assert!(!info.id.is_empty());
     assert_eq!(manager.list().len(), 1);
 
@@ -209,13 +212,10 @@ fn writing_to_unknown_session_is_an_error() {
 #[test]
 fn finds_a_session_by_canvas_node() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
     let mut spec = shell_spec();
     spec.node_id = Some("node-1".into());
 
-    let info = manager
-        .start(&spec, collector.clone())
-        .expect("session should start");
+    let (info, _collector) = start_with(&manager, &spec);
 
     assert_eq!(manager.find_by_node("node-1").unwrap().id, info.id);
     assert!(manager.find_by_node("node-2").is_none());
@@ -230,14 +230,11 @@ fn finds_a_session_by_canvas_node() {
 #[test]
 fn starting_the_same_node_reuses_the_live_session() {
     let manager = TerminalManager::new();
-    let first = Arc::new(Collector::default());
     let second = Arc::new(Collector::default());
     let mut spec = shell_spec();
     spec.node_id = Some("node-idempotent".into());
 
-    let info = manager
-        .start(&spec, first.clone())
-        .expect("session should start");
+    let (info, _first) = start_with(&manager, &spec);
     let again = manager
         .start(&spec, second)
         .expect("a second start should attach instead of spawning");
@@ -255,13 +252,10 @@ fn starting_the_same_node_reuses_the_live_session() {
 #[test]
 fn kills_a_session_by_canvas_node() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
     let mut spec = shell_spec();
     spec.node_id = Some("node-kill".into());
 
-    manager
-        .start(&spec, collector.clone())
-        .expect("session should start");
+    let (_info, collector) = start_with(&manager, &spec);
 
     manager
         .kill_by_node("node-kill")
@@ -280,13 +274,10 @@ fn kills_a_session_by_canvas_node() {
 #[test]
 fn attached_sink_receives_replay_and_live_output() {
     let manager = TerminalManager::new();
-    let first = Arc::new(Collector::default());
     let mut spec = shell_spec();
     spec.node_id = Some("node-attach".into());
 
-    let info = manager
-        .start(&spec, first.clone())
-        .expect("session should start");
+    let (info, first) = start_with(&manager, &spec);
     manager
         .write(
             &info.id,
@@ -322,10 +313,7 @@ fn attached_sink_receives_replay_and_live_output() {
 #[test]
 fn resizing_is_propagated_to_the_pty() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
-    let info = manager
-        .start(&shell_spec(), collector.clone())
-        .expect("session should start");
+    let (info, collector) = start_with(&manager, &shell_spec());
 
     manager
         .resize(&info.id, 100, 40)
@@ -353,10 +341,7 @@ fn resizing_is_propagated_to_the_pty() {
 #[test]
 fn streams_output_then_kill_stops_and_cleans_up() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
-    let info = manager
-        .start(&shell_spec(), collector.clone())
-        .expect("session should start");
+    let (info, collector) = start_with(&manager, &shell_spec());
 
     assert!(
         drive(
@@ -383,10 +368,7 @@ fn streams_output_then_kill_stops_and_cleans_up() {
 #[test]
 fn abnormal_exit_reports_a_signal() {
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
-    let info = manager
-        .start(&shell_spec(), collector.clone())
-        .expect("session should start");
+    let (info, collector) = start_with(&manager, &shell_spec());
 
     assert!(
         drive(
@@ -412,10 +394,7 @@ fn shutdown_all_terminates_every_session() {
     let manager = TerminalManager::new();
     let mut collectors = Vec::new();
     for _ in 0..3 {
-        let collector = Arc::new(Collector::default());
-        manager
-            .start(&shell_spec(), collector.clone())
-            .expect("session should start");
+        let (_, collector) = start_with(&manager, &shell_spec());
         collectors.push(collector);
     }
     assert_eq!(manager.list().len(), 3);
@@ -457,14 +436,10 @@ fn shutdown_all_kills_background_descendants() {
         None
     }
 
-    let dir = std::env::temp_dir().join(format!("piettro-bg-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("terminal-bg");
 
     let manager = TerminalManager::new();
-    let collector = Arc::new(Collector::default());
-    let info = manager
-        .start(&shell_spec(), collector)
-        .expect("session should start");
+    let (info, _collector) = start_with(&manager, &shell_spec());
 
     let pid_file = dir.join("grandchild");
     let command = format!("sleep 300 & echo $! > {}\n", pid_file.to_string_lossy());
@@ -496,8 +471,6 @@ fn shutdown_all_kills_background_descendants() {
         .arg("-9")
         .arg(grandchild.to_string())
         .status();
-    std::fs::remove_dir_all(&dir).ok();
-
     assert!(
         !survived,
         "background descendant survived shutdown (pid {grandchild})"

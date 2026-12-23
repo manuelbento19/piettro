@@ -260,30 +260,5 @@ fn write_response(
 }
 
 #[cfg(test)]
-use super::canvas::CREATE_TERMINAL_EVENT;
-#[cfg(test)]
-use super::canvas::{create_terminal_with, list_nodes_with};
-#[cfg(test)]
-use super::messaging::{
-    ensure_connected, inbox, register_waiter, reply, resolve_session, tell_with, unregister_waiter,
-};
-#[cfg(test)]
-use super::notes::notes_with;
-#[cfg(test)]
-use super::validation::MAX_NAME_LEN;
-#[cfg(test)]
-use crate::errors::AppError;
-#[cfg(test)]
-use crate::terminal::SessionKind;
-#[cfg(test)]
-use piettro_control::ControlCommand;
-#[cfg(test)]
-use piettro_control::protocol::MAX_NOTE_BYTES;
-#[cfg(test)]
-use serde_json::json;
-#[cfg(test)]
-use std::collections::{HashMap, HashSet};
-
-#[cfg(test)]
 #[path = "../__tests__/control_server.rs"]
 mod tests;

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { MAX_INSTRUCTION_BYTES, utf8ByteLength } from "@/lib/text";
 import type { PromptInput } from "@/types/agent";
 
-export const promptNameMax = 120;
+const promptNameMax = 120;
 
 export const promptSchema = z.object({
   name: z

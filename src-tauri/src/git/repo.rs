@@ -217,29 +217,21 @@ impl GitRepo {
 
     fn validate_branch_name(&self, name: &str) -> AppResult<String> {
         let trimmed = name.trim();
+        let invalid = || AppError::InvalidInput(format!("invalid branch name: {trimmed}"));
         if trimmed.is_empty() {
             return Err(AppError::InvalidInput("branch name cannot be empty".into()));
         }
         if trimmed.starts_with('-') {
-            return Err(AppError::InvalidInput(format!(
-                "invalid branch name: {trimmed}"
-            )));
+            return Err(invalid());
         }
         let output = self
             .command()
             .args(["check-ref-format", "--branch", trimmed])
             .output()
             .map_err(spawn_error)?;
-        if !output.status.success() {
-            return Err(AppError::InvalidInput(format!(
-                "invalid branch name: {trimmed}"
-            )));
-        }
         let canonical = trim_newlines(&output.stdout);
-        if canonical.is_empty() {
-            return Err(AppError::InvalidInput(format!(
-                "invalid branch name: {trimmed}"
-            )));
+        if !output.status.success() || canonical.is_empty() {
+            return Err(invalid());
         }
         Ok(canonical)
     }

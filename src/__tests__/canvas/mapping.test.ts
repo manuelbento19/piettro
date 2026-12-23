@@ -1,5 +1,6 @@
 import { DEFAULT_SIZES } from "@/constants/canvas";
 import {
+  canvasNodeKind,
   getSpawnCenter,
   nextGridPosition,
   removeCanvasNode,
@@ -17,6 +18,14 @@ describe("canvas mapping", () => {
     expect(DEFAULT_SIZES.note.width).toBeGreaterThan(0);
     expect(DEFAULT_SIZES.terminal.height).toBeGreaterThan(0);
     expect(DEFAULT_SIZES.agent.height).toBeGreaterThan(0);
+    expect(DEFAULT_SIZES.browser.width).toBeGreaterThan(0);
+  });
+
+  it("classifies browser nodes apart from terminals", () => {
+    expect(canvasNodeKind({ type: "browser", data: {} })).toBe("browser");
+    expect(canvasNodeKind({ type: "note", data: {} })).toBe("note");
+    expect(canvasNodeKind({ type: "terminal", data: {} })).toBe("terminal");
+    expect(canvasNodeKind({ type: "agent", data: {} })).toBe("agent");
   });
 
   it("places new nodes on a free grid cell", () => {
