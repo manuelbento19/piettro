@@ -1,5 +1,7 @@
 mod client;
+mod config;
 mod forward;
+mod policy;
 mod rewrite;
 
 use std::collections::HashMap;
@@ -13,8 +15,11 @@ use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
 use tokio::net::TcpListener as TokioTcpListener;
 
+use url::Url;
+
 use crate::errors::{AppError, AppResult};
 use client::build_client;
+use config::ProxyConfig;
 use forward::{ProxyState, proxy_request};
 use rewrite::has_http_scheme;
 
@@ -62,7 +67,7 @@ fn preview_url_with(url: &str, tls_root: Option<Vec<u8>>) -> AppResult<String> {
     {
         return Err(invalid_url());
     }
-    let parsed = reqwest::Url::parse(trimmed).map_err(|_| invalid_url())?;
+    let parsed = Url::parse(trimmed).map_err(|_| invalid_url())?;
     if parsed.port() == Some(0) {
         return Err(invalid_url());
     }
@@ -134,9 +139,7 @@ fn run_proxy(
         return;
     };
     let state = Arc::new(ProxyState {
-        target_origin,
-        proxy_origin: format!("http://127.0.0.1:{proxy_port}"),
-        tls_root,
+        config: ProxyConfig::new(target_origin, proxy_port, tls_root),
         client,
     });
     runtime.block_on(async move {

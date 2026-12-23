@@ -8,18 +8,15 @@ use hyper::body::{Bytes, Frame, Incoming};
 use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Request, Response, StatusCode};
 
-use super::preview_url_with;
-use super::rewrite::{
-    escape_html, rewrite_redirect, rewrite_set_cookie, rewrite_url_prefix, sanitize_csp,
-};
+use super::config::ProxyConfig;
+use super::policy::{request_headers, response_headers};
+use super::rewrite::escape_html;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 type ProxyBody = UnsyncBoxBody<Bytes, BoxError>;
 
 pub(super) struct ProxyState {
-    pub(super) target_origin: String,
-    pub(super) proxy_origin: String,
-    pub(super) tls_root: Option<Vec<u8>>,
+    pub(super) config: ProxyConfig,
     pub(super) client: reqwest::Client,
 }
 
@@ -39,8 +36,7 @@ pub(super) async fn proxy_request(
     };
     let status = upstream.status();
     let is_upgrade = websocket && status == StatusCode::SWITCHING_PROTOCOLS;
-    let resolve_redirect = |location: &str| preview_url_with(location, state.tls_root.clone()).ok();
-    let headers = response_headers(upstream.headers(), &state, &resolve_redirect, is_upgrade);
+    let headers = response_headers(upstream.headers(), &state.config, is_upgrade);
 
     if is_upgrade {
         return Ok(upgrade_response(upstream, status, headers, client_upgrade).await);
@@ -64,13 +60,13 @@ async fn forward_request(
             .headers()
             .get(header::CONTENT_LENGTH)
             .is_some_and(|value| value.as_bytes() != b"0");
-    let headers = request_headers(request.headers(), state, websocket);
+    let headers = request_headers(request.headers(), &state.config, websocket);
 
     let mut builder = state
         .client
         .request(
             request.method().clone(),
-            format!("{}{path}", state.target_origin),
+            format!("{}{path}", state.config.target_origin()),
         )
         .headers(headers);
     if !websocket {
@@ -86,7 +82,7 @@ async fn forward_request(
         log::debug!("browser proxy upstream request failed: {error}");
         let message = format!(
             "Could not reach {} from the browser preview.",
-            state.target_origin
+            state.config.target_origin()
         );
         error_response(StatusCode::BAD_GATEWAY, &message)
     })
@@ -124,102 +120,6 @@ async fn relay_upgrade(client_upgrade: hyper::upgrade::OnUpgrade, mut upstream: 
         }
         Err(error) => log::debug!("browser proxy client upgrade failed: {error}"),
     }
-}
-
-fn request_headers(headers: &HeaderMap, state: &ProxyState, websocket: bool) -> HeaderMap {
-    headers
-        .iter()
-        .filter_map(|(name, value)| {
-            let lower = name.as_str();
-            if matches!(
-                lower,
-                "host"
-                    | "keep-alive"
-                    | "proxy-connection"
-                    | "proxy-authorization"
-                    | "expect"
-                    | "transfer-encoding"
-            ) || (lower == "connection" && !websocket)
-            {
-                return None;
-            }
-            let value = if matches!(lower, "origin" | "referer") {
-                value
-                    .to_str()
-                    .ok()
-                    .map(|text| {
-                        let rewritten = if lower == "origin"
-                            && text.eq_ignore_ascii_case(&state.proxy_origin)
-                        {
-                            state.target_origin.clone()
-                        } else {
-                            rewrite_url_prefix(text, &state.proxy_origin, &state.target_origin)
-                        };
-                        HeaderValue::from_str(&rewritten).unwrap_or_else(|_| value.clone())
-                    })
-                    .unwrap_or_else(|| value.clone())
-            } else {
-                value.clone()
-            };
-            Some((name.clone(), value))
-        })
-        .collect()
-}
-
-fn response_headers(
-    headers: &HeaderMap,
-    state: &ProxyState,
-    resolve_redirect: &impl Fn(&str) -> Option<String>,
-    keep_upgrade: bool,
-) -> HeaderMap {
-    let mut outgoing: HeaderMap = headers
-        .iter()
-        .filter_map(|(name, value)| {
-            let lower = name.as_str();
-            if matches!(lower, "x-frame-options" | "keep-alive" | "proxy-connection")
-                || (lower == "connection" && !keep_upgrade)
-            {
-                return None;
-            }
-            let value = match lower {
-                "content-security-policy" => {
-                    HeaderValue::from_str(&sanitize_csp(value.to_str().ok()?)?).ok()?
-                }
-                "location" => value
-                    .to_str()
-                    .ok()
-                    .map(|text| {
-                        rewrite_redirect(
-                            text,
-                            &state.target_origin,
-                            &state.proxy_origin,
-                            resolve_redirect,
-                        )
-                    })
-                    .and_then(|text| HeaderValue::from_str(&text).ok())
-                    .unwrap_or_else(|| value.clone()),
-                "set-cookie" => value
-                    .to_str()
-                    .ok()
-                    .map(rewrite_set_cookie)
-                    .and_then(|text| HeaderValue::from_str(&text).ok())
-                    .unwrap_or_else(|| value.clone()),
-                _ => value.clone(),
-            };
-            Some((name.clone(), value))
-        })
-        .collect();
-    if keep_upgrade {
-        if !outgoing.contains_key(header::CONNECTION) {
-            outgoing.insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
-        }
-        if !outgoing.contains_key(header::UPGRADE) {
-            outgoing.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
-        }
-    } else {
-        outgoing.insert(header::CONNECTION, HeaderValue::from_static("close"));
-    }
-    outgoing
 }
 
 fn build_response(status: StatusCode, headers: HeaderMap, body: ProxyBody) -> Response<ProxyBody> {

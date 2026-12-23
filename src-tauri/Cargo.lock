@@ -2748,6 +2748,7 @@ dependencies = [
 name = "piettro"
 version = "1.6.0"
 dependencies = [
+ "cookie",
  "futures-util",
  "http-body-util",
  "hyper",
@@ -2776,6 +2777,7 @@ dependencies = [
  "time",
  "tokio",
  "tokio-rustls",
+ "url",
  "uuid",
  "which",
 ]

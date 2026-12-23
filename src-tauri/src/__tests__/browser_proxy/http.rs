@@ -73,7 +73,7 @@ fn assert_proxy_headers(tls: bool) {
         response.contains("Content-Security-Policy: default-src 'self'; script-src 'self'\r\n")
     );
     assert!(response.contains(&format!("Location: {proxy_origin}/next\r\n")));
-    assert!(response.contains("Set-Cookie: sid=abc; Path=/; HttpOnly\r\n"));
+    assert!(response.contains("Set-Cookie: sid=abc; HttpOnly; Path=/\r\n"));
     assert!(!response.contains("Domain="));
 }
 

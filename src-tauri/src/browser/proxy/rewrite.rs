@@ -1,3 +1,5 @@
+use cookie::Cookie;
+
 pub(super) fn has_http_scheme(value: &str) -> bool {
     let Some((scheme, _)) = value.split_once("://") else {
         return false;
@@ -67,12 +69,18 @@ pub(super) fn rewrite_url_prefix(value: &str, from: &str, to: &str) -> String {
 }
 
 pub(super) fn rewrite_set_cookie(value: &str) -> String {
-    value
-        .split(';')
-        .map(str::trim)
-        .filter(|part| !part.is_empty() && !part.to_ascii_lowercase().starts_with("domain="))
-        .collect::<Vec<_>>()
-        .join("; ")
+    match Cookie::parse(value) {
+        Ok(mut cookie) => {
+            cookie.unset_domain();
+            cookie.to_string()
+        }
+        Err(_) => value
+            .split(';')
+            .map(str::trim)
+            .filter(|part| !part.is_empty() && !part.to_ascii_lowercase().starts_with("domain="))
+            .collect::<Vec<_>>()
+            .join("; "),
+    }
 }
 
 pub(super) fn escape_html(value: &str) -> String {
