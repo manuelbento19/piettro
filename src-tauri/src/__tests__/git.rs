@@ -23,6 +23,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
 
 fn init_repo(dir: &Path) {
     git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
     git(dir, &["config", "user.email", "test@piettro.dev"]);
     git(dir, &["config", "user.name", "Piettro Test"]);
     git(dir, &["config", "commit.gpgsign", "false"]);
@@ -253,6 +254,7 @@ fn fetch_pull_and_push_against_a_local_remote() {
         second.path(),
         &["clone", "-q", remote.path().to_str().unwrap(), "."],
     );
+    git(second.path(), &["config", "core.autocrlf", "false"]);
     git(second.path(), &["config", "user.email", "test@piettro.dev"]);
     git(second.path(), &["config", "user.name", "Piettro Test"]);
     git(second.path(), &["config", "commit.gpgsign", "false"]);
