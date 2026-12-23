@@ -1,3 +1,3 @@
 pub mod proxy;
 
-pub use proxy::preview_url;
+pub use proxy::{preview_url, shutdown};

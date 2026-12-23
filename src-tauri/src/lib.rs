@@ -106,6 +106,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 let state = app_handle.state::<app::AppState>();
                 state.terminals.shutdown_all();
+                browser::shutdown();
                 app_handle.state::<control::AppControl>().shutdown();
             }
         });

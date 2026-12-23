@@ -51,7 +51,7 @@ time = { version = "0.3", features = ["formatting"] }
 portable-pty = "0.9.0"
 piettro-control = { path = "crates/piettro-control" }
 piettro-cli = { path = "crates/piettro-cli" }
-tokio = { version = "1", features = ["rt", "net", "io-util", "time"] }
+tokio = { version = "1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

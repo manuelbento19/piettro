@@ -1,6 +1,7 @@
 use std::env;
 use std::process::ExitCode;
 
+use clap::{Parser, Subcommand};
 use piettro_control::protocol::{COMMANDS, ENV_ENDPOINT, ENV_SESSION, ENV_TOKEN};
 use piettro_control::{Client, ControlCommand, Endpoint};
 use serde_json::{Value, json};
@@ -14,6 +15,87 @@ pub fn is_cli_invocation(args: &[String]) -> bool {
         None => false,
         Some(first) => first != "--gui",
     }
+}
+
+#[derive(Parser)]
+#[command(
+    name = "piettro",
+    version,
+    about = "Command-line control client for Piettro.",
+    disable_help_subcommand = true,
+    subcommand_required = true
+)]
+struct Cli {
+    workspace_id: String,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Check whether the control channel is reachable
+    Ping,
+    /// List live terminal sessions
+    Terminals,
+    /// List canvas nodes with live session ids
+    Nodes,
+    /// Create a terminal or agent node
+    Spawn {
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// List reconciled graph edges
+    Edges,
+    /// Create an edge between two nodes
+    Connect { source: String, target: String },
+    /// Delete an edge by id
+    Disconnect { id: String },
+    /// List, read, edit, or create canvas notes
+    Note {
+        #[command(subcommand)]
+        command: Option<NoteCommand>,
+    },
+    /// Send a message to another agent
+    Tell {
+        target: String,
+        #[arg(required = true, num_args = 1..)]
+        message: Vec<String>,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// List messages for this session
+    Inbox,
+    /// Reply to a message
+    Reply {
+        id: String,
+        #[arg(required = true, num_args = 1..)]
+        message: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum NoteCommand {
+    /// List canvas notes
+    List,
+    /// Read a note by id
+    Get { id: String },
+    /// Replace a note's content
+    Set {
+        id: String,
+        #[arg(required = true, num_args = 1..)]
+        content: Vec<String>,
+    },
+    /// Create a note
+    New {
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        color: Option<String>,
+        #[arg(long)]
+        content: Option<String>,
+    },
 }
 
 /// Run the control CLI with the arguments after the program name.
@@ -35,75 +117,41 @@ pub fn run(args: &[String]) -> ExitCode {
 }
 
 fn run_inner(args: &[String]) -> Result<Option<Value>, String> {
-    let first = match args.first() {
-        Some(arg) => arg.as_str(),
-        None => {
-            print_help();
-            return Ok(None);
-        }
-    };
-
-    if matches!(first, "help" | "--help" | "-h") {
+    if args.is_empty() {
         print_help();
         return Ok(None);
     }
-    if matches!(first, "version" | "--version" | "-V") {
+
+    if matches!(args[0].as_str(), "help" | "--help" | "-h") {
+        print_help();
+        return Ok(None);
+    }
+    if matches!(args[0].as_str(), "version" | "--version" | "-V") {
         println!("piettro {}", env!("CARGO_PKG_VERSION"));
         return Ok(None);
     }
-
-    let workspace = first.to_string();
-    let command = match args.get(1) {
-        Some(command) => command.as_str(),
-        None => {
-            print_help();
-            return Ok(None);
-        }
-    };
-    if matches!(command, "help" | "--help" | "-h") {
+    if args.len() < 2 || matches!(args[1].as_str(), "help" | "--help" | "-h") {
         print_help();
         return Ok(None);
     }
-    let rest = &args[2..];
+
+    let cli = match parse_cli(args) {
+        Ok(cli) => cli,
+        Err(error) if !error.use_stderr() => {
+            print!("{error}");
+            return Ok(None);
+        }
+        Err(error) => return Err(error.to_string().trim_end().to_string()),
+    };
+
+    let (control, params) = route(cli.command)?;
     let endpoint = env::var(ENV_ENDPOINT).map_err(|_| format!("{ENV_ENDPOINT} is not set"))?;
     let token = env::var(ENV_TOKEN).map_err(|_| format!("{ENV_TOKEN} is not set"))?;
     let endpoint: Endpoint = endpoint
         .parse::<Endpoint>()
         .map_err(|error| error.to_string())?;
     let mut client =
-        Client::connect(&endpoint, token, &workspace).map_err(|error| error.to_string())?;
-
-    let (control, params) = match command {
-        "ping" => (ControlCommand::Ping, json!({})),
-        "terminals" => (ControlCommand::ListTerminals, json!({})),
-        "nodes" => (ControlCommand::ListNodes, json!({})),
-        "spawn" => route_spawn(rest)?,
-        "edges" => (ControlCommand::ListEdges, json!({})),
-        "connect" => {
-            let source = rest
-                .first()
-                .ok_or_else(|| usage("connect <source> <target>"))?;
-            let target = rest
-                .get(1)
-                .ok_or_else(|| usage("connect <source> <target>"))?;
-            (
-                ControlCommand::CreateEdge,
-                json!({ "source": source, "target": target }),
-            )
-        }
-        "disconnect" => {
-            let id = rest.first().ok_or_else(|| usage("disconnect <edge-id>"))?;
-            (ControlCommand::DeleteEdge, json!({ "id": id }))
-        }
-        "note" => route_note(rest)?,
-        "tell" => route_tell(rest)?,
-        "inbox" => (
-            ControlCommand::Inbox,
-            json!({ "session": env::var(ENV_SESSION).ok() }),
-        ),
-        "reply" => route_reply(rest)?,
-        other => return Err(format!("unknown command: {other}")),
-    };
+        Client::connect(&endpoint, token, &cli.workspace_id).map_err(|error| error.to_string())?;
 
     let result = client
         .request_ok(control, params)
@@ -111,126 +159,86 @@ fn run_inner(args: &[String]) -> Result<Option<Value>, String> {
     Ok(Some(result))
 }
 
-fn route_spawn(args: &[String]) -> Result<(ControlCommand, Value), String> {
-    let mut provider = None;
-    let mut name = None;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--provider" => {
-                provider = Some(option_value(args, index, "spawn --provider <name>")?);
-                index += 2;
-            }
-            "--name" => {
-                name = Some(option_value(args, index, "spawn --name <title>")?);
-                index += 2;
-            }
-            other => return Err(format!("unknown spawn option: {other}")),
-        }
-    }
-    Ok((
-        ControlCommand::CreateTerminal,
-        json!({ "provider": provider, "name": name }),
-    ))
+fn parse_cli(args: &[String]) -> Result<Cli, clap::Error> {
+    let mut argv = vec!["piettro"];
+    argv.extend(args.iter().map(String::as_str));
+    Cli::try_parse_from(argv)
 }
 
-fn route_note(args: &[String]) -> Result<(ControlCommand, Value), String> {
-    let subcommand = args.first().map(String::as_str).unwrap_or("list");
-    match subcommand {
-        "list" => Ok((ControlCommand::NoteList, json!({}))),
-        "get" => {
-            let id = args.get(1).ok_or_else(|| usage("note get <id>"))?;
-            Ok((ControlCommand::NoteGet, json!({ "id": id })))
-        }
-        "set" => {
-            let id = args
-                .get(1)
-                .ok_or_else(|| usage("note set <id> <content>"))?;
-            let content = args[2..].join(" ").trim().to_string();
-            if content.is_empty() {
-                return Err(usage("note set <id> <content>"));
-            }
-            Ok((
-                ControlCommand::NoteSet,
-                json!({ "id": id, "content": content }),
-            ))
-        }
-        "new" => {
-            let mut title = None;
-            let mut color = None;
-            let mut content = None;
-            let mut index = 1;
-            while index < args.len() {
-                match args[index].as_str() {
-                    "--title" => {
-                        title = Some(option_value(args, index, "note new --title <title>")?);
-                        index += 2;
-                    }
-                    "--color" => {
-                        color = Some(option_value(args, index, "note new --color <color>")?);
-                        index += 2;
-                    }
-                    "--content" => {
-                        content = Some(option_value(args, index, "note new --content <content>")?);
-                        index += 2;
-                    }
-                    other => return Err(format!("unknown note new option: {other}")),
-                }
-            }
-            Ok((
-                ControlCommand::NoteCreate,
-                json!({ "title": title, "color": color, "content": content }),
-            ))
-        }
-        other => Err(format!("unknown note subcommand: {other}")),
+fn route(command: Command) -> Result<(ControlCommand, Value), String> {
+    let routed = match command {
+        Command::Ping => (ControlCommand::Ping, json!({})),
+        Command::Terminals => (ControlCommand::ListTerminals, json!({})),
+        Command::Nodes => (ControlCommand::ListNodes, json!({})),
+        Command::Spawn { provider, name } => (
+            ControlCommand::CreateTerminal,
+            json!({ "provider": provider, "name": name }),
+        ),
+        Command::Edges => (ControlCommand::ListEdges, json!({})),
+        Command::Connect { source, target } => (
+            ControlCommand::CreateEdge,
+            json!({ "source": source, "target": target }),
+        ),
+        Command::Disconnect { id } => (ControlCommand::DeleteEdge, json!({ "id": id })),
+        Command::Note { command } => route_note(command.unwrap_or(NoteCommand::List))?,
+        Command::Tell {
+            target,
+            message,
+            wait,
+        } => (
+            ControlCommand::Tell,
+            json!({
+                "target": target,
+                "message": message_text(message, "tell <id> <message> [--wait]")?,
+                "from": env::var(ENV_SESSION).ok(),
+                "wait": wait,
+            }),
+        ),
+        Command::Inbox => (
+            ControlCommand::Inbox,
+            json!({ "session": env::var(ENV_SESSION).ok() }),
+        ),
+        Command::Reply { id, message } => (
+            ControlCommand::Reply,
+            json!({
+                "id": id,
+                "message": message_text(message, "reply <message-id> <message>")?,
+                "from": env::var(ENV_SESSION).ok(),
+            }),
+        ),
+    };
+    Ok(routed)
+}
+
+fn route_note(command: NoteCommand) -> Result<(ControlCommand, Value), String> {
+    match command {
+        NoteCommand::List => Ok((ControlCommand::NoteList, json!({}))),
+        NoteCommand::Get { id } => Ok((ControlCommand::NoteGet, json!({ "id": id }))),
+        NoteCommand::Set { id, content } => Ok((
+            ControlCommand::NoteSet,
+            json!({
+                "id": id,
+                "content": message_text(content, "note set <id> <content>")?,
+            }),
+        )),
+        NoteCommand::New {
+            title,
+            color,
+            content,
+        } => Ok((
+            ControlCommand::NoteCreate,
+            json!({ "title": title, "color": color, "content": content }),
+        )),
     }
 }
 
-fn route_tell(args: &[String]) -> Result<(ControlCommand, Value), String> {
-    let mut wait = false;
-    let mut words = args.to_vec();
-    if words.last().map(String::as_str) == Some("--wait") {
-        wait = true;
-        words.pop();
-    }
-    let target = words
-        .first()
-        .ok_or_else(|| usage("tell <id> <message> [--wait]"))?;
-    let message = words[1..].join(" ").trim().to_string();
+fn message_text(parts: Vec<String>, command: &str) -> Result<String, String> {
+    let message = parts.join(" ").trim().to_string();
     if message.is_empty() {
-        return Err(usage("tell <id> <message> [--wait]"));
+        Err(usage(command))
+    } else {
+        Ok(message)
     }
-    Ok((
-        ControlCommand::Tell,
-        json!({
-            "target": target,
-            "message": message,
-            "from": env::var(ENV_SESSION).ok(),
-            "wait": wait,
-        }),
-    ))
-}
-
-fn route_reply(args: &[String]) -> Result<(ControlCommand, Value), String> {
-    let id = args
-        .first()
-        .ok_or_else(|| usage("reply <message-id> <message>"))?;
-    let message = args[1..].join(" ").trim().to_string();
-    if message.is_empty() {
-        return Err(usage("reply <message-id> <message>"));
-    }
-    Ok((
-        ControlCommand::Reply,
-        json!({
-            "id": id,
-            "message": message,
-            "from": env::var(ENV_SESSION).ok(),
-        }),
-    ))
-}
-
-fn option_value(args: &[String], index: usize, command: &str) -> Result<String, String> {
-    args.get(index + 1).cloned().ok_or_else(|| usage(command))
 }
 
 fn usage(command: &str) -> String {

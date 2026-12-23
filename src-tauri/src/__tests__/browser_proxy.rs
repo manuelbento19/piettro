@@ -8,3 +8,21 @@ mod support;
 mod urls;
 #[path = "browser_proxy/websocket.rs"]
 mod websocket;
+
+#[test]
+fn proxy_registry_shutdown_drains_and_signals_entries() {
+    let (shutdown, mut receiver) = tokio::sync::oneshot::channel();
+    let mut registry = super::ProxyRegistry::default();
+    registry.entries.insert(
+        "http://example.com".into(),
+        super::ProxyEntry {
+            port: 12345,
+            shutdown,
+        },
+    );
+
+    registry.shutdown();
+
+    assert!(registry.entries.is_empty());
+    assert!(receiver.try_recv().is_ok());
+}
