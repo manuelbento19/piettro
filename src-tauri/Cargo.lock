@@ -2746,7 +2746,7 @@ dependencies = [
 
 [[package]]
 name = "piettro"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "cookie",
  "futures-util",
@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "piettro-cli"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "piettro-control",
  "serde_json",
@@ -2792,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "piettro-control"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "interprocess",
  "serde",
