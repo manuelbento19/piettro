@@ -27,6 +27,16 @@ fn request(command: ControlCommand, params: Value) -> ControlRequest {
     }
 }
 
+fn workspace_request(
+    command: ControlCommand,
+    params: Value,
+    workspace_id: impl Into<String>,
+) -> ControlRequest {
+    let mut request = request(command, params);
+    request.workspace_id = workspace_id.into();
+    request
+}
+
 fn test_dir() -> TempDir {
     TempDir::short("app-control")
 }
@@ -89,8 +99,7 @@ fn dispatch_checks_the_token() {
 fn dispatch_requires_a_workspace_id() {
     let dir = test_dir();
     let (context, _) = test_context(&dir);
-    let mut request = request(ControlCommand::Ping, Value::Null);
-    request.workspace_id = " ".into();
+    let request = workspace_request(ControlCommand::Ping, Value::Null, " ");
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
@@ -100,8 +109,7 @@ fn dispatch_requires_a_workspace_id() {
 fn list_nodes_reports_a_missing_app_bridge() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(ControlCommand::ListNodes, Value::Null);
-    request.workspace_id = workspace_id;
+    let request = workspace_request(ControlCommand::ListNodes, Value::Null, workspace_id);
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "transport_error");
@@ -111,11 +119,11 @@ fn list_nodes_reports_a_missing_app_bridge() {
 fn spawn_rejects_an_unknown_provider() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(
+    let request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": "not-a-provider" }),
+        workspace_id,
     );
-    request.workspace_id = workspace_id;
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
@@ -125,11 +133,11 @@ fn spawn_rejects_an_unknown_provider() {
 fn spawn_rejects_an_oversized_name() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(
+    let request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": "opencode", "name": "x".repeat(MAX_NAME_LEN + 1) }),
+        workspace_id,
     );
-    request.workspace_id = workspace_id;
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
@@ -139,11 +147,11 @@ fn spawn_rejects_an_oversized_name() {
 fn spawn_starts_a_session_and_returns_its_id() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(
+    let request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": null, "name": "smoke" }),
+        workspace_id,
     );
-    request.workspace_id = workspace_id;
     let context_ref = &context;
     let request_ref = &request;
 
@@ -176,8 +184,7 @@ fn spawn_starts_a_session_and_returns_its_id() {
 fn spawn_rejects_a_workspace_mismatch() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(ControlCommand::CreateTerminal, json!({}));
-    request.workspace_id = workspace_id;
+    let request = workspace_request(ControlCommand::CreateTerminal, json!({}), workspace_id);
     let context_ref = &context;
 
     let response = create_terminal_with(context_ref, &request, |_, payload| {
@@ -199,8 +206,7 @@ fn spawn_rejects_a_workspace_mismatch() {
 fn list_nodes_rejects_a_workspace_mismatch() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(ControlCommand::ListNodes, Value::Null);
-    request.workspace_id = workspace_id;
+    let request = workspace_request(ControlCommand::ListNodes, Value::Null, workspace_id);
     let context_ref = &context;
 
     let response = list_nodes_with(context_ref, &request, |_, payload| {
@@ -246,8 +252,8 @@ fn note_commands_round_trip_through_the_bridge() {
     });
     let context_ref = &context;
 
-    let mut list_request = request(ControlCommand::NoteList, Value::Null);
-    list_request.workspace_id = workspace_id.clone();
+    let list_request =
+        workspace_request(ControlCommand::NoteList, Value::Null, workspace_id.clone());
     let listed = notes_with(context_ref, &list_request, |_, payload| {
         assert_eq!(payload["op"], "list");
         let request_id = payload["requestId"].as_str().unwrap().to_string();
@@ -261,11 +267,11 @@ fn note_commands_round_trip_through_the_bridge() {
     assert!(listed.ok, "{:?}", listed.error);
     assert_eq!(listed.result.unwrap()[0]["id"], "note-1");
 
-    let mut set_request = request(
+    let set_request = workspace_request(
         ControlCommand::NoteSet,
         json!({ "id": "note-1", "content": "Updated" }),
+        workspace_id.clone(),
     );
-    set_request.workspace_id = workspace_id.clone();
     let updated_note = json!({
         "id": "note-1",
         "title": "Title",
@@ -290,11 +296,11 @@ fn note_commands_round_trip_through_the_bridge() {
 fn note_set_rejects_an_oversized_body() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
-    let mut request = request(
+    let request = workspace_request(
         ControlCommand::NoteSet,
         json!({ "id": "note-1", "content": "x".repeat(MAX_NOTE_BYTES + 1) }),
+        workspace_id,
     );
-    request.workspace_id = workspace_id;
     let response = dispatch(&request, "token", &context);
     assert!(!response.ok);
     assert_eq!(response.error.unwrap().code, "invalid_input");
@@ -305,11 +311,11 @@ fn tell_refuses_a_shell_target() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
     let context_ref = &context;
-    let mut create_request = request(
+    let create_request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": null, "name": "Shell" }),
+        workspace_id.clone(),
     );
-    create_request.workspace_id = workspace_id.clone();
     let response = create_terminal_with(context_ref, &create_request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
@@ -325,15 +331,15 @@ fn tell_refuses_a_shell_target() {
         .unwrap()
         .to_string();
 
-    let mut tell_request = request(
+    let tell_request = workspace_request(
         ControlCommand::Tell,
         json!({
             "target": session_id,
             "from": session_id,
             "message": "hello",
         }),
+        workspace_id,
     );
-    tell_request.workspace_id = workspace_id;
     let response = tell_with(context_ref, &tell_request, |_, _| Ok(()));
     assert!(!response.ok, "{:?}", response.result);
     assert_eq!(response.error.unwrap().code, "invalid_input");
@@ -351,11 +357,11 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
         return;
     }
 
-    let mut first_request = request(
+    let first_request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": "opencode", "name": "A" }),
+        workspace_id.clone(),
     );
-    first_request.workspace_id = workspace_id.clone();
     let first = create_terminal_with(context_ref, &first_request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
@@ -367,11 +373,11 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
     });
     assert!(first.ok, "{:?}", first.error);
 
-    let mut second_request = request(
+    let second_request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": "opencode", "name": "B" }),
+        workspace_id.clone(),
     );
-    second_request.workspace_id = workspace_id.clone();
     let second = create_terminal_with(context_ref, &second_request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
@@ -391,15 +397,15 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
         .as_str()
         .unwrap()
         .to_string();
-    let mut tell_request = request(
+    let tell_request = workspace_request(
         ControlCommand::Tell,
         json!({
             "target": second_session,
             "from": first_session,
             "message": "hello",
         }),
+        workspace_id.clone(),
     );
-    tell_request.workspace_id = workspace_id.clone();
     let sent = tell_with(context_ref, &tell_request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
@@ -421,31 +427,31 @@ fn messaging_delivers_then_inbox_drains_between_connected_sessions() {
     assert!(sent.ok, "{:?}", sent.error);
     let message_id = sent.result.unwrap()["id"].as_str().unwrap().to_string();
 
-    let mut inbox_request = request(
+    let inbox_request = workspace_request(
         ControlCommand::Inbox,
         json!({ "session": second_session.clone() }),
+        workspace_id.clone(),
     );
-    inbox_request.workspace_id = workspace_id.clone();
     let received = inbox(&context, &inbox_request);
     assert!(received.ok, "{:?}", received.error);
     let received = received.result.unwrap();
     assert_eq!(received["messages"][0]["text"], "hello");
     assert_eq!(received["messages"][0]["from"], first_session);
 
-    let mut reply_request = request(
+    let reply_request = workspace_request(
         ControlCommand::Reply,
         json!({ "id": message_id, "message": "hi back" }),
+        workspace_id.clone(),
     );
-    reply_request.workspace_id = workspace_id.clone();
     let replied = reply(&context, &reply_request);
     assert!(!replied.ok, "{:?}", replied.result);
     assert_eq!(replied.error.unwrap().code, "no_pending_request");
 
-    let mut source_inbox_request = request(
+    let source_inbox_request = workspace_request(
         ControlCommand::Inbox,
         json!({ "session": first_session.clone() }),
+        workspace_id,
     );
-    source_inbox_request.workspace_id = workspace_id;
     let source_inbox = inbox(&context, &source_inbox_request);
     assert!(source_inbox.ok, "{:?}", source_inbox.error);
     assert!(
@@ -464,11 +470,11 @@ fn waiters_only_receive_the_correlated_reply() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
     let context_ref = &context;
-    let mut create_request = request(
+    let create_request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": null, "name": "Waiter" }),
+        workspace_id.clone(),
     );
-    create_request.workspace_id = workspace_id.clone();
     let response = create_terminal_with(context_ref, &create_request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
@@ -486,21 +492,21 @@ fn waiters_only_receive_the_correlated_reply() {
 
     let receiver = register_waiter(&context, "msg-1", &workspace_id, &session_id);
 
-    let mut denied = request(
+    let denied = workspace_request(
         ControlCommand::Reply,
         json!({ "id": "msg-1", "message": "no", "from": "other" }),
+        workspace_id.clone(),
     );
-    denied.workspace_id = workspace_id.clone();
     let denied = reply(&context, &denied);
     assert!(!denied.ok, "{:?}", denied.error);
     assert_eq!(denied.error.unwrap().code, "invalid_input");
     assert!(receiver.try_recv().is_err());
 
-    let mut accepted = request(
+    let accepted = workspace_request(
         ControlCommand::Reply,
         json!({ "id": "msg-1", "message": "hi back", "from": session_id }),
+        workspace_id.clone(),
     );
-    accepted.workspace_id = workspace_id.clone();
     let accepted = reply(&context, &accepted);
     assert!(accepted.ok, "{:?}", accepted.error);
     assert_eq!(accepted.result.unwrap()["replied"], true);
@@ -515,11 +521,11 @@ fn resolve_session_rejects_another_workspace() {
     let dir = test_dir();
     let (context, workspace_id) = test_context(&dir);
     let context_ref = &context;
-    let mut request = request(
+    let request = workspace_request(
         ControlCommand::CreateTerminal,
         json!({ "provider": null, "name": "Scoped" }),
+        workspace_id.clone(),
     );
-    request.workspace_id = workspace_id.clone();
     let response = create_terminal_with(context_ref, &request, |_, payload| {
         let request_id = payload["requestId"].as_str().unwrap().to_string();
         context_ref.respond(
