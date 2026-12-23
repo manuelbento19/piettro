@@ -103,13 +103,10 @@ pub fn insert(
     Ok(())
 }
 
-pub fn remove(cache: &mut GraphCache, workspace_id: &str, edge_id: &str) -> bool {
-    let Some(edges) = cache.get_mut(workspace_id) else {
-        return false;
-    };
-    let before = edges.len();
-    edges.retain(|edge| edge.id != edge_id);
-    edges.len() != before
+pub fn remove(cache: &mut GraphCache, workspace_id: &str, edge_id: &str) {
+    if let Some(edges) = cache.get_mut(workspace_id) {
+        edges.retain(|edge| edge.id != edge_id);
+    }
 }
 
 pub fn is_connected(cache: &GraphCache, workspace_id: &str, source: &str, target: &str) -> bool {

@@ -86,6 +86,8 @@ fn insert_and_remove_update_the_cache() {
         )
         .is_err()
     );
-    assert!(remove(&mut cache, "ws-1", "e-1"));
+    remove(&mut cache, "ws-1", "e-1");
     assert!(cache["ws-1"].is_empty());
+    remove(&mut cache, "ws-1", "missing");
+    remove(&mut cache, "missing", "e-1");
 }
